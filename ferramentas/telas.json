@@ -38,6 +38,9 @@
    "escuro": false
   }
  ],
+ "paginas": {
+  "index.html": ["Agentes, arquivos", "Desenvolvimento", "Do seu jeito", "Redemoinho"]
+ },
  "telas": {
   "dev": [
    "Entregas API",

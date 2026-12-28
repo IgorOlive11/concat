@@ -10,7 +10,7 @@ const pixel = (forma, tipo, tamanho, base, extra, forca = 1) => ({ shader: dithe
 
 export const FUNDOS = {
   Pixel: pixel('warp', '4x4', 3, PAD, { scale: 1.1 }),
-  'Pixel fino': pixel('warp', '8x8', 2, PAD, { scale: 1.5 }),
+  'Pixel fino': pixel('warp', '8x8', 1.5, PAD, { scale: 1.9 }),
   Nuvem: pixel('simplex', '8x8', 3, PAD, { scale: 1.6 }, .55),
   Onda: pixel('wave', '8x8', 2, PAD, { scale: 1, offsetY: -.18 }, .5),
   Gota: pixel('ripple', '4x4', 3, OBJ, { fit: 'cover', scale: 1.1, offsetX: .22 }, .4),
@@ -32,3 +32,39 @@ export function ligaFundo(alvo, nome, tema, movendo) {
   if (figura && !figura.complete) figura.addEventListener('load', abre, { once: true }); else abre();
   return { muda: (n) => { t = n; m?.setUniforms(dados()); }, move: (sim) => { anda = sim; m?.setSpeed(sim ? .35 : 0); }, tira: () => { vivo = false; m?.dispose(); } };
 }
+
+// ---- Amostras: <fundo-amostra nome="Onda"></fundo-amostra> mostra o fundo rodando, em tamanho pequeno.
+// Doze placas de video abertas travariam a tela. Aqui ha uma por tipo de desenho, que pinta um quadro de cada vez
+// e copia para o canvas de cada amostra. Fora da tela, com a aba escondida ou movimento reduzido, tudo para.
+const LARGO = 240, ALTO = 144, vistas = new Set(), motores = new Map(); let coresA = null, andaA = false, relogio = 0, vez = 0, quadroA = 0, ultimo = 0;
+const motor = (f) => {
+  let m = motores.get(f.shader); if (m) return m; m = { mount: null, figura: f.ruido ? ruido() : null }; motores.set(f.shader, m);
+  const alvo = document.createElement('div'); alvo.setAttribute('aria-hidden', 'true'); alvo.style.cssText = `position:fixed;left:0;top:0;width:${LARGO}px;height:${ALTO}px;opacity:0;pointer-events:none`; document.body.append(alvo); m.alvo = alvo;
+  const abre = () => { if (motores.get(f.shader) !== m) return; try { m.mount = new ShaderMount(alvo, f.shader, dadosA(f, m), { alpha: false, preserveDrawingBuffer: true, powerPreference: 'low-power' }, 0, 0, 1, LARGO * ALTO); } catch { m.mount = null; } setTimeout(repinta, 60); };
+  if (m.figura && !m.figura.complete) m.figura.addEventListener('load', abre, { once: true }); else abre(); return m;
+};
+const dadosA = (f, m) => { const d = { ...f.dados(coresA), ...(m.figura ? { u_noiseTexture: m.figura } : {}) }; if (d.u_fit === ShaderFitOptions.none) d.u_scale *= .5; return d; };
+const pintaA = (el) => {
+  const f = FUNDOS[el.getAttribute('nome')], x = el.tela.getContext('2d'); if (!f) { x.fillStyle = coresA.fundo; x.fillRect(0, 0, LARGO, ALTO); return; }
+  const m = motor(f), c = m.mount?.canvasElement; if (!c || c.width < 32) return; m.mount.setUniformValues(dadosA(f, m)); m.mount.setFrame(41000 + relogio); x.drawImage(c, 0, 0, LARGO, ALTO);
+};
+const repinta = () => { if (coresA) for (const el of vistas) pintaA(el); };
+const gira = (t) => {
+  if (!andaA || document.hidden || !vistas.size) { quadroA = 0; return; } quadroA = requestAnimationFrame(gira);
+  relogio += Math.min(60, t - ultimo) * .35; ultimo = t; const l = [...vistas]; for (let i = 0; i < 2 && i < l.length; i++) pintaA(l[vez++ % l.length]);
+};
+const acorda = () => { if (!quadroA && andaA && vistas.size && !document.hidden) { ultimo = performance.now(); quadroA = requestAnimationFrame(gira); } };
+const vigia = new IntersectionObserver((l) => {
+  for (const e of l) e.isIntersecting ? vistas.add(e.target) : vistas.delete(e.target);
+  if (vistas.size) { if (!andaA) repinta(); acorda(); } else fechaA();
+});
+const fechaA = () => { for (const m of motores.values()) { m.mount?.dispose(); m.alvo.remove(); } motores.clear(); };
+document.addEventListener('visibilitychange', acorda);
+customElements.define('fundo-amostra', class extends HTMLElement {
+  static observedAttributes = ['nome'];
+  connectedCallback() { if (!this.tela) { this.tela = document.createElement('canvas'); this.tela.width = LARGO; this.tela.height = ALTO; this.tela.style.cssText = 'display:block;width:100%;height:100%'; this.append(this.tela); } vigia.observe(this); }
+  disconnectedCallback() { vigia.unobserve(this); vistas.delete(this); if (!vistas.size) fechaA(); }
+  attributeChangedCallback() { if (this.tela && coresA && vistas.has(this)) pintaA(this); }
+});
+/** Cores e movimento de todas as amostras da pagina. */
+export function vesteAmostras(cores, anda) { coresA = cores; andaA = anda; repinta(); acorda(); }

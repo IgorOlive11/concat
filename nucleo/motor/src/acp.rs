@@ -1,6 +1,6 @@
 //! Protocolo ACP (Agent Client Protocol): JSON-RPC 2.0 por linha sobre stdio.
 //! Usado por Gemini CLI (`gemini --acp`), Antigravity (`agy acp --stdio`) e OpenCode (`opencode acp`).
-use crate::{Evento, Passo, Pedido, Protocolo, alvo, texto};
+use crate::{Evento, Mudanca, Passo, Pedido, Protocolo, alvo, texto};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -52,7 +52,7 @@ impl Acp {
                     "jsonrpc": "2.0",
                     "id": id,
                     "method": "session/load",
-                    "params": { "sessionId": s, "cwd": self.p.pasta, "mcpServers": [] }
+                    "params": { "sessionId": s, "cwd": self.p.pasta, "mcpServers": self.servidores() }
                 });
             }
         }
@@ -60,8 +60,15 @@ impl Acp {
             "jsonrpc": "2.0",
             "id": id,
             "method": "session/new",
-            "params": { "cwd": self.p.pasta, "mcpServers": [] }
+            "params": { "cwd": self.p.pasta, "mcpServers": self.servidores() }
         })
+    }
+
+    fn servidores(&self) -> Value {
+        match (&self.p.ferramentas, &self.p.remoto) {
+            (Some(f), None) => json!([{ "name": "concat", "command": f.comando, "args": f.args, "env": f.ambiente.iter().map(|(n, v)| json!({ "name": n, "value": v })).collect::<Vec<_>>() }]),
+            _ => json!([]),
+        }
     }
 
     fn enviar_turno(&mut self, t: &str) -> Value {
@@ -93,6 +100,16 @@ impl Acp {
             || m.contains("resource_exhausted")
             || m.contains("429")
     }
+}
+
+fn mudancas(tc: &Value) -> Vec<Mudanca> {
+    tc["content"].as_array().into_iter().flatten().filter(|c| c["type"] == "diff").map(|c| {
+        let (arquivo, novo) = (texto(c, "/path"), texto(c, "/newText"));
+        match c["oldText"].as_str() {
+            Some(velho) => Mudanca { arquivo, trocas: vec![(velho.into(), novo)], ..Default::default() },
+            None => Mudanca { arquivo, inteiro: Some(novo), ..Default::default() },
+        }
+    }).collect()
 }
 
 impl Protocolo for Acp {
@@ -201,7 +218,7 @@ impl Protocolo for Acp {
                 let a = alvo(&tc["rawInput"]);
                 if a.is_empty() { texto(tc, "/title") } else { a }
             };
-            return vec![Evento::Permissao { id: req_key, nome, alvo: alvo_txt, motivo: String::new() }].into();
+            return vec![Evento::Permissao { id: req_key, nome, alvo: alvo_txt, motivo: String::new(), mudancas: mudancas(tc) }].into();
         }
 
         if m == "session/update" {
@@ -247,6 +264,17 @@ impl Protocolo for Acp {
             vec![]
         }
     }
+
+    fn lembrar(&mut self, l: &Value) {
+        if l.get("method").is_none() {
+            self.pedidos.retain(|_, p| p.req_id != l["id"]);
+        } else if let Some(n) = l["id"].as_i64() {
+            self.proximo = self.proximo.max(n);
+            if l["method"] == "session/prompt" { self.turno = Some(n); self.mandou_papel = true; }
+        }
+    }
+
+    fn espera(&self, id: &str) -> bool { self.pedidos.contains_key(id) }
 
     fn responder(&mut self, id: &str, sim: bool) -> Vec<Value> {
         let Some(p) = self.pedidos.remove(id) else { return vec![] };
@@ -301,6 +329,9 @@ mod testes {
             modelo: None,
             retomar: None,
             papel: None,
+            solto: false,
+            ferramentas: None,
+            remoto: None,
         })
     }
 

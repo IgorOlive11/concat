@@ -13,6 +13,8 @@
 | Exportar | DOCX, XLSX e PPTX escritos aqui com fflate, MP4 com WebCodecs e Mediabunny, PDF pelo Chrome ou Edge da máquina |
 | Navegador do agente | Chrome ou Edge sem janela, pelo protocolo de depuração |
 | Fundos | Paper Shaders |
+| Instalador | NSIS, com a tela em `app/src-tauri/instalador/` |
+| Atualização | tauri-plugin-updater, lendo a última release do GitHub |
 
 ## Como as partes se falam
 
@@ -40,3 +42,6 @@ agente ── MCP (stdio) ── concat --ferramentas ── TCP local com senha
 - **Slide, imagem e vídeo dividem o mesmo desenho.** `cena.ts` pinta na tela e no arquivo exportado, então o que se vê é o que sai. Os arquivos são JSON legível: o agente escreve, a pessoa ajusta.
 - **O original não é tocado.** Editar foto ou vídeo cria um `.imagem.json` ou `.video.json` ao lado. No Excel, só as células mudadas são regravadas.
 - **Banco abre só para ler.** Mudar dados é uma escolha por banco, e cada mudança pergunta.
+- **A versão mora num lugar só.** É a do `package.json` da raiz, que o release-please sobe.
+- **Versão nova só entra assinada.** O app confere a assinatura e o número da versão antes de instalar. Baixa sozinho, espera a pessoa reiniciar ou fechar, e avisa se um agente estiver trabalhando.
+- **O instalador é provado antes de sair.** No Windows do CI ele é aberto, clicado, fotografado e comparado com o desenho; depois o app recebe uma versão, reinicia, fecha e desinstala.

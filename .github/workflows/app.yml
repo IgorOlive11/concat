@@ -1,24 +1,34 @@
-# Testa o nucleo e monta o instalador do Windows. O instalador fica em Artifacts.
+# Testa o nucleo, monta o instalador do Windows e prova que ele instala e se atualiza. O instalador fica em Artifacts.
+# Na release, o release.yml chama este mesmo caminho com a tag e assina o que sair daqui.
 name: app
 on:
   pull_request:
-    paths: ["app/**", "nucleo/**", "tema/**", ".github/workflows/app.yml"]
+    paths: ["app/**", "nucleo/**", "tema/**", "marca/**", "ferramentas/prova-*", "ferramentas/latest.mjs", ".github/workflows/app.yml"]
   push:
     branches: [main]
     paths: ["app/**", "nucleo/**", "tema/**", ".github/workflows/app.yml"]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
 permissions:
   contents: read
 concurrency:
-  group: app-${{ github.ref }}
+  group: app-${{ inputs.tag || github.ref }}
   cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
+    env:
+      CHAVE_PUBLICA: ${{ vars.TAURI_CHAVE_PUBLICA }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 22 }
       - run: npm ci --ignore-scripts
@@ -26,12 +36,38 @@ jobs:
         working-directory: app
       - run: cargo test --locked
         working-directory: nucleo
-      - run: npx tauri build
-        working-directory: app
       - run: cargo test --locked --release
         working-directory: app/src-tauri
+      # Uma copia so para a prova: chave descartavel, criada aqui, e versoes servidas por esta maquina.
+      - name: Montar a copia da prova
+        shell: bash
+        working-directory: app
+        run: |
+          P="$RUNNER_TEMP/prova"; mkdir -p "$P/servidor"
+          npx tauri signer generate --ci -w "$P/chave" -p prova > /dev/null
+          jq -n --rawfile k "$P/chave.pub" '{plugins: {updater: {pubkey: ($k | rtrimstr("\n")), endpoints: ["http://127.0.0.1:8123/latest.json"], dangerousInsecureTransportProtocol: true}}}' > "$P/config.json"
+          npx tauri build --config "$P/config.json"
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "$P/servidor/Concat-setup.exe"
+          npx tauri signer sign -f "$P/chave" -p prova --app-version 99.0.0 "$P/servidor/Concat-setup.exe" > /dev/null
+          node ../ferramentas/latest.mjs "$P/servidor/Concat-setup.exe" 99.0.0 http://127.0.0.1:8123/Concat-setup.exe "$P/servidor/latest.json"
+          rm -r src-tauri/target/release/bundle
+      - name: Instalar, atualizar e desinstalar
+        shell: pwsh
+        timeout-minutes: 10
+        run: ./ferramentas/prova-instalador.ps1 "$env:RUNNER_TEMP/prova/servidor/Concat-setup.exe" "$env:RUNNER_TEMP/prova/servidor"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: prova-instalador, path: relatorios/instalador, retention-days: 7, if-no-files-found: ignore }
+      # A copia que a pessoa recebe. Com a chave publica, ela se atualiza; sem, avisa que nao.
+      - name: Montar o instalador
+        shell: bash
+        working-directory: app
+        run: |
+          jq -n --arg k "$CHAVE_PUBLICA" '{plugins: {updater: {pubkey: $k}}}' > "$RUNNER_TEMP/config.json"
+          npx tauri build --config "$RUNNER_TEMP/config.json"
+          mv src-tauri/target/release/bundle/nsis/*-setup.exe "$RUNNER_TEMP/Concat-setup.exe"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: concat-windows
-          path: app/src-tauri/target/release/bundle/nsis/*.exe
+          path: ${{ runner.temp }}/Concat-setup.exe
           if-no-files-found: error

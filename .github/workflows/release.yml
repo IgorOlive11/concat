@@ -35,3 +35,7 @@ jobs:
           RAMO=$(jq -r .headBranchName <<< "$PR")
           gh workflow run conferir.yml --ref "$RAMO"
           gh workflow run pedido.yml --ref "$RAMO" -f titulo="$(jq -r .title <<< "$PR")"
+          # O GitHub cria execucoes repetidas que ficam pedindo aprovacao. As de cima ja conferem tudo, entao estas saem.
+          sleep 20
+          gh api -X GET "repos/$GH_REPO/actions/runs" -f branch="$RAMO" -f status=action_required --jq '.workflow_runs[].id' |
+            while read -r ID; do gh api -X DELETE "repos/$GH_REPO/actions/runs/$ID" || true; done

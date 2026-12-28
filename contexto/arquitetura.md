@@ -6,7 +6,7 @@
 | Telas | SolidJS, TypeScript e Vite |
 | Núcleo | Rust |
 | Agentes | Claude Code e Codex oficiais, instalados na máquina da pessoa |
-| Dados | SQLite, um arquivo na máquina |
+| Dados | Arquivos na máquina; SQLite quando o quadro entrar |
 | Terminal | xterm.js na tela, portable-pty no núcleo |
 | Git e GitHub | git e gh da pessoa |
 | Editores | Monaco, Tiptap, Univer, miniPaint, OpenCut |

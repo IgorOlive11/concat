@@ -8,7 +8,11 @@ fn novo(n: &str) -> (std::path::PathBuf, Lugar) {
     assert!(!git::situacao(&l).unwrap().tem);
     git::comecar(&l).unwrap();
     git::sou(&l, "Pessoa", "pessoa@exemplo.com").unwrap();
+    config(&d, "core.autocrlf", "false");
     (d, l)
+}
+fn config(d: &std::path::Path, k: &str, v: &str) {
+    assert!(Command::new("git").args(["config", k, v]).current_dir(d).status().unwrap().success());
 }
 fn s(v: &[&str]) -> Vec<String> {
     v.iter().map(|x| x.to_string()).collect()
@@ -63,6 +67,20 @@ fn trecho_entra_sozinho() {
     git::descartar(&l, &s(&["a.txt"])).unwrap();
     let x = a::ler(&l, "a.txt").unwrap().texto.unwrap();
     assert!(x.contains("DOIS") && !x.contains("VINTE"));
+}
+/// No Windows o Git costuma guardar LF e deixar CRLF na pasta. Escolher e descartar um trecho tem que funcionar igual.
+#[test]
+fn trecho_com_quebra_de_linha_do_windows() {
+    let (d, l) = novo("crlf");
+    config(&d, "core.autocrlf", "true");
+    a::escrever(&l, "a.txt", "l1\r\nl2\r\nl3\r\n", None).unwrap();
+    git::escolher(&l, &s(&["."])).unwrap();
+    git::salvar(&l, "base", false).unwrap();
+    a::escrever(&l, "a.txt", "l1\r\nDOIS\r\nTRES\r\n", None).unwrap();
+    git::trecho(&l, "--- a/a.txt\n+++ b/a.txt\n@@ -2 +2 @@\n-l2\n+DOIS\n", true, false).unwrap();
+    assert_eq!(git::lados(&l, "a.txt", None, "escolhido").unwrap().depois.as_deref(), Some("l1\nDOIS\nl3\n"));
+    git::trecho(&l, "--- a/a.txt\n+++ b/a.txt\n@@ -3 +3 @@\n-l3\n+TRES\n", false, true).unwrap();
+    assert_eq!(fs::read_to_string(d.join("a.txt")).unwrap(), "l1\r\nDOIS\r\nl3\r\n");
 }
 #[test]
 fn conflito_aparece_e_se_resolve() {

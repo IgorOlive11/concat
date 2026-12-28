@@ -4,15 +4,15 @@ import { abreArquivo, fechaAba, type Aba } from '../abas';
 import { falha, loja, mexida, recarregaGit, responde, tenta, vivo } from '../loja';
 import { pj, type MudancaAgente } from '../ponte';
 import { Botao, Escolha } from '../partes';
-import { aplica } from './diferenca';
+import { aplica, semCr } from './diferenca';
 import { monaco, OPCOES } from './monaco';
 
 /** Como o arquivo fica se a pessoa aceitar. */
 const comoFica = (antes: string, m: MudancaAgente): string | null => {
   if (m.inteiro !== null) return m.inteiro;
   if (m.remendo) return aplica(antes, m.remendo);
-  let t = antes;
-  for (const [a, b] of m.trocas) {
+  let t = semCr(antes);
+  for (const [a, b] of m.trocas.map((x) => x.map(semCr))) {
     if (a === '') {
       t = b;
       continue;

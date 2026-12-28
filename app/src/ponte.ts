@@ -338,6 +338,13 @@ export const exportaArquivo = async (nome: string, dados: Uint8Array): Promise<s
 };
 export const fazPdf = async (html: string): Promise<Uint8Array> =>
   new Uint8Array(noTauri ? await invoke<ArrayBuffer>('fazer_pdf', { html }) : new TextEncoder().encode(html));
+/** `https://github.com/dono/repo` a partir do endereco do Git, ou null se o projeto mora em outro lugar. */
+export const noGithub = (origem?: string | null): string | null => {
+  const m = origem?.match(
+    /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/,
+  );
+  return m ? `https://github.com/${m[1]}` : null;
+};
 /** Um cano por onde o nucleo manda bytes: terminal e quadros do navegador. */
 export const cano = (f: (b: ArrayBuffer) => void): unknown => {
   if (!noTauri) return f;

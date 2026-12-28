@@ -5,8 +5,12 @@ export const linhasDe = (t: string) => {
   if (l.at(-1) === '') l.pop();
   return l;
 };
+/** No Windows o Git guarda LF e a pasta tem CRLF. Se so um lado tem, a diferenca de quebra nao conta. */
+const mesmaQuebra = (x: string, y: string): [string, string] => (x.includes('\r\n') === y.includes('\r\n') ? [x, y] : [semCr(x), semCr(y)]);
+export const semCr = (t: string) => t.replaceAll('\r\n', '\n');
 /** `a` e `b` contam do zero: onde o trecho comeca de cada lado. */
 export function trechos(x: string, y: string): Trecho[] {
+  [x, y] = mesmaQuebra(x, y);
   const A = linhasDe(x),
     B = linhasDe(y);
   let i0 = 0;
@@ -82,6 +86,7 @@ export function trechos(x: string, y: string): Trecho[] {
 }
 /** O remendo de um trecho so, sem linhas em volta, para `git apply --unidiff-zero`. */
 export function remendo(caminho: string, t: Trecho, x: string, y: string): string {
+  [x, y] = mesmaQuebra(x, y);
   const A = linhasDe(x),
     B = linhasDe(y),
     semA = x !== '' && !x.endsWith('\n') && t.a + t.sai.length === A.length,
@@ -101,6 +106,7 @@ export function remendo(caminho: string, t: Trecho, x: string, y: string): strin
 }
 /** Aplica um remendo comum (com `@@`) num texto. Devolve null se ele nao encaixa. */
 export function aplica(texto: string, r: string): string | null {
+  [texto, r] = [semCr(texto), semCr(r)];
   const A = linhasDe(texto),
     sai: string[] = [];
   let i = 0;

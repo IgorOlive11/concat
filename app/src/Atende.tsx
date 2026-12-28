@@ -1,7 +1,7 @@
 // Fila de atendimento: vem das issues do GitHub ou de um CSV do projeto. O agente rascunha; a pessoa envia.
 import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
 import { falha, loja, pedeTexto, tenta } from './loja';
-import { pj } from './ponte';
+import { noGithub, pj } from './ponte';
 import { Botao, BotaoIcone, Escolha, pergunta, quanto, Texto } from './partes';
 import { escolheGato } from './Conversa';
 import { comoCsv } from './Tabela';
@@ -21,7 +21,7 @@ const [rascunhos, poeRascunho] = createSignal<Record<string, string>>({}),
 const ARQ = 'atendimento.csv',
   SAI = 'respostas.csv';
 export default function Atende() {
-  const github = () => loja.git[loja.projeto]?.origem?.includes('github.com'),
+  const github = () => !!noGithub(loja.git[loja.projeto]?.origem),
     [fonte, poeFonte] = createSignal<'csv' | 'github'>(github() ? 'github' : 'csv'),
     [vez, conta] = createSignal(0),
     [qual, vai] = createSignal(''),

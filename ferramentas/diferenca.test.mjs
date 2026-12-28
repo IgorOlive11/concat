@@ -12,6 +12,15 @@ const refaz = (x, t) => {
   }
   return l.join('\n');
 };
+test('quebra de linha do Windows nao vira mudanca', () => {
+  assert.deepEqual(trechos('a\nb\nc\n', 'a\r\nb\r\nc\r\n'), []);
+  const [t, ...resto] = trechos('a\nb\nc\n', 'a\r\nB\r\nc\r\n');
+  assert.equal(resto.length, 0);
+  assert.equal(remendo('x.txt', t, 'a\nb\nc\n', 'a\r\nB\r\nc\r\n'), '--- a/x.txt\n+++ b/x.txt\n@@ -2 +2 @@\n-b\n+B\n');
+  assert.equal(aplica('a\r\nb\r\n', '@@ -2 +2 @@\n-b\n+B\n'), 'a\nB\n');
+  // Quando os dois lados usam CRLF, ele continua no remendo.
+  assert.match(remendo('x.txt', trechos('a\r\nb\r\n', 'a\r\nB\r\n')[0], 'a\r\nb\r\n', 'a\r\nB\r\n'), /\+B\r/);
+});
 test('a diferenca refaz o texto novo, em 600 textos sorteados', () => {
   let s = 7;
   const r = (n) => (s = (s * 48271) % 2147483647) % n;

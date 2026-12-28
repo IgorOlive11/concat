@@ -10,7 +10,7 @@
 | Terminal | xterm.js na tela, portable-pty no núcleo |
 | Git e GitHub | git e gh da pessoa |
 | Editores | Monaco (código) e Tiptap (texto). Planilha, slides, imagem e vídeo são nossos, em `app/src/editores/` |
-| Exportar | XLSX e PPTX escritos aqui com fflate, DOCX com docx, MP4 com WebCodecs e Mediabunny, PDF pelo Chrome ou Edge da máquina |
+| Exportar | DOCX, XLSX e PPTX escritos aqui com fflate, MP4 com WebCodecs e Mediabunny, PDF pelo Chrome ou Edge da máquina |
 | Navegador do agente | Chrome ou Edge sem janela, pelo protocolo de depuração |
 | Fundos | Paper Shaders |
 

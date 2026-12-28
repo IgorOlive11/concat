@@ -2,7 +2,7 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
 import { abre, abreArquivo, abreFerramenta } from './abas';
 import { falha, loja, mexida, recarregaGit, tenta } from './loja';
-import { abreFora, pj, type Mudanca, type Versao } from './ponte';
+import { noGithub, abreFora, pj, type Mudanca, type Versao } from './ponte';
 import { Botao, BotaoIcone, Icone, Menu, pergunta, quanto } from './partes';
 
 const TIPO: Record<string, string> = {
@@ -118,7 +118,7 @@ export default function Versoes() {
     );
   const [arquivos] = createResource(dentro, (v) => (v ? pj(loja.projeto, 'arquivosDa', { versao: v }).catch(() => []) : [])),
     [meu] = createResource(
-      () => (g()?.origem?.includes('github.com') && g()?.branch ? ([loja.projeto, g()!.branch, vez()] as const) : null),
+      () => (noGithub(g()?.origem) && g()?.branch ? ([loja.projeto, g()!.branch, vez()] as const) : null),
       ([p, r]) => pj(p, 'ghDaBranch', { ramo: r }).catch(() => null),
     );
   createEffect(
@@ -256,13 +256,8 @@ export default function Versoes() {
   const acoes = (v: Versao) => [
     {
       nome: 'Ver no GitHub',
-      desligado: !g()?.origem?.includes('github.com'),
-      faz: () =>
-        void abreFora(
-          `${g()!
-            .origem!.replace(/^git@github\.com:/, 'https://github.com/')
-            .replace(/\.git$/, '')}/commit/${v.id}`,
-        ),
+      desligado: !noGithub(g()?.origem),
+      faz: () => void abreFora(`${noGithub(g()!.origem)}/commit/${v.id}`),
     },
     { nome: 'Nova branch daqui', faz: () => void novaBranch(v.id) },
     { nome: 'Trazer para esta branch', faz: () => void faz('trazer', () => pj(loja.projeto, 'trazer', { versao: v.id })) },
@@ -353,12 +348,10 @@ export default function Versoes() {
                       if (n) await faz('guardar', () => pj(loja.projeto, 'guardar', { nome: n }));
                     },
                   },
-                  ...(guardados.latest ?? [])
-                    .slice(0, 5)
-                    .map((n, i) => ({
-                      nome: `Recuperar “${n}”`,
-                      faz: () => void faz('recuperar', () => pj(loja.projeto, 'recuperar', { qual: i })),
-                    })),
+                  ...(guardados.latest ?? []).slice(0, 5).map((n, i) => ({
+                    nome: `Recuperar “${n}”`,
+                    faz: () => void faz('recuperar', () => pj(loja.projeto, 'recuperar', { qual: i })),
+                  })),
                   {
                     nome: 'Desfazer a última versão',
                     faz: async () => {
@@ -499,7 +492,7 @@ export default function Versoes() {
             <Show
               when={meu()}
               fallback={
-                <Show when={g()!.origem?.includes('github.com') && !['main', 'master'].includes(g()!.branch) && !g()!.solta}>
+                <Show when={noGithub(g()!.origem) && !['main', 'master'].includes(g()!.branch) && !g()!.solta}>
                   <button type="button" class="pr-branch" onClick={() => abreFerramenta('pedidos')}>
                     <Icone n="pedido" />
                     Abrir pull request desta branch

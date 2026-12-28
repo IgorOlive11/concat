@@ -87,11 +87,12 @@ export default function Documento(p: { caminho: string }) {
   const [soTexto, poeSoTexto] = createSignal(false);
   let versao: string | null = null;
   let topo = '';
+  let quebra = '\n';
   let relogio = 0;
   let calado = false;
   let fila = Promise.resolve();
 
-  const texto = (e: Editor) => `${topo}${e.getMarkdown().replace(/\n*$/, '\n')}`;
+  const texto = (e: Editor) => `${topo}${e.getMarkdown().replace(/\n*$/, '\n')}`.replace(/\r?\n/g, quebra);
   const poe = (e: Editor, conteudo: string, tipo: 'markdown' | 'html') => {
     calado = true;
     e.commands.setContent(conteudo, { contentType: tipo, emitUpdate: false });
@@ -101,13 +102,13 @@ export default function Documento(p: { caminho: string }) {
   const le = async () => {
     try {
       if (word) {
-        const mammoth = await import('mammoth');
-        const r = await mammoth.convertToHtml({ arrayBuffer: deBase64(await pj(projeto, 'bytes', { caminho: p.caminho })).buffer });
-        return { t: r.value, tipo: 'html' as const };
+        const { leDocx } = await import('./docx');
+        return { t: leDocx(deBase64(await pj(projeto, 'bytes', { caminho: p.caminho }))), tipo: 'html' as const };
       }
       const a = await pj(projeto, 'ler', { caminho: p.caminho });
       if (a.texto === null || a.versao === versao) return null;
       versao = a.versao;
+      quebra = a.texto.includes('\r\n') ? '\r\n' : '\n';
       const [cab, corpo] = separaTopo(a.texto);
       topo = cab;
       return { t: corpo, tipo: 'markdown' as const };

@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
 import { abreFerramenta } from './abas';
 import { abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto } from './loja';
-import { abreFora, pj, type Etapa } from './ponte';
+import { noGithub, abreFora, pj, type Etapa } from './ponte';
 import { Botao, BotaoIcone, pergunta, quanto } from './partes';
 import { escolheGato } from './Conversa';
 
@@ -32,7 +32,7 @@ export default function Publicar() {
     [aberta, abre] = createSignal(''),
     [edita, poeEdita] = createSignal(false),
     [vez, conta] = createSignal(0);
-  const github = () => loja.git[loja.projeto]?.origem?.includes('github.com');
+  const github = () => !!noGithub(loja.git[loja.projeto]?.origem);
   const [exec] = createResource(
     () => (github() ? ([loja.projeto, vez()] as const) : null),
     ([p]) => pj(p, 'ghExecucoes', {}).catch(() => []),

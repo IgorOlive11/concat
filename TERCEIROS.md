@@ -20,8 +20,7 @@ Vêm do npm e do crates.io, com versão presa no arquivo de trava. Nenhum códig
 | Código | Monaco | MIT |
 | Terminal | xterm.js, portable-pty | MIT |
 | Documento | Tiptap | MIT |
-| Word | docx (gravar), mammoth (ler) | MIT, BSD de 2 cláusulas |
-| Excel e PowerPoint | fflate, para o zip | MIT |
+| Word, Excel e PowerPoint | fflate, para o zip | MIT |
 | Vídeo | Mediabunny | MPL 2.0, usado sem mudança |
 | Banco | rusqlite, rust-postgres | MIT |
 | Navegador do agente | tungstenite | MIT ou Apache 2.0 |

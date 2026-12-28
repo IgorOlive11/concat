@@ -17,6 +17,8 @@ export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fec
   const [passado, poePassado] = createSignal<T[]>([]);
   const [futuro, poeFuturo] = createSignal<T[]>([]);
   let versao: string | null = null;
+  /** O arquivo volta com a mesma quebra de linha que tinha. */
+  let quebra = '\n';
   let relogio = 0;
   let grupo = '';
   let vez = 0;
@@ -27,6 +29,7 @@ export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fec
       const a = await pj(projeto, 'ler', { caminho });
       if (a.versao === versao || a.texto === null) return;
       versao = a.versao;
+      quebra = a.texto.includes('\r\n') ? '\r\n' : '\n';
       const novo = abre(a.texto);
       const antes = doc();
       if (antes !== null) poePassado((v) => [...v.slice(-99), antes]);
@@ -38,7 +41,7 @@ export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fec
   const escreve = async () => {
     const d = doc();
     if (d === null) return;
-    const texto = fecha(d);
+    const texto = fecha(d).replace(/\r?\n/g, quebra);
     const grava = (antes: string | null) => pj(projeto, 'gravar', { caminho, texto, antes });
     try {
       versao = await grava(versao);

@@ -253,6 +253,24 @@ pub fn inspecionar(agente: Agente, pasta: Option<&Path>) -> Perfil {
     }
 }
 
+/// O comando de login de cada agente, para rodar num terminal.
+pub fn comando_de_login(a: Agente) -> &'static [&'static str] {
+    match a { Agente::Claude => &["claude", "auth", "login", "--claudeai"], Agente::Codex => &["codex", "login"], Agente::Gemini => &["gemini"], Agente::Antigravity => &["agy", "acp", "--login"], Agente::Opencode => &["opencode", "auth", "login"] }
+}
+
+/// O login dentro de um terminal do Concat, para os agentes que fazem perguntas antes de abrir o navegador.
+pub fn login_no_terminal(a: Agente, pasta: Option<&Path>) -> Result<portable_pty::CommandBuilder, String> {
+    let bin = achar(a).ok_or_else(|| format!("Instale o {} nesta maquina antes de conectar uma conta.", a.nome()))?;
+    let mut c = portable_pty::CommandBuilder::new(bin); c.args(&comando_de_login(a)[1..]);
+    for v in ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"] { c.env_remove(v); }
+    if let Some(d) = pasta { match a {
+        Agente::Claude => c.env("CLAUDE_CONFIG_DIR", d), Agente::Codex => c.env("CODEX_HOME", d), Agente::Gemini => c.env("GEMINI_CLI_HOME", d),
+        Agente::Antigravity => { c.arg("--app-data-dir"); c.arg(d); c.arg("--gemini-dir"); c.arg(d.join(".gemini")); }
+        Agente::Opencode => { c.env("XDG_CONFIG_HOME", d.join("config")); c.env("XDG_DATA_HOME", d.join("data")); }
+    } }
+    Ok(c)
+}
+
 /// Abre o fluxo oficial de login do provedor. Nenhuma credencial passa pelo Concat.
 pub fn autenticar(agente: Agente, pasta: Option<&Path>) -> Result<(), String> {
     let bin = achar(agente).ok_or_else(|| format!("Instale o {} nesta maquina antes de conectar uma conta.", agente.nome()))?;

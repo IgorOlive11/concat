@@ -1,17 +1,41 @@
 //! O que fica guardado: projetos, threads, contas e tema num arquivo, e uma conversa por arquivo.
 use concat_motor::Agente;
+use concat_projeto::Lugar;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{collections::HashMap, fs, io::Write, path::{Path, PathBuf}};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Projeto { pub id: String, pub nome: String, pub pasta: PathBuf }
+pub struct Projeto {
+    pub id: String, pub nome: String, pub pasta: PathBuf,
+    /// Maquina da VPS, quando a pasta mora la.
+    #[serde(default)] pub maquina: Option<String>,
+}
+impl Projeto { pub fn lugar(&self) -> Lugar { match &self.maquina { Some(m) => Lugar::Ssh { maquina: m.clone(), pasta: self.pasta.to_string_lossy().into() }, None => Lugar::local(&self.pasta) } } }
 
+/// Quem trabalha no projeto. Cada oficio tem o seu gato e quantas conversas quiser.
 #[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Oficio {
+    pub id: String, pub projeto: String, pub nome: String, pub agente: Agente,
+    #[serde(default)] pub papel: String, #[serde(default)] pub gato: usize,
+    /// Um por projeto: ve tudo e propoe quem chamar.
+    #[serde(default)] pub orquestra: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Thread {
     pub id: String, pub projeto: String, pub agente: Agente, pub nome: String,
     #[serde(default)] pub papel: String, #[serde(default)] pub gato: usize,
     #[serde(default)] pub modelo: Option<String>, #[serde(default)] pub sessao: Option<String>, #[serde(default)] pub conta: Option<String>,
+    #[serde(default)] pub oficio: String,
+    /// Ultimo arquivo em que mexeu, para a miniatura.
+    #[serde(default)] pub arquivo: Option<String>,
+    /// Muda arquivos sem perguntar.
+    #[serde(default)] pub solto: bool,
+    /// Conversa de onde esta veio.
+    #[serde(default)] pub origem: Option<String>,
+    /// Ja tem nome dado pela pessoa ou tirado da primeira mensagem.
+    #[serde(default)] pub batizada: bool,
 }
 
 /// `pasta` vazia e o login padrao da maquina. `volta`: segundos desde 1970 em que o limite acaba.
@@ -34,6 +58,9 @@ pub struct Conta {
 pub struct Estado {
     pub projetos: Vec<Projeto>,
     pub threads: Vec<Thread>,
+    #[serde(default)] pub oficios: Vec<Oficio>,
+    /// Escolhas da pessoa que so a tela entende: atalho, temas salvos, tamanhos.
+    #[serde(default)] pub gosto: Value,
     pub contas: Vec<Conta>,
     #[serde(default)] pub ativas: HashMap<Agente, String>,
     #[serde(default)] pub tema: Value,
@@ -66,6 +93,8 @@ impl Default for Estado {
         Estado {
             projetos: vec![],
             threads: vec![],
+            oficios: vec![],
+            gosto: Value::Null,
             contas: Agente::TODOS.into_iter().map(conta_padrao).collect(),
             ativas,
             tema: Value::Null,
@@ -84,6 +113,7 @@ impl Estado {
             Self::default()
         });
         estado.garantir_padroes();
+        estado.garantir_oficios();
         estado
     }
 
@@ -106,6 +136,21 @@ impl Estado {
                 if let Some(c) = self.contas.iter().find(|c| c.agente == agente && c.padrao) {
                     self.ativas.insert(agente, c.id.clone());
                 }
+            }
+        }
+    }
+
+    /// Conversa de uma versao antiga vira um oficio com ela dentro. Todo projeto tem um orquestrador.
+    pub fn garantir_oficios(&mut self) {
+        for t in &mut self.threads {
+            if t.oficio.is_empty() {
+                t.oficio = format!("o{}", t.id); t.batizada = true;
+                self.oficios.push(Oficio { id: t.oficio.clone(), projeto: t.projeto.clone(), nome: t.nome.clone(), agente: t.agente, papel: t.papel.clone(), gato: t.gato, orquestra: false });
+            }
+        }
+        for p in &self.projetos {
+            if !self.oficios.iter().any(|o| o.projeto == p.id && o.orquestra) {
+                self.oficios.push(Oficio { id: format!("orq{}", p.id), projeto: p.id.clone(), nome: "Orquestrador".into(), agente: Agente::Claude, papel: String::new(), gato: 0, orquestra: true });
             }
         }
     }
@@ -162,6 +207,10 @@ mod testes {
     #[test] fn guarda_le_e_nao_perde_arquivo_estragado() {
         let d = pasta("estado"); let mut e = Estado::ler(&d); e.trocar = false; e.guardar(&d).unwrap(); assert!(!Estado::ler(&d).trocar);
         fs::write(d.join("estado.json"), "{meio").unwrap(); assert!(Estado::ler(&d).trocar); assert!(d.join("estado-estragado.json").exists());
+    }
+    #[test] fn conversa_antiga_ganha_oficio() {
+        let mut e: Estado = serde_json::from_value(serde_json::json!({ "projetos": [{ "id": "p", "nome": "P", "pasta": "/p" }], "threads": [{ "id": "t", "projeto": "p", "agente": "codex", "nome": "Back-end", "papel": "x", "gato": 3 }], "contas": [] })).unwrap();
+        e.garantir_oficios(); e.garantir_oficios(); assert_eq!(e.oficios.len(), 2); assert_eq!((e.oficios[0].nome.as_str(), e.oficios[0].gato, e.threads[0].oficio.as_str()), ("Back-end", 3, "ot")); assert!(e.oficios[1].orquestra);
     }
     #[test] fn escolhe_conta_fora_do_limite() {
         let mut e = Estado::default();

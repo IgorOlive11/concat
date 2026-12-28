@@ -9,9 +9,10 @@ pub use sessao::{Sessao, abrir, achar, encerrar_remota};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Agente {
+    #[default]
     Claude,
     Codex,
     Gemini,

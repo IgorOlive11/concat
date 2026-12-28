@@ -1,6 +1,6 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="marca/letreiro.svg"><img src="marca/letreiro-claro.svg" alt="Concat" width="300"></picture></p>
 
-<p align="center"><img src="https://img.shields.io/badge/estado-prot%C3%B3tipo-5c5ce6?style=flat" alt="Estado: protótipo"></p>
+<p align="center"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-5c5ce6?style=flat" alt="Licença MIT"> <img src="https://img.shields.io/badge/estado-prot%C3%B3tipo-5c5ce6?style=flat" alt="Estado: protótipo"></p>
 
 <h2 align="center">Agentes, arquivos e tarefas no mesmo lugar</h2>
 
@@ -103,3 +103,7 @@ npm run prototipo
 ```
 
 [Como ajudar](CONTRIBUTING.md) · [Especificações](specs/README.md) · [Regras](regras/README.md) · [Código de outros](TERCEIROS.md)
+
+## Licença
+
+[MIT](LICENSE)

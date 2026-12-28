@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["motor", "spec", "tarefas"]
+members = ["motor", "projeto", "spec", "tarefas"]
 
 [workspace.package]
 version = "0.1.0"

@@ -1,73 +1,197 @@
-import { createEffect, createMemo, createSignal, For, lazy, Match, onMount, Show, Suspense, Switch } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch } from 'solid-js';
 import { render } from 'solid-js/web';
 import '@fontsource-variable/archivo';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/ibm-plex-sans';
 import '@fontsource-variable/jetbrains-mono';
 import './tokens.css';
 import './tela.css';
 import marca from '../../marca/letreiro-mono.svg?raw';
 import { paleta, PRONTOS } from '../../tema/nucleo.js';
+import { Aviso } from './editores/Barra';
 import {
-  abreProjeto, abreTela, abreThread, atual, contaAtiva, contaLimitada, liga, loja, muda, projeto, recarrega, tema, tenta, threads, vivo,
-} from './loja';
-import { AGENTES, nucleo, type Tema } from './ponte';
-import { estadoTexto, Fundo, Gato, IconeAgente } from './partes';
+  abaAtual,
+  abas,
+  abreArquivo,
+  abreFerramenta,
+  fechaAba,
+  giraAba,
+  lembra,
+  lembrado,
+  sujos,
+  chaveSujo,
+  vaiPara,
+  type TipoAba,
+} from './abas';
+import { veste, abreProjeto, abreTela, abreThread, falha, liga, loja, muda, projeto, tema, tenta, threads } from './loja';
+import { novidade } from './novidade';
+import { nucleo, ouve, type Tema } from './ponte';
+import { Botao, Dialogos, Divisa, Fundo, Icone, Menu, pergunta } from './partes';
+import { comandos, tecla } from './comandos';
+import Centro from './Centro';
 import Conversa from './Conversa';
-import Projeto from './Projeto';
-import { UsoPopover } from './UsoPopover';
+import Lado from './Lado';
+import Lembretes from './Lembretes';
+import { abrePasta, SemProjeto } from './Projeto';
+import { abreVps, VpsSeAberta } from './Vps';
 
-const Contas = lazy(() => import('./Contas'));
-const Personalizar = lazy(() => import('./Personalizar'));
+const Contas = lazy(() => import('./Contas')),
+  Personalizar = lazy(() => import('./Personalizar')),
+  Quadro = lazy(() => import('./Quadro')),
+  Gatos = lazy(() => import('./Gatos'));
+const Terminais = lazy(() => import('./Terminal')),
+  Paleta = lazy(() => import('./Paleta')),
+  Captura = lazy(() => import('./Captura'));
+
+function Abas() {
+  const fecha = async (id: string, caminho?: string) => {
+    if (
+      caminho &&
+      sujos[chaveSujo(caminho)] &&
+      (await pergunta({ titulo: 'Fechar sem salvar?', texto: `${caminho} tem mudanças que não foram gravadas.`, sim: 'Fechar' })) === null
+    )
+      return;
+    if (caminho) (await import('./codigo/modelos')).larga(caminho);
+    fechaAba(id);
+  };
+  comandos.fecharAba = () => {
+    const a = abaAtual();
+    if (a) void fecha(a.id, a.caminho);
+  };
+  return (
+    <div class="abas" role="tablist" aria-label="Abertos">
+      <For each={abas()}>
+        {(a) => (
+          <div
+            class="aba"
+            classList={{ ligada: abaAtual()?.id === a.id }}
+            ref={(e) =>
+              createEffect(() => {
+                if (abaAtual()?.id === a.id) queueMicrotask(() => e.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+              })
+            }
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={abaAtual()?.id === a.id}
+              title={a.caminho ?? a.nome}
+              onClick={() => vaiPara(a.id)}
+              onAuxClick={(e) => {
+                if (e.button === 1) void fecha(a.id, a.caminho);
+              }}
+            >
+              {a.nome}
+              <Show when={a.tipo === 'mudanca'}>
+                <span class="fraco sub">{a.permissao ? 'proposta' : 'mudança'}</span>
+              </Show>
+            </button>
+            <button type="button" class="aba-x" aria-label={`Fechar ${a.nome}`} onClick={() => void fecha(a.id, a.caminho)}>
+              <Show when={a.caminho && sujos[chaveSujo(a.caminho)]} fallback={<Icone n="fecha" t={13} />}>
+                <span class="bolinha" />
+              </Show>
+            </button>
+          </div>
+        )}
+      </For>
+    </div>
+  );
+}
 
 function App() {
-  const [pronto, abre] = createSignal(false);
-  const [usoAberto, mudaUso] = createSignal(false);
-
+  const [pronto, abre] = createSignal(false),
+    [uso, mudaUso] = createSignal(false),
+    [terminal, abreTerminal] = createSignal(false),
+    [paletaAberta, abrePaleta] = createSignal<'' | 'arquivos' | 'comandos'>('');
   onMount(async () => {
-    const hash = decodeURIComponent(window.location.hash.slice(1));
-    const [vista, nomeTema] = hash ? hash.split('~') : ['', ''];
-    if (nomeTema) {
-      const achado = (PRONTOS as Tema[]).find((x) => x.name === nomeTema);
-      if (achado) await tenta(nucleo.mudarTema(achado));
-    }
+    const [vista, nomeTema] = decodeURIComponent(window.location.hash.slice(1)).split('~');
     await tenta(liga());
-    if (vista === 'contas') muda('tela', 'contas');
-    else if (vista === 'tema') muda('tela', 'tema');
-    else if (vista === 'conversa' && threads()[0]) await abreThread(threads()[0].id);
+    if (nomeTema) {
+      const t = (PRONTOS as Tema[]).find((x) => x.name === nomeTema);
+      if (t) veste(t);
+    }
+    if (['contas', 'tema', 'quadro', 'gatos'].includes(vista)) muda('tela', vista as 'contas');
+    else if (vista === 'conversa' && threads()[1]) await abreThread(threads()[1].id);
     else if (vista === 'uso') mudaUso(true);
+    else if (vista === 'vps') abreVps();
+    else if (vista?.startsWith('arquivo:')) abreArquivo(vista.slice(8));
+    else if (vista === 'terminal') {
+      abreArquivo('src/frete/frete.ts');
+      abreTerminal(true);
+    } else if (vista?.startsWith('ver:')) abreFerramenta(vista.slice(4) as TipoAba);
     abre(true);
   });
-
   createEffect(() => {
-    const p = paleta(tema());
-    const r = document.documentElement.style;
+    const p = paleta(tema()),
+      r = document.documentElement.style;
     for (const [k, v] of Object.entries(p)) if (typeof v === 'string') r.setProperty(`--${k}`, v);
     r.colorScheme = p.cs!;
+    r.setProperty('--letra', `'${tema().letra ?? 'Archivo'} Variable'`);
   });
-
-  const escolhe = async () => {
-    const p = await tenta(nucleo.escolherProjeto());
-    if (p) {
-      await recarrega();
-      abreProjeto(p.id);
-    }
-  };
-
-  const resumoBarra = createMemo(() =>
-    AGENTES.filter((a) => loja.estado.tem[a]).slice(0, 3).map((a) => {
-      const c = contaAtiva(a);
-      const lim = contaLimitada(c);
-      return { agente: a, lim, pct: c?.usado ?? null };
-    }),
+  const [semConversa, tiraConversa] = createSignal(lembrado('concat.sem-conversa', false));
+  // Abrir uma conversa pela lista traz o painel de volta.
+  createEffect(
+    on(
+      () => loja.thread,
+      (t) => {
+        if (t) tiraConversa(false);
+      },
+      { defer: true },
+    ),
   );
-
+  // O agente abriu uma pagina: a pessoa ve acontecer.
+  onMount(() => {
+    const f = ouve<{ projeto: string; tipo: string }>('navegador', (a) => {
+      if (a.tipo === 'abriu' && a.projeto === loja.projeto) abreFerramenta('navegador');
+    });
+    onCleanup(() => void f.then((x) => x()));
+    setTimeout(() => void novidade(), 4000);
+  });
+  Object.assign(comandos, {
+    mostrarTerminal: () => abreTerminal(true),
+    conversa: () => {
+      tiraConversa(!semConversa());
+      lembra('concat.sem-conversa', semConversa());
+    },
+    terminal: () => abreTerminal(!terminal()),
+    irParaArquivo: () => abrePaleta('arquivos'),
+    comandos: () => abrePaleta('comandos'),
+    buscar: () => abreFerramenta('busca'),
+    proximaAba: () => giraAba(1),
+    abaAnterior: () => giraAba(-1),
+    quadro: () => abreTela('quadro'),
+    versoes: () => abreFerramenta('versoes'),
+  });
+  onMount(() => {
+    window.addEventListener('keydown', tecla, true);
+    onCleanup(() => window.removeEventListener('keydown', tecla, true));
+  });
+  createEffect(
+    on(
+      () => loja.projeto,
+      () => abrePaleta(''),
+      { defer: true },
+    ),
+  );
+  const tarefas = createMemo(() => {
+      const feito = new Set(loja.quadro.colunas.filter((c) => c.tipo === 'feito').map((c) => c.id));
+      return loja.quadro.cartoes.filter((c) => !feito.has(c.coluna)).length;
+    }),
+    noProjeto = () => loja.tela === 'projeto' && !!projeto();
   return (
     <Show when={pronto()}>
-      <div class="app">
-        <Fundo anda={(!atual() && loja.tela === 'projeto') || loja.tela === 'tema'} />
-
+      <div class="app" classList={{ aberto: noProjeto() }}>
+        <Fundo anda={(noProjeto() && !abaAtual()) || loja.tela === 'tema'} />
         <header class="topo">
           <span class="marca" innerHTML={marca} />
           <nav aria-label="Projetos">
+            <button type="button" aria-pressed={loja.tela === 'quadro'} onClick={() => abreTela('quadro')}>
+              <Icone n="quadro" />
+              Quadro
+              <Show when={tarefas()}>
+                <span class="quente num">{tarefas()}</span>
+              </Show>
+            </button>
             <For each={loja.estado.projetos}>
               {(p) => (
                 <button type="button" aria-pressed={p.id === loja.projeto && loja.tela === 'projeto'} onClick={() => abreProjeto(p.id)}>
@@ -75,109 +199,118 @@ function App() {
                 </button>
               )}
             </For>
-            <button type="button" class="mais" onClick={escolhe} aria-label="Abrir pasta" title="Abrir pasta">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </button>
           </nav>
-
+          <Menu
+            nome="Abrir projeto"
+            n="mais"
+            itens={[
+              { nome: 'Pasta deste computador', faz: () => void abrePasta() },
+              { nome: 'Pasta na VPS', faz: abreVps },
+            ]}
+          />
+          <span class="folga" />
           <div class="topo-dir">
-            <button type="button" class="leve" aria-pressed={loja.tela === 'contas'} onClick={() => { mudaUso(false); abreTela('contas'); }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                <circle cx="9" cy="7" r="4" />
-                <path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
-              </svg>
+            <Show when={noProjeto()}>
+              <button type="button" class="leve" aria-pressed={!semConversa()} title="Ctrl+Alt+B" onClick={() => comandos.conversa()}>
+                <Icone n="conversa" />
+                Conversa
+              </button>
+            </Show>
+            <button type="button" class="leve" aria-pressed={terminal()} onClick={() => abreTerminal(!terminal())}>
+              <Icone n="terminal" />
+              Terminal
+            </button>
+            <button type="button" class="leve" aria-pressed={loja.tela === 'contas'} onClick={() => abreTela('contas')}>
+              <Icone n="pessoas" />
               Contas
             </button>
-            <button type="button" class="leve" aria-pressed={loja.tela === 'tema'} onClick={() => { mudaUso(false); abreTela('tema'); }}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M4 7h9M17 7h3M15 5v4M4 12h3M11 12h9M9 10v4M4 17h7M15 17h5M13 15v4" />
-              </svg>
+            <button type="button" class="leve" aria-pressed={loja.tela === 'tema'} onClick={() => abreTela('tema')}>
+              <Icone n="ajustes" />
               Personalizar
             </button>
           </div>
         </header>
-
         <Show when={projeto()}>
-          <aside class="lado">
-            <nav class="lado-lista" aria-label="Agentes">
-              <button
-                type="button"
-                class="nome"
-                aria-pressed={!atual() && loja.tela === 'projeto'}
-                onClick={() => abreProjeto(loja.projeto)}
-              >
-                {projeto()!.nome}
-              </button>
-              <For each={threads()}>
-                {(t) => (
-                  <button
-                    type="button"
-                    aria-pressed={t.id === loja.thread && loja.tela === 'projeto'}
-                    onClick={() => abreThread(t.id)}
-                  >
-                    <Gato gato={t.gato} vida={vivo(t.id).vida} lado={36} />
-                    <span class="lado-info">
-                      <span class="cheio">{t.nome}</span>
-                      <span class="sub" classList={{ quente: vivo(t.id).vida === 'espera', fraco: vivo(t.id).vida !== 'espera' }}>
-                        {estadoTexto(vivo(t.id).vida) || 'Pronto'}
-                      </span>
-                    </span>
-                  </button>
-                )}
-              </For>
-            </nav>
-
-            <div class="lado-rodape">
-              <Show when={usoAberto()}>
-                <div class="lado-pop">
-                  <UsoPopover fecha={() => mudaUso(false)} />
-                </div>
-              </Show>
-              <button type="button" class="uso-chip" aria-expanded={usoAberto()} onClick={() => mudaUso(!usoAberto())}>
-                <span class="fraco">Uso</span>
-                <span class="uso-chips">
-                  <For each={resumoBarra()}>
-                    {(r) => (
-                      <span class="uso-mini" classList={{ quente: r.lim }}>
-                        <IconeAgente agente={r.agente} tamanho={14} />
-                        <Show when={r.lim} fallback={<Show when={r.pct !== null}><span class="num">{r.pct}%</span></Show>}>
-                          <span>!</span>
-                        </Show>
-                      </span>
-                    )}
-                  </For>
-                </span>
-              </button>
-            </div>
-          </aside>
+          <Lado uso={uso()} mudaUso={mudaUso} />
         </Show>
-
         <main>
           <Show when={loja.erro}>
             <div class="erro" role="alert">
               <span>{loja.erro}</span>
-              <button type="button" class="leve" onClick={() => muda('erro', '')}>Fechar</button>
+              <Botao compacto onClick={() => muda('erro', '')}>
+                Fechar
+              </Botao>
             </div>
           </Show>
-
-          <Switch fallback={<Projeto />}>
-            <Match when={loja.tela === 'contas'}>
-              <Suspense><Contas /></Suspense>
-            </Match>
-            <Match when={loja.tela === 'tema'}>
-              <Suspense><Personalizar /></Suspense>
-            </Match>
-            <Match when={atual()}>
-              <Conversa />
-            </Match>
-          </Switch>
+          <div class="palco">
+            <Suspense>
+              <Switch
+                fallback={
+                  <Show when={projeto()} fallback={<SemProjeto />}>
+                    <Show when={abas().length}>
+                      <Abas />
+                    </Show>
+                    <Centro />
+                  </Show>
+                }
+              >
+                <Match when={loja.tela === 'contas'}>
+                  <Contas />
+                </Match>
+                <Match when={loja.tela === 'tema'}>
+                  <Personalizar />
+                </Match>
+                <Match when={loja.tela === 'quadro'}>
+                  <Quadro />
+                </Match>
+                <Match when={loja.tela === 'gatos'}>
+                  <Gatos />
+                </Match>
+              </Switch>
+            </Suspense>
+          </div>
+          <Show when={terminal()}>
+            <div class="gaveta">
+              <Divisa nome="Altura do terminal" guarda="l-terminal" padrao={260} min={120} max={700} deitada inverte />
+              <Suspense>
+                <Terminais fecha={() => abreTerminal(false)} />
+              </Suspense>
+            </div>
+          </Show>
         </main>
+        <Show when={noProjeto() && !semConversa()}>
+          <Conversa />
+        </Show>
+        <Show when={paletaAberta()}>
+          {(m) => (
+            <Suspense>
+              <Paleta modo={m() as 'arquivos'} fecha={() => abrePaleta('')} />
+            </Suspense>
+          )}
+        </Show>
+        <Lembretes />
+        <Aviso />
+        <VpsSeAberta />
+        <Dialogos />
       </div>
     </Show>
   );
 }
-
-render(() => <App />, document.getElementById('app')!);
+window.addEventListener('unhandledrejection', (e) => {
+  // O editor cancela o proprio trabalho quando a pessoa segue em frente. Nao e erro.
+  if (e.reason?.name === 'Canceled') return e.preventDefault();
+  falha(e.reason);
+});
+const raiz = document.getElementById('app')!;
+if (window.location.hash === '#captura') {
+  document.documentElement.classList.add('captura');
+  render(
+    () => (
+      <Suspense>
+        <Captura />
+      </Suspense>
+    ),
+    raiz,
+  );
+} else render(() => <App />, raiz);
+void nucleo;

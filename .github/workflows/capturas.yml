@@ -1,0 +1,58 @@
+# Poe no pull request as telas do app, em tema escuro e claro. Um comentario so, trocado a cada envio.
+# O codigo do pull request roda no primeiro job, sem permissao de escrita. O segundo so recebe as imagens.
+name: capturas
+on:
+  pull_request:
+    paths: ["app/**", "tema/**", "ferramentas/capturas.*", ".github/workflows/capturas.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: capturas-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  fotografa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - run: npm ci --ignore-scripts
+      - run: npm ci
+        working-directory: app
+      - run: npm run build
+        working-directory: app
+      - run: npx playwright install --with-deps chromium
+      - run: node ferramentas/capturas.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: capturas, path: relatorios/capturas, retention-days: 7, if-no-files-found: error }
+  publica:
+    needs: fotografa
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # so a branch "capturas"
+      pull-requests: write # o comentario
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      CABECA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - run: gh run download "$GITHUB_RUN_ID" -R "$REPO" -n capturas -D fotos
+      - name: Guarda as imagens na branch capturas
+        run: |
+          gh auth setup-git
+          git clone -q --depth 1 -b capturas "https://github.com/$REPO.git" guarda || { git init -q -b capturas guarda && git -C guarda remote add origin "https://github.com/$REPO.git"; }
+          rm -rf "guarda/pr-$PR"; mkdir -p "guarda/pr-$PR"; cp fotos/*.png "guarda/pr-$PR/"
+          cd guarda; git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A; git diff --cached --quiet || { git commit -qm "capturas do pull request $PR"; git push -q origin capturas; }
+          echo "FOTOS=https://raw.githubusercontent.com/$REPO/$(git rev-parse HEAD)/pr-$PR" >> "$GITHUB_ENV"
+      - name: Comenta
+        run: |
+          { echo '<!-- capturas -->'; echo "Telas do app em ${CABECA:0:7}, com dados de exemplo."; echo; echo '| | Escuro | Claro |'; echo '|---|---|---|'
+            jq -r --arg u "$FOTOS" '.[] | select(.arquivo | test("^[a-z0-9-]+$")) | "| \(.nome | gsub("[^\\p{L}\\p{N} ]"; "")) | <img src=\"\($u)/\(.arquivo)-escuro.png\" width=\"420\"> | <img src=\"\($u)/\(.arquivo)-claro.png\" width=\"420\"> |"' fotos/lista.json; } > corpo.md
+          ID=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- capturas -->"))) | .id' | head -1)
+          if [ -n "$ID" ]; then gh api -X PATCH "repos/$REPO/issues/comments/$ID" -F body=@corpo.md > /dev/null; else gh api "repos/$REPO/issues/$PR/comments" -F body=@corpo.md > /dev/null; fi

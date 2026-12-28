@@ -96,7 +96,9 @@ mod testes {
     // A mesma lista está em services/agente/src/proposta.test.ts: os dois lados aceitam o mesmo.
     #[test]
     fn formas_recusadas() {
-        for s in ["", "h", "24:00", "12:60", "14:3", "14h3", "1430", "amanhã", "-1:00", "14:30:99", "sex", "14:30:0", "123:00", "14h30m", "14h0"] {
+        for s in [
+            "", "h", "24:00", "12:60", "14:3", "14h3", "1430", "amanhã", "-1:00", "14:30:99", "sex", "14:30:0", "123:00", "14h30m", "14h0",
+        ] {
             assert_eq!(Hora::ler(s), None, "{s:?}");
         }
     }

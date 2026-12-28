@@ -1,40 +1,41 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import { GATOS, pontos } from '../../tema/nucleo.js';
-import { abreProjeto, abreThread, loja, projeto, recarrega, tenta, threads, vivo } from './loja';
+import { abreProjeto, abreThread, loja, oficioDe, oficios, orquestrador, projeto, recarrega, tenta, threads, vivo } from './loja';
 import { AGENTES, INSTALAR_AGENTE, NOME_AGENTE, nucleo, type Agente } from './ponte';
-import { Botao, estadoTexto, Gato, IconeAgente } from './partes';
+import { Botao, Dialogos, estadoTexto, Gato, IconeAgente, Menu, pergunta } from './partes';
+import { escolheGato } from './Conversa';
+import { Miniatura } from './Miniatura';
+import { abreVps } from './Vps';
+void Dialogos;
 
-/** O gato que mais combina com a funcao. Empate fica com o que ainda nao esta em uso. */
-const escolheGato = (funcao: string) => {
-  const usados = new Set(threads().map((t) => t.gato));
-  let m = 0;
-  let nota = -1;
-  GATOS.forEach((g, i) => {
-    const n = pontos(g, funcao) * 2 + (usados.has(i) ? 0 : 1) - (i === 0 ? 0.5 : 0);
-    if (n > nota) { m = i; nota = n; }
-  });
-  return m;
+export const abrePasta = async () => {
+  const p = await tenta(nucleo.escolherPasta());
+  if (typeof p !== 'string') return;
+  const n = await tenta(nucleo.abrirProjeto(p));
+  if (n) {
+    await recarrega();
+    abreProjeto(n.id);
+  }
 };
-
-function Novo(p: { fecha?: () => void }) {
-  const primeiroInstalado = () => AGENTES.find((a) => loja.estado.tem[a]) ?? 'claude';
-  const [nome, poeNome] = createSignal('');
-  const [papel, poePapel] = createSignal('');
-  const [agente, poeAgente] = createSignal<Agente>(primeiroInstalado());
-  const g = createMemo(() => escolheGato(`${nome()} ${papel()}`));
-
+export function Novo(p: { fecha?: () => void }) {
+  const [nome, poeNome] = createSignal(''),
+    [papel, poePapel] = createSignal(''),
+    [agente, poeAgente] = createSignal<Agente>(AGENTES.find((a) => loja.estado.tem[a]) ?? 'claude'),
+    [meu, poeMeu] = createSignal<number | null>(null),
+    g = createMemo(() => meu() ?? escolheGato(`${nome()} ${papel()}`));
   const cria = async (e: Event) => {
     e.preventDefault();
-    const t = await tenta(nucleo.novaThread({ projeto: loja.projeto, agente: agente(), nome: nome(), papel: papel(), gato: g() }));
+    const t = await tenta(nucleo.novoOficio({ projeto: loja.projeto, agente: agente(), nome: nome(), papel: papel(), gato: g() }));
     if (t) {
       await recarrega();
       await abreThread(t.id);
+      p.fecha?.();
     }
   };
-
   return (
     <form class="novo" onSubmit={cria}>
-      <Gato gato={g()} lado={88} />
+      <button type="button" class="proposta-gato" aria-label="Trocar gato" title="Trocar gato" onClick={() => poeMeu((g() + 1) % 16)}>
+        <Gato gato={g()} lado={88} />
+      </button>
       <div class="campos">
         <input
           value={nome()}
@@ -53,15 +54,12 @@ function Novo(p: { fecha?: () => void }) {
         <div class="acoes">
           <label class="campo-select">
             <IconeAgente agente={agente()} tamanho={15} />
-            <select
-              aria-label="Provedor"
-              value={agente()}
-              onChange={(e) => poeAgente(e.currentTarget.value as Agente)}
-            >
+            <select aria-label="Provedor" value={agente()} onChange={(e) => poeAgente(e.currentTarget.value as Agente)}>
               <For each={AGENTES}>
                 {(a) => (
                   <option value={a}>
-                    {NOME_AGENTE[a]}{loja.estado.tem[a] ? '' : ' (não instalado)'}
+                    {NOME_AGENTE[a]}
+                    {loja.estado.tem[a] || projeto()?.maquina ? '' : ' (não instalado)'}
                   </option>
                 )}
               </For>
@@ -75,7 +73,7 @@ function Novo(p: { fecha?: () => void }) {
             Criar agente
           </button>
         </div>
-        <Show when={!loja.estado.tem[agente()]}>
+        <Show when={!loja.estado.tem[agente()] && !projeto()?.maquina}>
           <p class="quente sub">{INSTALAR_AGENTE[agente()]}</p>
         </Show>
       </div>
@@ -83,60 +81,87 @@ function Novo(p: { fecha?: () => void }) {
   );
 }
 
-export default function Projeto() {
-  const [novo, abreNovo] = createSignal(false);
-  const escolhe = async () => {
-    const p = await tenta(nucleo.escolherProjeto());
-    if (p) {
-      await recarrega();
-      abreProjeto(p.id);
-    }
-  };
-
+export function SemProjeto() {
   return (
     <section class="projeto">
+      <div class="vazio">
+        <h1>Abra uma pasta para começar</h1>
+        <div class="acoes">
+          <Botao principal onClick={() => void abrePasta()}>
+            Escolher pasta
+          </Botao>
+          <Botao onClick={abreVps}>Abrir na VPS</Botao>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function Projeto() {
+  const [novo, abreNovo] = createSignal(false),
+    minhas = createMemo(() =>
+      threads()
+        .filter((t) => t.oficio !== orquestrador()?.id)
+        .sort((a, b) => Number(vivo(b.id).vida === 'espera') - Number(vivo(a.id).vida === 'espera')),
+    );
+  const tira = async () => {
+    if (
+      (await pergunta({
+        titulo: `Tirar ${projeto()!.nome} do Concat?`,
+        texto: 'As conversas somem. A pasta fica como está.',
+        sim: 'Tirar',
+      })) === null
+    )
+      return;
+    await tenta(nucleo.tirarProjeto(loja.projeto));
+    await recarrega();
+    abreProjeto(loja.estado.projetos[0]?.id ?? '');
+  };
+  const renomeia = async () => {
+    const n = await pergunta({ titulo: 'Nome do projeto', campo: 'Nome', valor: projeto()!.nome, sim: 'Salvar' });
+    if (n) {
+      await tenta(nucleo.renomearProjeto(loja.projeto, n));
+      await recarrega();
+    }
+  };
+  return (
+    <section class="projeto inicio">
+      <div class="cabecalho-tela">
+        <h1>{projeto()!.nome}</h1>
+        <Menu
+          nome="Ações do projeto"
+          itens={[
+            { nome: 'Renomear', faz: () => void renomeia() },
+            { nome: 'Tirar do Concat', quente: true, faz: () => void tira() },
+          ]}
+        />
+      </div>
+      <div class="agentes">
+        <For each={minhas()}>
+          {(t) => (
+            <button type="button" class="cartao" onClick={() => void abreThread(t.id)}>
+              <Miniatura t={t} grande />
+              <span class="cartao-gato">
+                <Gato gato={oficioDe(t)?.gato ?? 0} vida={vivo(t.id).vida} lado={40} />
+              </span>
+              <strong>{oficioDe(t)?.nome}</strong>
+              <span class="duas">{t.nome}</span>
+              <span class="sub" classList={{ quente: vivo(t.id).vida === 'espera', fraco: vivo(t.id).vida !== 'espera' }}>
+                {estadoTexto(vivo(t.id).vida) || 'Parada'}
+              </span>
+            </button>
+          )}
+        </For>
+      </div>
       <Show
-        when={projeto()}
+        when={novo() || (!oficios().length && !minhas().length)}
         fallback={
-          <div class="vazio">
-            <h1>Abra uma pasta para começar</h1>
-            <Botao principal onClick={escolhe}>Escolher pasta</Botao>
-          </div>
+          <Botao principal onClick={() => abreNovo(true)}>
+            Novo agente
+          </Botao>
         }
       >
-        {(p) => (
-          <>
-            <div class="cabecalho-tela">
-              <h1>{p().nome}</h1>
-              <Show when={threads().length && !novo()}>
-                <Botao principal onClick={() => abreNovo(true)}>Novo agente</Botao>
-              </Show>
-            </div>
-            <div class="agentes">
-              <For each={threads()}>
-                {(t) => (
-                  <button type="button" class="cartao" onClick={() => abreThread(t.id)}>
-                    <div class="cartao-topo">
-                      <Gato gato={t.gato} vida={vivo(t.id).vida} lado={60} />
-                      <span class="cartao-prov fraco">
-                        <IconeAgente agente={t.agente} tamanho={14} />
-                        {NOME_AGENTE[t.agente]}
-                      </span>
-                    </div>
-                    <strong>{t.nome}</strong>
-                    <span class="fraco sub">{t.papel || NOME_AGENTE[t.agente]}</span>
-                    <span class="sub" classList={{ quente: vivo(t.id).vida === 'espera', fraco: vivo(t.id).vida !== 'espera' }}>
-                      {estadoTexto(vivo(t.id).vida) || 'Pronto'}
-                    </span>
-                  </button>
-                )}
-              </For>
-            </div>
-            <Show when={novo() || !threads().length}>
-              <Novo fecha={threads().length ? () => abreNovo(false) : undefined} />
-            </Show>
-          </>
-        )}
+        <Novo fecha={oficios().length ? () => abreNovo(false) : undefined} />
       </Show>
     </section>
   );

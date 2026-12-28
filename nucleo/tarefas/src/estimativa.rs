@@ -29,12 +29,7 @@ pub fn ler(s: &str) -> Option<u32> {
     };
     let minutos = if let Some((h, resto)) = s.split_once('h') {
         let m = resto.trim_end_matches("min").trim_end_matches('m');
-        numero(h)? * 60
-            + if m.is_empty() {
-                0
-            } else {
-                numero(m).filter(|m| *m < 60)?
-            }
+        numero(h)? * 60 + if m.is_empty() { 0 } else { numero(m).filter(|m| *m < 60)? }
     } else {
         numero(s.trim_end_matches("min").trim_end_matches('m'))?
     };
@@ -54,10 +49,7 @@ pub fn escrever(m: u32) -> String {
 pub fn tolerante<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u32>, D::Error> {
     let v = Option::<serde_json::Value>::deserialize(d)?;
     Ok(match v {
-        Some(serde_json::Value::Number(n)) => n
-            .as_i64()
-            .or_else(|| n.as_f64().map(|f| f.round() as i64))
-            .and_then(limitar),
+        Some(serde_json::Value::Number(n)) => n.as_i64().or_else(|| n.as_f64().map(|f| f.round() as i64)).and_then(limitar),
         Some(serde_json::Value::String(s)) => ler(&s),
         _ => None,
     })

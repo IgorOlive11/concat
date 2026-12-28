@@ -1,6 +1,6 @@
 <p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="marca/letreiro.svg"><img src="marca/letreiro-claro.svg" alt="Concat" width="300"></picture></p>
 
-<p align="center"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-5c5ce6?style=flat" alt="Licença MIT"> <img src="https://img.shields.io/badge/estado-prot%C3%B3tipo-5c5ce6?style=flat" alt="Estado: protótipo"></p>
+<p align="center"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-5c5ce6?style=flat" alt="Licença MIT"> <img src="https://img.shields.io/badge/estado-em%20teste-5c5ce6?style=flat" alt="Estado: em teste"></p>
 
 <h2 align="center">Agentes, arquivos e tarefas no mesmo lugar</h2>
 
@@ -9,8 +9,6 @@
 <p align="center"><img src="docs/imagens/abertura.jpg" alt="Tela de projeto do Concat, com os agentes, as partes do trabalho e a conversa" width="960"></p>
 
 ## Recursos
-
-O protótipo mostra tudo isto. No app, por enquanto: agentes, contas e temas.
 
 <table>
 <tr>

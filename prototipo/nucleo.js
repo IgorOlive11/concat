@@ -1,4 +1,4 @@
-// Gatos, temas e fundo: usado pelo app e pela pagina
+// Gatos, temas e cores. Fonte unica: o app importa daqui e o prototipo recebe uma copia por tema/monta.sh
 const G_ORELHA = {
   Retas: ['M11 32 9.5 7.5Q9.5 4 12.6 5.6L32 20Z', 'M15.2 20.5 14.4 12.2 23 18.6Z'], Largas: ['M11 34 2.5 14.5Q1.6 11 5.4 11.2L32 20Z', 'M12 23.5 8 16 18.5 18.6Z'],
   Altas: ['M10.4 32 9.6 2.4Q10.2 -1.4 13 .8L32 20Z', 'M15 19.4 14.6 8.4 23.4 18Z'], Dobradas: ['M11 32 11 12.5Q11.4 9.6 14.4 10.4L27 13.4 32 20Z', 'M13.4 11.6 26 13.6 19 22.5Z'],
@@ -90,7 +90,7 @@ if (!customElements.get('gato-vivo')) customElements.define('gato-vivo', class e
 });
 
 const PRONTOS = [
-  { name: 'Órbita', modo: 'Escuro', cor: '#5c5ce6', c2: '#ff7a3d' }, { name: 'Grafite', modo: 'Escuro', cor: '#8fa3bf', c2: '#dfe7f2' }, { name: 'Petróleo', modo: 'Escuro', cor: '#12a594', c2: '#f2b84b' },
+  { name: 'Índigo', modo: 'Escuro', cor: '#5c5ce6', c2: '#ff7a3d' }, { name: 'Grafite', modo: 'Escuro', cor: '#8fa3bf', c2: '#dfe7f2' }, { name: 'Petróleo', modo: 'Escuro', cor: '#12a594', c2: '#f2b84b' },
   { name: 'Brasa', modo: 'Escuro', cor: '#e5484d', c2: '#ffb224' }, { name: 'Papel', modo: 'Claro', cor: '#4b4be0', c2: '#e8662a' }, { name: 'Névoa', modo: 'Claro', cor: '#0b7f73', c2: '#3b6fe0' }
 ].map((t) => ({ fundo: 'Pixel', transp: 50, letra: 'Archivo', gatos: t.name === 'Grafite' ? 'Cinza' : 'Cor', ...t }));
 const DONO = { orq: 0, pesquisa: 1, design: 2, codigo: 3, video: 4, pub: 5, audio: 6, back: 3, teste: 12, dados: 13, infra: 10, notas: 8, triagem: 11, analise: 1, artigos: 8, rel: 7, satis: 14 };
@@ -110,3 +110,4 @@ const paleta = (t) => {
 };
 // Cores do fundo animado, sempre tiradas do tema. `forca` baixa a cor quando ha texto direto em cima.
 const coresFundo = (t, forca = 1) => { const bg = paleta(t).bg, c = (k) => mix(bg, k, forca); return { fundo: bg, cor: c(t.cor), cor2: c(t.c2), meio: mix(bg, t.cor, .4 * forca), claro: c(mix(t.cor, t.modo === 'Escuro' ? '#ffffff' : '#000000', .4)) }; };
+

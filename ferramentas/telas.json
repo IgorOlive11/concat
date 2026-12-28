@@ -14,7 +14,7 @@
  ],
  "temas": [
   {
-   "nome": "Órbita",
+   "nome": "Índigo",
    "escuro": true
   },
   {
@@ -168,5 +168,8 @@
   "quadro",
   "gatos",
   "imagem"
+ ],
+ "telasComFundo": [
+  "dev"
  ]
 }

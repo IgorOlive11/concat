@@ -13,7 +13,7 @@ As letras (Archivo, Geist, IBM Plex Sans, JetBrains Mono) vêm do Google Fonts, 
 
 | Parte | Projeto | Licença |
 |---|---|---|
-| Agentes | Orca | MIT |
+| Agentes | Claude Code e Codex, instalados pela pessoa. O Orca (MIT) serviu de referência do protocolo | dos seus donos |
 | Código | Monaco ou CodeMirror | MIT |
 | Terminal | xterm.js | MIT |
 | Git | gitoxide | MIT ou Apache 2.0 |

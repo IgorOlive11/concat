@@ -10,7 +10,7 @@
 
 ## Recursos
 
-O protótipo mostra tudo isto; ainda não há agente ligado.
+O protótipo mostra tudo isto. No app, por enquanto: agentes, contas e temas.
 
 <table>
 <tr>
@@ -100,6 +100,14 @@ Cores, fundos animados e letras, no claro e no escuro.
 ```sh
 npm install
 npm run prototipo
+```
+
+O app, com Rust instalado:
+
+```sh
+cd app
+npm install
+npx tauri dev
 ```
 
 [Como ajudar](CONTRIBUTING.md) · [Regras](regras/README.md) · [Código de outros](TERCEIROS.md)

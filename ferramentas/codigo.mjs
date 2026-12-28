@@ -23,7 +23,7 @@ export const REGRAS = [
 ];
 export const olha = (arquivo, texto) => REGRAS.filter((r) => r.em(arquivo)).flatMap((r) => r.acha(texto).map((i) => ({ regra: r.id, diz: r.diz, arquivo, linha: texto.slice(0, i).split('\n').length })));
 
-const FORA = new Set(['node_modules', '.git', 'vendor', 'relatorios', 'target', 'dist']), LIMITE_KB = 700;
+const FORA = new Set(['node_modules', 'gen', '.git', 'vendor', 'relatorios', 'target', 'dist']), LIMITE_KB = 700;
 async function* anda(d) { for (const e of await readdir(d, { withFileTypes: true })) { if (FORA.has(e.name)) continue; const p = join(d, e.name); if (e.isDirectory()) yield* anda(p); else yield p; } }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const achados = [], pesados = []; 

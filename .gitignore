@@ -2,6 +2,8 @@ node_modules/
 relatorios/
 target/
 dist/
+nucleo/target/
+app/src-tauri/gen/
 .env
 .env.*
 !.env.example

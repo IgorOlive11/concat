@@ -13,8 +13,10 @@ const valor = (texto) => {
 const compila = (no) => {
   if (no.nodeType === 3) { if (!no.data.trim() && no.data.includes('\n')) return null; const v = valor(no.data); return Object.assign((d) => { const x = v(d); return typeof x === 'boolean' ? null : x; }, { fixo: v.fixo }); }
   if (no.nodeType !== 1) return null;
-  const filhos = [...no.childNodes].map(compila).filter(Boolean), dentro = (d) => filhos.map((f) => f(d)), tag = no.localName.replace(/^x-/, '');
-  if (tag === 'sc-if') { const v = valor(no.getAttribute('value')); return (d) => v(d) ? React.createElement(React.Fragment, null, ...dentro(d)) : null; }
+  const tag = no.localName.replace(/^x-/, '');
+  // Tela que ninguem abriu nao e preparada: o miolo do sc-if so compila na primeira vez que aparece.
+  if (tag === 'sc-if') { const v = valor(no.getAttribute('value')); let miolo; return (d) => v(d) ? React.createElement(React.Fragment, null, ...(miolo ??= [...no.childNodes].map(compila).filter(Boolean)).map((f) => f(d))) : null; }
+  const filhos = [...no.childNodes].map(compila).filter(Boolean), dentro = (d) => filhos.map((f) => f(d));
   if (tag === 'sc-for') { const v = valor(no.getAttribute('list')), nome = no.getAttribute('as'); return (d) => (v(d) || []).map((item, i) => { const e = Object.create(d); e[nome] = item; return React.createElement(React.Fragment, { key: i }, ...dentro(e)); }); }
   const props = {}; let estilo = null;
   for (const { name, value } of no.attributes) {

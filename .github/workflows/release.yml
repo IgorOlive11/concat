@@ -1,0 +1,37 @@
+# A cada mudanca no main, mantem aberto o pull request "chore: lançar x.y.z" com a versao e as novidades.
+# feat sobe o numero do meio, fix e perf sobem o ultimo. Entrar com ele cria a tag e a release.
+name: release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  versao:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+      actions: write
+    steps:
+      - id: rp
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+      - name: Conferir o pull request de versao
+        # Pull request aberto por workflow nao dispara os outros; sem isto ele ficaria parado nas travas.
+        if: steps.rp.outputs.pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ steps.rp.outputs.pr }}
+        run: |
+          RAMO=$(jq -r .headBranchName <<< "$PR")
+          gh workflow run conferir.yml --ref "$RAMO"
+          gh workflow run pedido.yml --ref "$RAMO" -f titulo="$(jq -r .title <<< "$PR")"

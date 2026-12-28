@@ -66,6 +66,8 @@ export type Gosto = {
   etapas?: Record<string, Etapa[]>;
   interpretador?: string;
   semAviso?: boolean;
+  /** Versao nova: baixar sozinho (o padrao), so avisar ou nem procurar. */
+  atualiza?: 'sozinho' | 'avisa' | 'nunca';
 };
 export type Estado = {
   projetos: Projeto[];

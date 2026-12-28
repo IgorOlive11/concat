@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod atualiza;
 mod banco;
 mod contas;
 mod estado;
@@ -766,8 +767,14 @@ fn mudar_gosto(app: AppHandle, s: State<App>, gosto: Value) -> R<()> {
     atalhos(&app)
 }
 #[tauri::command]
-fn versao_do_app() -> &'static str {
-    env!("CARGO_PKG_VERSION")
+fn versao_do_app(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+/// Fecha o que o app abriu. Quem trabalha na VPS continua la.
+fn encerrar(app: &AppHandle) {
+    app.state::<App>().abertas.lock().unwrap().clear();
+    app.state::<terminal::Terminais>().fechar_tudo();
+    app.state::<navegador::Navegadores>().fechar_tudo();
 }
 
 /// O atalho de anotar vale em qualquer programa. Combinacao tomada por outro app volta como erro para a tela.
@@ -1022,6 +1029,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("arquivo", saida::arquivo)
         .setup(|app| {
             let raiz = std::env::var_os("CONCAT_DADOS")
@@ -1042,6 +1050,7 @@ fn main() {
                 abertas: Mutex::default(),
                 vez: Mutex::new(0),
             });
+            app.manage(atualiza::Atualiza::default());
             app.manage(terminal::Terminais::default());
             app.manage(vigia::Vigia::default());
             app.manage(quadro::Lembretes::default());
@@ -1093,6 +1102,8 @@ fn main() {
             mudar_troca,
             mudar_gosto,
             versao_do_app,
+            atualiza::versao_nova,
+            atualiza::instalar_versao,
             usar_conta,
             selecionar_conta_ativa,
             nova_conta,
@@ -1133,9 +1144,8 @@ fn main() {
         .expect("o app nao abriu")
         .run(|app, e| {
             if let tauri::RunEvent::Exit = e {
-                app.state::<App>().abertas.lock().unwrap().clear();
-                app.state::<terminal::Terminais>().fechar_tudo();
-                app.state::<navegador::Navegadores>().fechar_tudo();
+                encerrar(app);
+                atualiza::ao_sair(app);
             }
         });
 }

@@ -1,6 +1,7 @@
 [package]
 name = "concat"
-version = "0.1.0"
+# A versao do app e a do package.json da raiz (tauri.conf.json). Esta nao muda.
+version = "0.0.0"
 edition = "2024"
 license = "MIT"
 publish = false
@@ -34,6 +35,7 @@ tauri-plugin-notification = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 tungstenite = "0.28"
+tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
 
 [profile.release]
 lto = "thin"

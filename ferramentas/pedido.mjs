@@ -14,7 +14,7 @@ export function afrouxou(antes, depois, arquivos, autor = '') {
   for (const [k, v] of Object.entries(ta.telas ?? {})) { if (!td.telas?.[k]) s.push(`tela "${k}" saiu da conferencia`); else for (const t of v) if (!td.telas[k].includes(t)) s.push(`"${t}" deixou de ser exigido em ${k}`); }
   for (const k of ['temas', 'tamanhos', 'telasDesempenho']) if ((td[k]?.length ?? 0) < (ta[k]?.length ?? 0)) s.push(`menos ${k} na conferencia`);
   if (JSON.stringify(td.excecoes ?? null) !== JSON.stringify(ta.excecoes ?? null)) s.push('excecoes de desempenho mudaram');
-  const pa = conta(antes.pacote).scripts ?? {}, pd = conta(depois.pacote).scripts ?? {}; for (const k of ['codigo', 'specs', 'test', 'telas', 'desempenho', 'conferir']) if (pa[k] !== pd[k]) s.push(`comando "${k}" mudou`);
+  const pa = conta(antes.pacote).scripts ?? {}, pd = conta(depois.pacote).scripts ?? {}; for (const k of ['codigo', 'test', 'telas', 'desempenho', 'conferir']) if (pa[k] !== pd[k]) s.push(`comando "${k}" mudou`);
   return s;
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

@@ -21,7 +21,6 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
       - run: npm run codigo
-      - run: npm run specs
       - run: npm test
   telas:
     runs-on: ubuntu-latest

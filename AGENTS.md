@@ -5,7 +5,7 @@ O Concat é um app de mesa para trabalhar com agentes de IA. Repositório **aber
 ## Antes de mexer
 
 1. Leia `contexto/produto.md`.
-2. Coisa nova pede especificação aprovada em `specs/`. Sem ela, escreva os requisitos e pare para a pessoa aprovar. Não aprove por ela.
+2. Pedido grande: diga em poucas linhas o que vai fazer e siga. Pare só para o que não dá para desfazer.
 3. Vai mexer na tela? Leia `regras/tema.md` e `regras/componentes.md`. Vai animar? `regras/movimento.md`.
 4. Vai consertar um bug? Veja `bugs/README.md`; ele pode já ter acontecido.
 

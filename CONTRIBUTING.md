@@ -1,7 +1,7 @@
 # Como ajudar
 
 1. **Bug:** abra uma issue com o modelo de bug. Conserto pequeno pode vir direto em pull request.
-2. **Coisa nova:** começa por uma especificação em `specs/`. Mande só os requisitos primeiro; o desenho vem depois do acordo. Isso evita você programar algo que não vai entrar.
+2. **Coisa nova:** abra uma issue com o que precisa acontecer, para combinar antes de programar.
 3. **Antes do pull request:** `npm run conferir`.
 
 ## Conserto de bug

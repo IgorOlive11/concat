@@ -102,7 +102,7 @@ npm install
 npm run prototipo
 ```
 
-[Como ajudar](CONTRIBUTING.md) · [Especificações](specs/README.md) · [Regras](regras/README.md) · [Código de outros](TERCEIROS.md)
+[Como ajudar](CONTRIBUTING.md) · [Regras](regras/README.md) · [Código de outros](TERCEIROS.md)
 
 ## Licença
 

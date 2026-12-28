@@ -90,7 +90,7 @@ if (!customElements.get('gato-vivo')) customElements.define('gato-vivo', class e
 });
 
 const PRONTOS = [
-  { name: 'Órbita', modo: 'Escuro', cor: '#5c5ce6', c2: '#ff7a3d' }, { name: 'Grafite', modo: 'Escuro', cor: '#8fa3bf', c2: '#dfe7f2' }, { name: 'Petróleo', modo: 'Escuro', cor: '#12a594', c2: '#f2b84b' },
+  { name: 'Índigo', modo: 'Escuro', cor: '#5c5ce6', c2: '#ff7a3d' }, { name: 'Grafite', modo: 'Escuro', cor: '#8fa3bf', c2: '#dfe7f2' }, { name: 'Petróleo', modo: 'Escuro', cor: '#12a594', c2: '#f2b84b' },
   { name: 'Brasa', modo: 'Escuro', cor: '#e5484d', c2: '#ffb224' }, { name: 'Papel', modo: 'Claro', cor: '#4b4be0', c2: '#e8662a' }, { name: 'Névoa', modo: 'Claro', cor: '#0b7f73', c2: '#3b6fe0' }
 ].map((t) => ({ fundo: 'Pixel', transp: 50, letra: 'Archivo', gatos: t.name === 'Grafite' ? 'Cinza' : 'Cor', ...t }));
 const DONO = { orq: 0, pesquisa: 1, design: 2, codigo: 3, video: 4, pub: 5, audio: 6, back: 3, teste: 12, dados: 13, infra: 10, notas: 8, triagem: 11, analise: 1, artigos: 8, rel: 7, satis: 14 };

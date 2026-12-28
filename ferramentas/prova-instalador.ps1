@@ -81,6 +81,19 @@ function Espera([string] $oque, [scriptblock] $f, [int] $s = 60) {
   throw "Nao aconteceu: $oque"
 }
 function Abertos { @(Get-Process concat -ErrorAction SilentlyContinue) }
+# O navegador de dentro da janela demora a sair, e a proxima abertura se juntaria a ele.
+function Fecha {
+  Abertos | Stop-Process -Force
+  Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep -Seconds 2
+}
+trap {
+  $t = New-Object System.Drawing.Bitmap 1024, 768
+  $g = [System.Drawing.Graphics]::FromImage($t); $g.CopyFromScreen(0, 0, 0, 0, $t.Size); $g.Dispose()
+  $t.Save((Join-Path $Saida 'falhou.png'))
+  Get-Process concat, msedgewebview2, Concat-setup -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, MainWindowTitle, StartTime | Out-String | Write-Host
+  break
+}
 
 # 1. Instalar como a pessoa instala
 $p = Start-Process $Instalador -PassThru
@@ -103,11 +116,10 @@ if (-not (Test-Path $app)) { throw "Nao instalou em $app." }
 if (-not (Test-Path (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Concat.lnk'))) { throw 'Sem o atalho na area de trabalho.' }
 Espera 'o app abre sozinho no fim' { Abertos } 30
 Start-Sleep -Seconds 3
-Abertos | Stop-Process -Force
+Fecha
 
 # 2. Atualizar. O instalador recria o uninstall.exe: apagar antes mostra que ele rodou de verdade.
 $srv = Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '-d', "`"$Servidor`"" -PassThru -WindowStyle Hidden
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9333'
 $env:CONCAT_DADOS = Join-Path $env:RUNNER_TEMP 'concat-prova'
 try {
   foreach ($jeito in 'reiniciar', 'fechar') {
@@ -121,8 +133,7 @@ try {
     if ($jeito -eq 'reiniciar') {
       Espera 'reiniciar: o app volta sozinho' { Abertos | Where-Object Id -ne $a.Id } 30
       Start-Sleep -Seconds 3
-      Abertos | Stop-Process -Force
-      Start-Sleep -Seconds 1
+      Fecha
     } else {
       Start-Sleep -Seconds 6
       if (Abertos) { throw 'fechar: o app reabriu sem a pessoa pedir.' }

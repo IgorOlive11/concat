@@ -58,6 +58,7 @@ fn lista() -> Value {
         f("falar_com_agente", "Manda uma mensagem para uma conversa que ja existe. Use o id de ver_projeto.", json!({ "conversa": t("id da conversa"), "mensagem": t("O pedido, completo") }), &["conversa", "mensagem"], false),
         f("ver_tarefas", "Mostra o quadro de tarefas da pessoa.", json!({}), &[], true),
         f("anotar_tarefa", "Cria tarefas no quadro. Aceita prazo como se fala: 'Revisar contrato sexta 15h'.", json!({ "texto": t("Uma tarefa por linha") }), &["texto"], false),
+        f("formatos", "Explica os arquivos de slide, imagem, video, planilha e painel que o Concat abre em editores visuais. Leia antes de criar um deles.", json!({}), &[], true),
         f("navegador_abrir", "Abre uma pagina no navegador do Concat e devolve o que ha nela. A pessoa ve tudo ao vivo. Paginas de fora desta maquina pedem licenca a ela.", json!({ "url": t("Endereco"), "diz": diz }), &["url"], false),
         f("navegador_ver", "Le de novo a pagina aberta. Cada item que da para usar vem com um numero entre colchetes.", json!({}), &[], true),
         f("navegador_clicar", "Clica num item.", json!({ "item": n("Numero do item"), "diz": diz }), &["item", "diz"], false),
@@ -74,6 +75,7 @@ fn lista() -> Value {
 pub fn pergunta(app: &AppHandle, thread: &str, texto: &str, opcoes: Vec<String>) -> R<String> {
     let id = crate::id(); let (tx, rx) = channel(); app.state::<Perguntas>().0.lock().unwrap().insert(id.clone(), (thread.into(), tx));
     let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "pergunta", "id": id, "texto": texto, "opcoes": opcoes } }));
+    crate::avisa(app, thread, "Tem uma pergunta");
     let r = rx.recv().ok().flatten(); let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "perguntaFim", "id": id } })); r.ok_or_else(|| "A pessoa nao respondeu".into())
 }
 /// A conversa fechou: ninguem mais espera por ela.
@@ -91,6 +93,7 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
     }
     match nome {
         "perguntar" => { let q = txt("pergunta"); if q.is_empty() { return Err("Falta a pergunta".into()); } pergunta(app, thread, &q, p["opcoes"].as_array().into_iter().flatten().filter_map(|o| o.as_str().map(String::from)).take(4).collect()).map(Value::from) }
+        "formatos" => Ok(json!(include_str!("formatos.md"))),
         "ver_projeto" => { let e = s.estado.lock().unwrap(); let abertas = s.abertas.lock().unwrap(); Ok(json!(e.oficios.iter().filter(|o| o.projeto == t.projeto).map(|o| json!({ "agente": o.nome, "papel": o.papel, "programa": o.agente, "conversas": e.threads.iter().filter(|x| x.oficio == o.id).map(|x| json!({ "id": x.id, "titulo": x.nome, "aberta": abertas.contains_key(&x.id), "disse": crate::conversa(&s.raiz, &x.id).iter().rev().find(|l| l["de"] == "agente").and_then(|l| l["texto"].as_str()).map(|x| x.chars().take(600).collect::<String>()) })).collect::<Vec<_>>() })).collect::<Vec<_>>())) }
         "propor_agentes" => { let v = p["agentes"].as_array().filter(|v| !v.is_empty() && v.len() <= 8).ok_or("Mande de 1 a 8 agentes")?; for a in v { for k in ["nome", "papel", "titulo", "pedido"] { if a[k].as_str().is_none_or(|x| x.trim().is_empty()) { return Err(format!("Falta {k} numa proposta")); } } conta(app, thread, json!({ "de": "proposta", "id": crate::id(), "proposta": a })); } Ok(json!("Proposto. A pessoa decide cada um; quem ela aceitar comeca sozinho. Nao espere por isso.")) }
         "falar_com_agente" => { let c = txt("conversa"); let alvo = s.thread(&c)?; if alvo.projeto != t.projeto || c == thread { return Err("Essa conversa nao e deste projeto".into()); } dizer_a(app, &c, &txt("mensagem"))?; conta(app, thread, json!({ "de": "mandou", "id": c, "nome": alvo.nome, "texto": txt("mensagem") })); Ok(json!("Mandado.")) }

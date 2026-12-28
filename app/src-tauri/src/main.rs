@@ -109,6 +109,18 @@ pub fn nova_conversa(s: &App, projeto: &str, oficio: Option<&str>, novo: Option<
     })
 }
 
+/// Aviso do sistema, so quando a pessoa esta olhando para outro programa.
+pub fn avisa(app: &AppHandle, thread: &str, texto: &str) {
+    use tauri_plugin_notification::NotificationExt;
+    let olhando = app.get_webview_window("main").is_some_and(|j| j.is_focused().unwrap_or(false) && !j.is_minimized().unwrap_or(false));
+    let s = app.state::<App>();
+    let e = s.estado.lock().unwrap();
+    if olhando || e.gosto["semAviso"].as_bool().unwrap_or(false) { return; }
+    let Some(t) = e.threads.iter().find(|t| t.id == thread) else { return };
+    let nome = e.oficios.iter().find(|o| o.id == t.oficio).map_or("Concat", |o| if o.orquestra { "Orquestrador" } else { &o.nome });
+    let _ = app.notification().builder().title(format!("{nome}: {}", t.nome)).body(texto).show();
+}
+
 fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
     let s = app.state::<App>();
     // A primeira linha pode chegar antes de a sessao entrar no mapa; so a de vez diferente e velha.
@@ -124,7 +136,11 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
         }
         Evento::Uso { usado, volta } => { let _ = s.muda(|x| { if let Some(c) = x.contas.iter_mut().find(|c| Some(&c.id) == conta_id.as_ref()) { c.usado = Some(*usado); if *usado < 100 { c.volta = None; } else { c.volta = *volta; } } Ok(()) }); let _ = app.emit("estado", ()); }
         Evento::Limite { volta } => { let (a, t, v) = (app.clone(), thread.to_string(), *volta); std::thread::spawn(move || trocar(&a, &t, v)); }
-        Evento::Fim { erro: Some(m) } => conta(app, thread, json!({ "de": "aviso", "texto": m })),
+        Evento::Fim { erro } => {
+            if let Some(m) = erro { conta(app, thread, json!({ "de": "aviso", "texto": m })); }
+            avisa(app, thread, if erro.is_some() { "Parou com um erro" } else { "Terminou" });
+        }
+        Evento::Permissao { .. } => avisa(app, thread, "Espera a sua resposta"),
         Evento::Caiu { motivo, continua } => {
             let tinha = s.abertas.lock().unwrap().remove(thread); ferramentas::soltar(app, thread);
             if *continua { if let Some(a) = &tinha { let _ = std::fs::write(marca(&s.raiz, thread), a.sessao.lidas().to_string()); religar(app.clone(), thread.into()); } }

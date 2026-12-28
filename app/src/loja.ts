@@ -16,6 +16,8 @@ export const [loja, muda] = createStore({
   erro: '',
   /** Recado curto do que acabou de acontecer, como o lugar onde um arquivo foi salvo. */
   aviso: '',
+  /** Endereco da versao nova, quando existe uma. */
+  nova: null as { versao: string; url: string } | null,
   projeto: '',
   thread: '',
   tela: 'projeto' as Tela,

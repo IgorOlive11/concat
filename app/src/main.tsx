@@ -1,6 +1,8 @@
 import { createEffect, createMemo, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch } from 'solid-js';
 import { render } from 'solid-js/web';
 import '@fontsource-variable/archivo';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/ibm-plex-sans';
 import '@fontsource-variable/jetbrains-mono';
 import './tokens.css';
 import './tela.css';
@@ -9,7 +11,8 @@ import { paleta, PRONTOS } from '../../tema/nucleo.js';
 import { Aviso } from './editores/Barra';
 import { abaAtual, abas, abreArquivo, abreFerramenta, fechaAba, giraAba, lembra, lembrado, sujos, chaveSujo, vaiPara, type TipoAba } from './abas';
 import { veste, abreProjeto, abreTela, abreThread, falha, liga, loja, muda, projeto, tema, tenta, threads } from './loja';
-import { nucleo, type Tema } from './ponte';
+import { novidade } from './novidade';
+import { nucleo, ouve, type Tema } from './ponte';
 import { Botao, Dialogos, Divisa, Fundo, Icone, Menu, pergunta } from './partes';
 import { comandos, tecla } from './comandos';
 import Centro from './Centro';
@@ -24,7 +27,7 @@ const Terminais = lazy(() => import('./Terminal')), Paleta = lazy(() => import('
 function Abas() {
   const fecha = async (id: string, caminho?: string) => { if (caminho && sujos[chaveSujo(caminho)] && (await pergunta({ titulo: 'Fechar sem salvar?', texto: `${caminho} tem mudanças que não foram gravadas.`, sim: 'Fechar' })) === null) return; if (caminho) (await import('./codigo/modelos')).larga(caminho); fechaAba(id); };
   comandos.fecharAba = () => { const a = abaAtual(); if (a) void fecha(a.id, a.caminho); };
-  return <div class="abas" role="tablist" aria-label="Abertos"><For each={abas()}>{(a) => <div class="aba" classList={{ ligada: abaAtual()?.id === a.id }}><button type="button" role="tab" aria-selected={abaAtual()?.id === a.id} title={a.caminho ?? a.nome} onClick={() => vaiPara(a.id)} onAuxClick={(e) => { if (e.button === 1) void fecha(a.id, a.caminho); }}>{a.nome}<Show when={a.tipo === 'mudanca'}><span class="fraco sub">{a.permissao ? 'proposta' : 'mudança'}</span></Show></button><button type="button" class="aba-x" aria-label={`Fechar ${a.nome}`} onClick={() => void fecha(a.id, a.caminho)}><Show when={a.caminho && sujos[chaveSujo(a.caminho)]} fallback={<Icone n="fecha" t={13} />}><span class="bolinha" /></Show></button></div>}</For></div>;
+  return <div class="abas" role="tablist" aria-label="Abertos"><For each={abas()}>{(a) => <div class="aba" classList={{ ligada: abaAtual()?.id === a.id }} ref={(e) => createEffect(() => { if (abaAtual()?.id === a.id) queueMicrotask(() => e.scrollIntoView({ block: 'nearest', inline: 'nearest' })); })}><button type="button" role="tab" aria-selected={abaAtual()?.id === a.id} title={a.caminho ?? a.nome} onClick={() => vaiPara(a.id)} onAuxClick={(e) => { if (e.button === 1) void fecha(a.id, a.caminho); }}>{a.nome}<Show when={a.tipo === 'mudanca'}><span class="fraco sub">{a.permissao ? 'proposta' : 'mudança'}</span></Show></button><button type="button" class="aba-x" aria-label={`Fechar ${a.nome}`} onClick={() => void fecha(a.id, a.caminho)}><Show when={a.caminho && sujos[chaveSujo(a.caminho)]} fallback={<Icone n="fecha" t={13} />}><span class="bolinha" /></Show></button></div>}</For></div>;
 }
 
 function App() {
@@ -40,11 +43,13 @@ function App() {
     else if (vista?.startsWith('ver:')) abreFerramenta(vista.slice(4) as TipoAba);
     abre(true);
   });
-  createEffect(() => { const p = paleta(tema()), r = document.documentElement.style; for (const [k, v] of Object.entries(p)) if (typeof v === 'string') r.setProperty(`--${k}`, v); r.colorScheme = p.cs!; r.setProperty('--letra', `'${tema().letra === 'Archivo' ? 'Archivo Variable' : tema().letra}'`); });
+  createEffect(() => { const p = paleta(tema()), r = document.documentElement.style; for (const [k, v] of Object.entries(p)) if (typeof v === 'string') r.setProperty(`--${k}`, v); r.colorScheme = p.cs!; r.setProperty('--letra', `'${tema().letra ?? 'Archivo'} Variable'`); });
   const [semConversa, tiraConversa] = createSignal(lembrado('concat.sem-conversa', false));
   // Abrir uma conversa pela lista traz o painel de volta.
   createEffect(on(() => loja.thread, (t) => { if (t) tiraConversa(false); }, { defer: true }));
-  Object.assign(comandos, { conversa: () => { tiraConversa(!semConversa()); lembra('concat.sem-conversa', semConversa()); }, terminal: () => abreTerminal(!terminal()), irParaArquivo: () => abrePaleta('arquivos'), comandos: () => abrePaleta('comandos'), buscar: () => abreFerramenta('busca'), proximaAba: () => giraAba(1), abaAnterior: () => giraAba(-1), quadro: () => abreTela('quadro'), versoes: () => abreFerramenta('versoes') });
+  // O agente abriu uma pagina: a pessoa ve acontecer.
+  onMount(() => { const f = ouve<{ projeto: string; tipo: string }>('navegador', (a) => { if (a.tipo === 'abriu' && a.projeto === loja.projeto) abreFerramenta('navegador'); }); onCleanup(() => void f.then((x) => x())); setTimeout(() => void novidade(), 4000); });
+  Object.assign(comandos, { mostrarTerminal: () => abreTerminal(true), conversa: () => { tiraConversa(!semConversa()); lembra('concat.sem-conversa', semConversa()); }, terminal: () => abreTerminal(!terminal()), irParaArquivo: () => abrePaleta('arquivos'), comandos: () => abrePaleta('comandos'), buscar: () => abreFerramenta('busca'), proximaAba: () => giraAba(1), abaAnterior: () => giraAba(-1), quadro: () => abreTela('quadro'), versoes: () => abreFerramenta('versoes') });
   onMount(() => { window.addEventListener('keydown', tecla, true); onCleanup(() => window.removeEventListener('keydown', tecla, true)); });
   createEffect(on(() => loja.projeto, () => abrePaleta(''), { defer: true }));
   const tarefas = createMemo(() => { const feito = new Set(loja.quadro.colunas.filter((c) => c.tipo === 'feito').map((c) => c.id)); return loja.quadro.cartoes.filter((c) => !feito.has(c.coluna)).length; }), noProjeto = () => loja.tela === 'projeto' && !!projeto();
@@ -58,7 +63,11 @@ function App() {
       <Show when={terminal()}><div class="gaveta"><Divisa nome="Altura do terminal" guarda="l-terminal" padrao={260} min={120} max={700} deitada inverte /><Suspense><Terminais fecha={() => abreTerminal(false)} /></Suspense></div></Show></main>
     <Show when={noProjeto() && !semConversa()}><Conversa /></Show><Show when={paletaAberta()}>{(m) => <Suspense><Paleta modo={m() as 'arquivos'} fecha={() => abrePaleta('')} /></Suspense>}</Show><Lembretes /><Aviso /><VpsSeAberta /><Dialogos /></div></Show>;
 }
-window.addEventListener('unhandledrejection', (e) => { falha(e.reason); });
+window.addEventListener('unhandledrejection', (e) => {
+  // O editor cancela o proprio trabalho quando a pessoa segue em frente. Nao e erro.
+  if (e.reason?.name === 'Canceled') return e.preventDefault();
+  falha(e.reason);
+});
 const raiz = document.getElementById('app')!;
 if (window.location.hash === '#captura') { document.documentElement.classList.add('captura'); render(() => <Suspense><Captura /></Suspense>, raiz); } else render(() => <App />, raiz);
 void nucleo;

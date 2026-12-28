@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/ibm-plex-sans": "^5.3.1",
     "@fontsource-variable/jetbrains-mono": "^5",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2",

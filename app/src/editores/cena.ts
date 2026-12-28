@@ -1,5 +1,5 @@
 // O desenho que imagem, slide e video dividem: uma cena com itens, pintada sempre pelo mesmo codigo, na tela e no arquivo exportado.
-import { paleta } from '../../../tema/nucleo.js';
+import { FOLHA, paleta } from '../../../tema/nucleo.js';
 import { tema } from '../loja';
 import { pj, urlDo } from '../ponte';
 
@@ -52,6 +52,26 @@ export const cores = () => {
 const familia = (f = FONTES[0]) => `'${f}', ${/Mono/.test(f) ? 'monospace' : /Georgia|Times/.test(f) ? 'serif' : 'sans-serif'}`;
 export const estiloFonte = (i: Item) => `${i.italico ? 'italic ' : ''}${i.peso ?? 400} ${i.tamanho ?? 32}px ${familia(i.fonte)}`;
 
+const midias = new Map<string, Promise<string>>();
+/** Endereco de video ou som que este motor consegue tocar. Se ele nao toca direto da pasta, le o arquivo para a memoria. */
+export const enderecoMidia = (projeto: string, src: string) => {
+  const k = `${projeto}:${src}`;
+  let p = midias.get(k);
+  if (!p) {
+    p = (async () => {
+      const u = await endereco(projeto, src);
+      const e = document.createElement('video');
+      e.preload = 'metadata';
+      const toca = await new Promise<boolean>((ok) => { e.onloadedmetadata = () => ok(true); e.onerror = () => ok(false); setTimeout(() => ok(false), 8000); e.src = u; });
+      e.removeAttribute('src');
+      return toca || u.startsWith('blob:') ? u : URL.createObjectURL(await (await fetch(u)).blob());
+    })();
+    p.catch(() => midias.delete(k));
+    midias.set(k, p);
+  }
+  return p;
+};
+
 const memoria = new Map<string, Promise<HTMLImageElement>>();
 const prontas = new Map<string, HTMLImageElement>();
 /** Endereco de um arquivo do projeto, ou a propria imagem quando ela veio junto no texto. */
@@ -74,6 +94,7 @@ export const carrega = (projeto: string, src: string) => {
   return p;
 };
 export const esquece = (projeto: string, src: string) => {
+  midias.delete(`${projeto}:${src}`);
   memoria.delete(`${projeto}:${src}`);
   prontas.delete(`${projeto}:${src}`);
 };
@@ -177,7 +198,7 @@ export const pintaItem = (c: CanvasRenderingContext2D, i: Item, projeto: string,
   c.translate(-i.w / 2, -i.h / 2);
   c.globalAlpha *= (i.opacidade ?? 100) / 100;
   if (i.sombra) {
-    c.shadowColor = 'rgb(0 0 0 / 45%)';
+    c.shadowColor = FOLHA.sombra;
     c.shadowBlur = 26;
     c.shadowOffsetY = 10;
   }
@@ -218,7 +239,7 @@ export const pintaItem = (c: CanvasRenderingContext2D, i: Item, projeto: string,
       const r = recorte(i, q.w, q.h);
       if (i.sombra && i.encaixe !== 'cabe') {
         contorno(c, i);
-        c.fillStyle = 'rgb(0 0 0)';
+        c.fillStyle = FOLHA.chapada;
         c.fill();
         c.shadowColor = 'transparent';
       }

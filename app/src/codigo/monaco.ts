@@ -1,5 +1,4 @@
 // O editor do VS Code (Monaco), com as cores do tema do Concat.
-import 'monaco-editor/nls/lang/pt-br.js';
 import * as monaco from 'monaco-editor';
 import Editor from 'monaco-editor/editor/editor.worker.js?worker';
 import Css from 'monaco-editor/language/css/css.worker.js?worker';

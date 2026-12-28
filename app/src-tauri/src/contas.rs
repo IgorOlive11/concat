@@ -26,14 +26,8 @@ pub fn casa(agente: Agente) -> PathBuf {
         Agente::Gemini => h.join(".gemini"),
         Agente::Antigravity => h.join(".gemini"),
         Agente::Opencode => {
-            if cfg!(windows) {
-                std::env::var_os("LOCALAPPDATA")
-                    .map(PathBuf::from)
-                    .unwrap_or_else(|| h.join(".local").join("share"))
-                    .join("opencode")
-            } else {
-                h.join(".local").join("share").join("opencode")
-            }
+            // O OpenCode segue o padrao XDG em todo sistema, inclusive no Windows.
+            std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| h.join(".local").join("share")).join("opencode")
         }
     }
 }

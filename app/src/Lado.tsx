@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { abaAtual, abreFerramenta, inicio, lembra, lembrado, NOMES, type TipoAba } from './abas';
-import { abreThread, atual, contaAtiva, contaLimitada, loja, novaConversa, oficios, orquestrador, projeto, recarrega, tenta, threads, vivo } from './loja';
+import { abreTela, abreThread, atual, contaAtiva, contaLimitada, loja, novaConversa, oficios, orquestrador, projeto, recarrega, tenta, threads, vivo } from './loja';
 import { Miniatura } from './Miniatura';
 import { AGENTES, nucleo, type Oficio } from './ponte';
 import { BotaoIcone, Divisa, estadoTexto, Gato, Icone, IconeAgente, Menu, pergunta, type NomeIcone } from './partes';
@@ -13,7 +13,7 @@ function Agente(p: { o: Oficio }) {
   const minhas = createMemo(() => threads().filter((t) => t.oficio === p.o.id));
   const apaga = async () => { if ((await pergunta({ titulo: `Tirar ${p.o.nome} do projeto?`, texto: minhas().length ? 'As conversas dele somem do Concat. Os arquivos ficam.' : undefined, sim: 'Tirar' })) === null) return; await tenta(nucleo.tirarOficio(p.o.id)); await recarrega(); };
   const muda = async (k: 'nome' | 'papel') => { const n = await pergunta({ titulo: k === 'nome' ? 'Nome do agente' : 'O que ele faz', campo: k === 'nome' ? 'Nome' : 'O que ele faz', valor: p.o[k], sim: 'Salvar' }); if (n !== null) { await tenta(nucleo.mudarOficio({ ...p.o, [k]: n })); await recarrega(); } };
-  return <section class="oficio" aria-label={p.o.nome}><div class="oficio-cab"><Gato gato={p.o.gato} vida={minhas().map((t) => vivo(t.id).vida).find(Boolean) ?? ''} lado={26} /><span class="cheio">{p.o.nome}</span><BotaoIcone n="mais" nome={`Nova conversa com ${p.o.nome}`} onClick={() => void novaConversa(p.o.id)} /><Menu nome={`Ações de ${p.o.nome}`} itens={[{ nome: 'Renomear', faz: () => void muda('nome') }, { nome: 'Mudar o que ele faz', faz: () => void muda('papel') }, { nome: 'Tirar do projeto', quente: true, faz: () => void apaga() }]} /></div>
+  return <section class="oficio" aria-label={p.o.nome}><div class="oficio-cab"><Gato gato={p.o.gato} vida={minhas().map((t) => vivo(t.id).vida).find(Boolean) ?? ''} lado={26} /><span class="cheio">{p.o.nome}</span><BotaoIcone n="mais" nome={`Nova conversa com ${p.o.nome}`} onClick={() => void novaConversa(p.o.id)} /><Menu nome={`Ações de ${p.o.nome}`} itens={[{ nome: 'Renomear', faz: () => void muda('nome') }, { nome: 'Mudar o que ele faz', faz: () => void muda('papel') }, { nome: 'Trocar gato', faz: () => abreTela('gatos') }, { nome: 'Tirar do projeto', quente: true, faz: () => void apaga() }]} /></div>
     <For each={minhas()}>{(t) => <button type="button" class="fio" aria-pressed={t.id === loja.thread} onClick={() => void abreThread(t.id)}><Miniatura t={t} /><span class="lado-info"><span class="cheio">{t.nome}</span><span class="sub" classList={{ quente: vivo(t.id).vida === 'espera', fraco: vivo(t.id).vida !== 'espera' }}>{estadoTexto(vivo(t.id).vida) || 'Parada'}</span></span></button>}</For></section>;
 }
 

@@ -29,13 +29,19 @@ pub fn e_local(url: &str) -> bool { let h = maquina(url); h == "localhost" || h.
 pub fn maquina(url: &str) -> String { let r = url.split_once("://").map_or(url, |(_, r)| r); let r = r.split(['/', '?', '#']).next().unwrap_or(""); let r = r.rsplit('@').next().unwrap_or(""); if r.starts_with('[') { r.split_inclusive(']').next().unwrap_or("").to_lowercase() } else { r.split(':').next().unwrap_or("").to_lowercase() } }
 
 impl Aba {
+    /// Se o perfil ficou preso num navegador que sobrou de um fechamento ruim, abre com um perfil limpo.
     fn abrir(app: &AppHandle, projeto: &str) -> R<Self> {
-        let s = app.state::<App>(); let dir = s.raiz.join("navegador").join(projeto); std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?; let porta = dir.join("DevToolsActivePort"); let _ = std::fs::remove_file(&porta);
+        let raiz = app.state::<App>().raiz.join("navegador");
+        if let Ok(v) = std::fs::read_dir(&raiz) { for x in v.flatten().filter(|x| x.file_name().to_string_lossy().starts_with("limpo-")) { let _ = std::fs::remove_dir_all(x.path()); } }
+        Self::abrir_em(app, projeto, raiz.join(projeto), 8).or_else(|_| Self::abrir_em(app, projeto, raiz.join(format!("limpo-{}", crate::id())), 20))
+    }
+    fn abrir_em(app: &AppHandle, projeto: &str, dir: PathBuf, espera: u64) -> R<Self> {
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?; let porta = dir.join("DevToolsActivePort"); let _ = std::fs::remove_file(&porta);
         let mut c = Command::new(programa().ok_or("Instale o Chrome ou o Edge para o agente navegar")?);
         c.args(["--headless=new", "--remote-debugging-port=0", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--mute-audio", "--hide-scrollbars", "--lang=pt-BR"]).arg(format!("--window-size={LARGURA},{ALTURA}")).arg(format!("--user-data-dir={}", dir.display()));
         if std::env::var_os("CONCAT_NAVEGADOR_SOLTO").is_some() { c.arg("--no-sandbox"); }
         let mut filho = concat_projeto::lugar::sem_janela(c.arg("about:blank")).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
-        let fim = Instant::now() + Duration::from_secs(20);
+        let fim = Instant::now() + Duration::from_secs(espera);
         let (p, caminho) = loop {
             if let Some((p, c)) = std::fs::read_to_string(&porta).ok().and_then(|t| { let mut l = t.lines(); Some((l.next()?.parse::<u16>().ok()?, l.next()?.to_string())) }) { break (p, c); }
             if Instant::now() > fim || filho.try_wait().ok().flatten().is_some() { let _ = filho.kill(); return Err("O navegador nao abriu".into()); } std::thread::sleep(Duration::from_millis(60));
@@ -65,7 +71,7 @@ impl Aba {
             }
             app_fechou(&a, &proj);
         });
-        let alvo = aba.pede("Target.createTarget", json!({ "url": "about:blank", "width": LARGURA, "height": ALTURA }))?; aba.sessao = aba.pede("Target.attachToTarget", json!({ "targetId": alvo["targetId"], "flatten": true }))?["sessionId"].as_str().unwrap_or("").into();
+        let alvo = aba.pede("Target.createTarget", json!({ "url": "about:blank" }))?; aba.sessao = aba.pede("Target.attachToTarget", json!({ "targetId": alvo["targetId"], "flatten": true }))?["sessionId"].as_str().unwrap_or("").into();
         for d in ["Page.enable", "Runtime.enable", "Log.enable"] { aba.pede(d, json!({}))?; }
         aba.pede("Emulation.setDeviceMetricsOverride", json!({ "width": LARGURA, "height": ALTURA, "deviceScaleFactor": 1, "mobile": false }))?;
         let _ = aba.pede("Browser.setDownloadBehavior", json!({ "behavior": "deny" }));
@@ -146,7 +152,7 @@ pub fn como_teste(nome: &str, passos: &[Passo]) -> String {
 }
 
 // ---- A pessoa ----
-#[tauri::command(async)] pub fn navegador_ver(app: AppHandle, n: State<Navegadores>, projeto: String, tela: Channel<InvokeResponseBody>) -> R<bool> { n.telas.lock().unwrap().insert(projeto.clone(), tela); let a = n.abas.lock().unwrap().get(&projeto).cloned(); let _ = &app; if let Some(a) = &a { a.solta("Page.stopScreencast", json!({})); liga_tela(a); } Ok(a.is_some()) }
+#[tauri::command(async)] pub fn navegador_ver(app: AppHandle, n: State<Navegadores>, projeto: String, tela: Channel<InvokeResponseBody>) -> R<bool> { n.telas.lock().unwrap().insert(projeto.clone(), tela); let a = n.abas.lock().unwrap().get(&projeto).cloned(); if let Some(a) = &a { a.solta("Page.stopScreencast", json!({})); liga_tela(a); if let Ok(u) = a.roda("location.href") { let _ = app.emit("navegador", json!({ "projeto": projeto, "tipo": "foi", "url": u })); } } Ok(a.is_some()) }
 #[tauri::command] pub fn navegador_largar(n: State<Navegadores>, projeto: String) { n.telas.lock().unwrap().remove(&projeto); if let Some(a) = n.abas.lock().unwrap().get(&projeto) { a.solta("Page.stopScreencast", json!({})); } }
 #[tauri::command(async)] pub fn navegador_ir(app: AppHandle, projeto: String, url: String) -> R<()> {
     let a = aba(&app, &projeto)?; match url.as_str() { "voltar" | "avancar" => { let h = a.pede("Page.getNavigationHistory", json!({}))?; let i = h["currentIndex"].as_i64().unwrap_or(0) + if url == "voltar" { -1 } else { 1 }; if let Some(e) = usize::try_from(i).ok().and_then(|i| h["entries"].get(i)) { a.pede("Page.navigateToHistoryEntry", json!({ "entryId": e["id"] }))?; } Ok(()) } "recarregar" => a.pede("Page.reload", json!({})).map(|_| ()), _ => { liberar(&app, &projeto, &url)?; agente(&app, &projeto, "", "abrir", &json!({ "url": url })).map(|_| ()) } }

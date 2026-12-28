@@ -1,6 +1,7 @@
 // Transforma o que esta na tela no arquivo que a pessoa vai mandar para alguem.
 import archivo from '@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2?url';
 import mono from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
+import { FOLHA } from '../../../tema/nucleo.js';
 import { falha, muda } from '../loja';
 import { exportaArquivo, fazPdf } from '../ponte';
 import { alturaLinha, comoBytes, cores, estiloFonte, paraBase64, pintaItem, telaDe, carregaTudo, type Cena, type Item } from './cena';
@@ -43,7 +44,7 @@ export const figurasDe = async (cena: Cena, projeto: string) => {
 };
 
 const caixaHtml = (i: Item, f?: Figura) => {
-  const base = `position:absolute;left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px;opacity:${(i.opacidade ?? 100) / 100};${i.giro ? `transform:rotate(${i.giro}deg);` : ''}border-radius:${i.tipo === 'forma' && i.forma === 'elipse' ? '50%' : `${i.raio ?? 0}px`};${i.sombra ? 'box-shadow:0 10px 26px rgb(0 0 0/45%);' : ''}`;
+  const base = `position:absolute;left:${i.x}px;top:${i.y}px;width:${i.w}px;height:${i.h}px;opacity:${(i.opacidade ?? 100) / 100};${i.giro ? `transform:rotate(${i.giro}deg);` : ''}border-radius:${i.tipo === 'forma' && i.forma === 'elipse' ? '50%' : `${i.raio ?? 0}px`};${i.sombra ? `box-shadow:0 10px 26px ${FOLHA.sombra};` : ''}`;
   if (i.tipo === 'imagem') return f ? `<img style="${base}" src="data:image/${f.tipo};base64,${paraBase64(f.dados)}">` : '';
   if (i.tipo === 'forma' && i.forma === 'linha') return `<div style="${base}"><div style="position:absolute;left:0;right:0;top:50%;height:${i.bordaL ?? 4}px;margin-top:-${(i.bordaL ?? 4) / 2}px;border-radius:9px;background:${i.borda ?? i.fundo ?? cores().texto}"></div></div>`;
   if (i.tipo === 'forma') return `<div style="${base}box-sizing:border-box;${i.fundo ? `background:${i.fundo};` : ''}${i.bordaL ? `border:${i.bordaL}px solid ${i.borda ?? cores().texto}` : ''}"></div>`;

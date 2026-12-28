@@ -15,7 +15,7 @@ type Props = {
   /** Troca os itens. Mesmo `junta` em seguida vale um desfazer so. */
   muda: (f: (v: Item[]) => Item[], junta?: string) => void;
   /** Pinta no lugar do desenho padrao. O video usa para mostrar o quadro do instante. */
-  pinta?: (c: CanvasRenderingContext2D, escala: number, fora?: string) => void;
+  pinta?: (c: CanvasRenderingContext2D, escala: number, fora?: string) => unknown;
   nome: string;
   solta?: (arquivos: { caminho: string }[], x: number, y: number) => void;
 };

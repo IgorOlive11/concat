@@ -5,7 +5,7 @@ import { falha, loja, muda as mudaLoja } from '../loja';
 import { Botao, BotaoIcone, Divisa, Icone } from '../partes';
 import { pj } from '../ponte';
 import { Barra } from './Barra';
-import { arrumaItem, endereco, novoId, telaDe, comoBytes, type Cena, type Item } from './cena';
+import { arrumaItem, enderecoMidia, novoId, telaDe, comoBytes, type Cena, type Item } from './cena';
 import { teclaDesfaz, usaDocumento } from './documento';
 import { exporta, semFim } from './exporta';
 import { abreFilme, duracao, gravaFilme, noAr, pintaFilme, type Clipe, type Efeito, type Filme } from './filme';
@@ -21,7 +21,7 @@ const TAMANHOS: [string, number, number][] = [['Deitado', 1920, 1080], ['Em pé'
 const metadados = async (projeto: string, src: string, som: boolean) => {
   const e = document.createElement(som ? 'audio' : 'video');
   e.preload = 'metadata';
-  e.src = await endereco(projeto, src);
+  e.src = await enderecoMidia(projeto, src);
   await new Promise<void>((ok, ruim) => { e.onloadedmetadata = () => ok(); e.onerror = () => ruim(new Error(`Não consigo ler ${src}`)); });
   // WebM gravado ao vivo nao diz quanto dura ate alguem ir ao fim.
   if (!Number.isFinite(e.duration)) { e.currentTime = 1e7; await new Promise((ok) => { e.ondurationchange = ok; setTimeout(ok, 3000); }); }
@@ -33,7 +33,7 @@ const metadados = async (projeto: string, src: string, som: boolean) => {
 
 function Ver(p: { caminho: string }) {
   const projeto = loja.projeto;
-  const [src] = createResource(() => endereco(projeto, p.caminho));
+  const [src] = createResource(() => enderecoMidia(projeto, p.caminho).catch(() => ''));
   const edita = async () => {
     try {
       const c = p.caminho.replace(/\.\w+$/, '.video.json');
@@ -74,7 +74,7 @@ function Montagem(p: { caminho: string }) {
       e.dataset.src = src;
       const x = e;
       x.onseeked = x.onloadeddata = () => pede(0);
-      void Promise.resolve(endereco(d.projeto, src)).then((u) => { x.src = u; });
+      void enderecoMidia(d.projeto, src).then((u) => { x.src = u; }, falha);
       medias.set(c.id, e);
     }
     return e;
@@ -134,6 +134,9 @@ function Montagem(p: { caminho: string }) {
       const livre = x.trilhas.findIndex((t) => t.clipes.every((y) => !!y.item === visual && (y.de >= n.de + n.dura || y.de + y.dura <= n.de)));
       if (livre >= 0 && (n.item?.tipo === 'video' || !visual)) return { ...x, trilhas: x.trilhas.map((t, i) => (i === livre ? { ...t, clipes: [...t.clipes, n] } : t)) };
       const nova = { id: novoId(), clipes: [n] };
+      // Video e o fundo: entra atras de texto e imagem, mas antes dos sons.
+      const fundo = x.trilhas.findLastIndex((t) => t.clipes[0]?.item) + 1;
+      if (n.item?.tipo === 'video') return { ...x, trilhas: [...x.trilhas.slice(0, fundo), nova, ...x.trilhas.slice(fundo)] };
       return { ...x, trilhas: visual ? [nova, ...x.trilhas] : [...x.trilhas, nova] };
     });
     escolhe([n.id]);
@@ -177,7 +180,9 @@ function Montagem(p: { caminho: string }) {
     poeParte(0);
     void exporta(`${nome}.mp4`, () => gravaFilme(d.doc()!, d.projeto, poeParte, () => para).catch((e) => { if (String(e).includes('parou')) mudaLoja('aviso', ''); throw e; })).then(() => { poeParte(-1); if (para) mudaLoja('erro', ''); });
   };
-  const pinta = createMemo(() => { quadro(); return (c: CanvasRenderingContext2D, k: number, fora?: string) => pintaFilme(c, d.doc()!, agora() >= fim() ? Math.max(0, fim() - 0.001) : agora(), d.projeto, k, (x) => { const e = medias.get(x.id) as HTMLVideoElement | undefined; return e?.videoWidth && e.readyState >= 2 ? { fonte: e, w: e.videoWidth, h: e.videoHeight } : null; }, fora); });
+  /** Enquanto o video procura o quadro, a tela fica com o anterior em vez de piscar vazia. */
+  const buscando = () => !toca() && clipes().some((c) => { const e = medias.get(c.id); return noAr(c, agora()) && c.item?.tipo === 'video' && !!e?.seeking && (e as HTMLVideoElement).videoWidth > 0; });
+  const pinta = createMemo(() => { quadro(); return (c: CanvasRenderingContext2D, k: number, fora?: string) => !buscando() && pintaFilme(c, d.doc()!, agora() >= fim() ? Math.max(0, fim() - 0.001) : agora(), d.projeto, k, (x) => { const e = medias.get(x.id) as HTMLVideoElement | undefined; return e?.videoWidth && e.readyState >= 2 ? { fonte: e, w: e.videoWidth, h: e.videoHeight } : null; }, fora); });
 
   // ---- linha do tempo
   let faixa!: HTMLDivElement;

@@ -7,6 +7,7 @@ import { createEffect, createResource, createSignal, For, on, onCleanup, onMount
 import { coresTerminal } from '../../tema/terminal.js';
 import { gosto, loja, mudaGosto, projeto, recarrega, sincronizarContas, tema, tenta } from './loja';
 import { abreFora, cano, NOME_AGENTE, ouve, pede, type Agente } from './ponte';
+import { comandos } from './comandos';
 import { BotaoIcone, Icone, Menu } from './partes';
 
 type Aberto = { id: string; nome: string; projeto: string; x: Xterm; cabe: FitAddon; caixa: HTMLDivElement; fim: boolean; entrar?: boolean };
@@ -33,4 +34,4 @@ export default function Terminais(p: { fecha: () => void }) {
     <Show when={(quais()?.length ?? 0) > 1 && !projeto()?.maquina} fallback={<BotaoIcone n="mais" nome="Novo terminal" onClick={() => void abreTerminal()} />}><Menu nome="Novo terminal" n="mais" paraCima itens={(quais() ?? []).map(([n, c]) => ({ nome: n, faz: () => { void mudaGosto({ interpretador: c }); void abreTerminal({ nome: n, interpretador: c }); } }))} /></Show><span class="folga" /><BotaoIcone n="grande" nome={grande() ? 'Diminuir' : 'Aumentar'} onClick={() => cresce(!grande())} /><BotaoIcone n="fecha" nome="Esconder terminal" onClick={p.fecha} /></div><div class="terminal-alvo" ref={alvo} /></section>;
 }
 /** O login que faz perguntas no terminal acontece aqui, com a conta ja separada. */
-export const entraNoTerminal = (a: Agente, conta: string | null) => abreTerminal({ nome: `Entrar no ${NOME_AGENTE[a]}`, entrar: [a, conta] });
+export const entraNoTerminal = (a: Agente, conta: string | null) => { comandos.mostrarTerminal?.(); return abreTerminal({ nome: `Entrar no ${NOME_AGENTE[a]}`, entrar: [a, conta] }); };

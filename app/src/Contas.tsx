@@ -62,6 +62,8 @@ export default function Contas() {
   const conectar = async (c: Conta) => {
     if (ocupado()) return;
     abreMenuConta('');
+    // Estes dois fazem perguntas antes de abrir o navegador: o login acontece no terminal do Concat.
+    if (c.agente === 'opencode' || c.agente === 'gemini') return void (await import('./Terminal')).entraNoTerminal(c.agente, c.padrao ? null : c.id);
     poeOcupado(`con:${c.id}`);
     await tenta(nucleo.conectarConta(c.id));
     await recarrega();

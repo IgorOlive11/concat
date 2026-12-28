@@ -1,9 +1,10 @@
-import { createEffect, For } from 'solid-js';
+import { createEffect, createResource, createSignal, For, Show } from 'solid-js';
 import { coresFundo, CORES, paleta, PRONTOS } from '../../tema/nucleo.js';
 import { FUNDOS, vesteAmostras } from '../../tema/fundo.js';
-import { tema, veste } from './loja';
-import type { Tema } from './ponte';
-import { calmo, Escolha } from './partes';
+import { abreTela, gosto, loja, mudaGosto, tema, veste } from './loja';
+import { procura } from './novidade';
+import { pede, type Tema } from './ponte';
+import { Botao, calmo, Escolha, Interruptor, Menu, pergunta } from './partes';
 
 declare module 'solid-js' {
   namespace JSX {
@@ -14,14 +15,35 @@ declare module 'solid-js' {
 }
 
 export default function Personalizar() {
+  const [versao] = createResource(() => pede<string>('versao_do_app').catch(() => ''));
+  const [vendo, ve] = createSignal('');
+  const meus = () => gosto().temas ?? [];
+  const guarda = async () => {
+    const name = await pergunta({ titulo: 'Nome do tema', campo: 'Nome', sim: 'Salvar' });
+    if (!name) return;
+    const novo = { ...tema(), name };
+    veste(novo);
+    await mudaGosto({ temas: [...meus().filter((t) => t.name !== name), novo] });
+  };
+  const atualiza = async () => {
+    ve('Procurando');
+    const n = await procura().catch(() => undefined);
+    ve(n === undefined ? 'Sem conexão' : n ? '' : 'Tudo em dia');
+  };
   const muda = (o: Partial<Tema>) => veste({ ...tema(), name: '', ...o });
   createEffect(() => vesteAmostras(coresFundo(tema(), 0.9), !calmo));
 
   return (
     <section class="projeto">
-      <h1>Personalizar</h1>
+      <div class="cabecalho-tela">
+        <h1>Personalizar</h1>
+        <div class="acoes">
+          <Botao onClick={() => abreTela('gatos')}>Gatos</Botao>
+          <Botao principal onClick={() => void guarda()}>Salvar tema</Botao>
+        </div>
+      </div>
       <div class="quadros" role="group" aria-label="Tema">
-        <For each={PRONTOS as Tema[]}>
+        <For each={[...(PRONTOS as Tema[]), ...meus()]}>
           {(m) => {
             const q = paleta(m);
             return (
@@ -29,7 +51,7 @@ export default function Personalizar() {
                 type="button"
                 class="quadro"
                 aria-pressed={tema().name === m.name}
-                onClick={() => veste({ ...m, fundo: tema().fundo, letra: tema().letra })}
+                onClick={() => veste(meus().includes(m) ? { ...m } : { ...m, fundo: tema().fundo, letra: tema().letra })}
               >
                 <svg data-amostra-tema viewBox="0 0 160 96" aria-hidden="true">
                   <path d="M0 0H160V96H0Z" fill={q.bg} />
@@ -78,6 +100,10 @@ export default function Personalizar() {
           </span>
         </div>
         <div class="linha">
+          <span>Letra</span>
+          <Escolha nome="Letra" opcoes={[['Archivo', 'Archivo'], ['Geist', 'Geist'], ['IBM Plex Sans', 'Plex']] as const} valor={(tema().letra ?? 'Archivo') as 'Archivo'} muda={(letra) => muda({ letra })} />
+        </div>
+        <div class="linha">
           <span>Gatos</span>
           <Escolha nome="Gatos" opcoes={[['Cor', 'Em cor'], ['Cinza', 'Em cinza']] as const} valor={tema().gatos as 'Cor' | 'Cinza'} muda={(gatos) => muda({ gatos })} />
         </div>
@@ -88,6 +114,40 @@ export default function Personalizar() {
             <span class="num">{tema().transp} %</span>
           </span>
         </label>
+      </div>
+
+      <div class="painel linhas">
+        <Show when={meus().length}>
+          <div class="linha">
+            <span>Meus temas</span>
+            <Menu nome="Apagar tema" classe="comum compacto" itens={meus().map((t) => ({ nome: t.name, faz: () => void mudaGosto({ temas: meus().filter((x) => x.name !== t.name) }) }))}>Apagar</Menu>
+          </div>
+        </Show>
+        <Interruptor texto="Avisar quando um agente terminar ou precisar de você" ligado={!gosto().semAviso} muda={(v) => void mudaGosto({ semAviso: !v })} />
+        <label class="linha">
+          <span>Atalho para anotar</span>
+          <input
+            class="atalho"
+            readonly
+            value={gosto().atalho ?? 'Ctrl+Alt+Space'}
+            onKeyDown={(e) => {
+              if (e.key === 'Tab') return;
+              e.preventDefault();
+              if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return;
+              if (e.key === 'Backspace') return void mudaGosto({ atalho: '' });
+              if (!(e.ctrlKey || e.altKey || e.metaKey)) return;
+              const nome = e.code.replace(/^Key|^Digit/, '');
+              void mudaGosto({ atalho: [e.ctrlKey && 'Ctrl', e.metaKey && 'Super', e.altKey && 'Alt', e.shiftKey && 'Shift', nome].filter(Boolean).join('+') });
+            }}
+          />
+        </label>
+        <div class="linha">
+          <span>Concat {versao()}</span>
+          <span class="acoes">
+            <span class="fraco sub">{loja.nova ? `Saiu a ${loja.nova.versao}` : vendo()}</span>
+            <Botao compacto onClick={() => void atualiza()}>Procurar atualização</Botao>
+          </span>
+        </div>
       </div>
     </section>
   );

@@ -1,5 +1,6 @@
 // Apresentacao em PowerPoint, com texto, forma e imagem que continuam editaveis. Escrito aqui para nao trazer uma biblioteca inteira.
 import { strToU8, zipSync } from 'fflate';
+import { FOLHA } from '../../../tema/nucleo.js';
 import { alturaLinha, nomeFonte, type Cena, type Item } from './cena';
 
 const CAB = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
@@ -66,7 +67,7 @@ export const fazPptx = (paginas: Pagina[], titulo: string, texto0: string) => {
       poe(`ppt/notesSlides/notesSlide${n + 1}.xml`, `<p:notes ${A}><p:cSld><p:spTree>${vazio}<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notas"/><p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${p.notas.split('\n').map((l) => `<a:p>${l ? `<a:r><a:rPr lang="pt-BR"/><a:t>${escapa(l)}</a:t></a:r>` : ''}</a:p>`).join('')}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>`);
       poe(`ppt/notesSlides/_rels/notesSlide${n + 1}.xml.rels`, rels([['rId1', 'notesMaster', '../notesMasters/notesMaster1.xml'], ['rId2', 'slide', `../slides/slide${n + 1}.xml`]]));
     }
-    poe(`ppt/slides/slide${n + 1}.xml`, `<p:sld ${A}><p:cSld><p:bg><p:bgPr>${cor(p.cena.fundo || '#ffffff')}<a:effectLst/></p:bgPr></p:bg><p:spTree>${vazio}${formas.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
+    poe(`ppt/slides/slide${n + 1}.xml`, `<p:sld ${A}><p:cSld><p:bg><p:bgPr>${cor(p.cena.fundo || FOLHA.papel)}<a:effectLst/></p:bgPr></p:bg><p:spTree>${vazio}${formas.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`);
     poe(`ppt/slides/_rels/slide${n + 1}.xml.rels`, rels(liga));
   });
   const n = paginas.length;

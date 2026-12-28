@@ -3,6 +3,7 @@
   "release-type": "node",
   "include-component-in-tag": false,
   "bump-minor-pre-major": true,
+  "initial-version": "0.1.0",
   "pull-request-title-pattern": "chore: lançar ${version}",
   "pull-request-header": "Entrar com este pull request cria a versão e a release.",
   "changelog-sections": [

@@ -9,6 +9,7 @@
 ## Decisões que valem para tudo
 
 - **A pessoa decide.** Criar agente, enviar ao GitHub, publicar e apagar esperam um sim.
+- **Pedido grande vira especificação.** Requisitos, desenho e tarefas. A pessoa escolhe entre aprovar cada fase ou receber tudo pronto.
 - **O gato é o estado do agente.** Trabalha, espera você, dorme sem limite, fala.
 - **O limite acaba, o trabalho continua.** A thread passa para a próxima conta da própria pessoa e avisa.
 - **Os editores ficam dentro do app**, com código aberto reaproveitado. Não abrimos outro programa.

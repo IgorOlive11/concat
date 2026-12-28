@@ -1,7 +1,5 @@
 ## O que muda
 
-## Especificação ou issue
-
 ## Prova
 
 - [ ] `npm run conferir` passou

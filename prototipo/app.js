@@ -152,6 +152,7 @@ class Component extends DCLogic {
     const t = this.tm; if (!t) return; const anda = this.livre && this.state.mov && !window.matchMedia('(prefers-reduced-motion: reduce)').matches, k = t.modo + t.cor + t.c2;
     const ka = k + anda; if (this.ka !== ka) { this.ka = ka; FUNDO.vesteAmostras(coresFundo(t, .9), anda); }
     if (!this.pronta) { if (!this.espera) this.espera = setTimeout(() => { this.pronta = true; this.anima(); }, 120); return; } if (!this.cv) return; // o fundo entra depois da tela, para nao atrasar a abertura
+    if (!this.fundo && !this.livre) return; // tela de editor nao liga a placa de video por um fundo que mal aparece
     if (!this.fundo || this.fundo.nome !== t.fundo) { this.fundo?.tira(); this.fundo = { nome: t.fundo, k, anda, ...FUNDO.ligaFundo(this.cv, t.fundo, coresFundo(t, .55), anda) }; return; }
     if (this.fundo.k !== k) { this.fundo.k = k; this.fundo.muda(coresFundo(t, .55)); }
     if (this.fundo.anda !== anda) { this.fundo.anda = anda; this.fundo.move(anda); }

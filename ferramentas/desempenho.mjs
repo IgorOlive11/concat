@@ -9,7 +9,8 @@ const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const servidor = createServer(async (q, r) => { const f = join(raiz, decodeURIComponent(new URL(q.url, 'http://x').pathname)); if (!f.startsWith(raiz)) return r.writeHead(403).end(); try { const b = await readFile(f); r.writeHead(200, { 'content-type': TIPOS[extname(f)] ?? 'application/octet-stream' }).end(b); } catch { r.writeHead(204).end(); } });
 await new Promise((ok) => servidor.listen(0, '127.0.0.1', ok));
 const base = `http://127.0.0.1:${servidor.address().port}/${conf.pagina}`, nav = await chromium.launch({ executablePath: process.env.CHROME || undefined }), linhas = [];
-for (const tela of process.argv[2] ? process.argv[2].split(',') : conf.telasDesempenho) {
+for (const tela of process.argv[2] ? process.argv[2].split(',') : [...conf.telasDesempenho, ...(conf.telasComFundo ?? [])]) {
+  const comFundo = conf.telasComFundo?.includes(tela); // o fundo se mexe: aqui conta so abrir, trocas e digitar
   const pag = await nav.newPage({ viewport: { width: 1440, height: 900 } }), cdp = await pag.context().newCDPSession(pag);
   await pag.addInitScript(() => {
     window.m = { quadros: 0, longas: [], trocas: 0 }; const raf = window.requestAnimationFrame; window.requestAnimationFrame = (f) => raf((t) => { m.quadros++; f(t); });
@@ -24,7 +25,7 @@ for (const tela of process.argv[2] ? process.argv[2].split(',') : conf.telasDese
   await zera(); await pag.waitForTimeout(2000); const parado = await le();
   await zera(); for (let i = 0; i < 40; i++) await pag.mouse.move(200 + i * 25, 150 + i * 12); await pag.waitForTimeout(200); const mouse = await le();
   let tecla = null; const campo = pag.locator('textarea[aria-label^="Mensagem"]'); if (await campo.count()) { await campo.focus(); const t0 = await trabalho(); await pag.keyboard.type('mensagem de teste aqui', { delay: 30 }); tecla = Math.round((await trabalho() - t0) / 22); }
-  linhas.push({ tela, 'abrir (ms)': abrir, 'quadros parado': parado.quadros, 'trocas parado': parado.trocas, 'trocas no mouse': mouse.trocas, 'por tecla (ms)': tecla }); await pag.close();
+  linhas.push({ tela, 'abrir (ms)': abrir, 'quadros parado': comFundo ? null : parado.quadros, 'trocas parado': parado.trocas, 'trocas no mouse': mouse.trocas, 'por tecla (ms)': tecla }); await pag.close();
 }
 await nav.close(); servidor.close(); console.table(linhas); await mkdir('relatorios', { recursive: true }); await writeFile('relatorios/desempenho.json', JSON.stringify(linhas, null, 1));
 const ruim = linhas.flatMap((l) => Object.entries(L).filter(([k, max]) => l[k] !== null && l[k] > (conf.excecoes?.[k]?.[l.tela] ?? max)).map(([k, max]) => `${l.tela}: ${k} = ${l[k]}, limite ${max}`));

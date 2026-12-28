@@ -1,8 +1,9 @@
-# Confere titulo e trava afrouxada. Usa pull_request_target para rodar a versao do main:
-# assim o pull request nao consegue mudar a propria regra. Nenhum codigo do pull request e executado, so lido pelo git.
+# Confere titulo e trava afrouxada, com o verificador do main e nao o do pull request.
+# O GitHub nao libera pull_request_target em repositorio publico, entao um pull request ainda pode mudar este arquivo:
+# olhe com calma todo pull request que mexe em .github/.
 name: pedido
 on:
-  pull_request_target: # zizmor: ignore[dangerous-triggers]
+  pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch: # o release.yml chama para o pull request de versao
     inputs:

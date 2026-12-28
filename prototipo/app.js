@@ -149,15 +149,16 @@ class Component extends DCLogic {
   componentWillUnmount() { clearInterval(this.t); clearTimeout(this.espera); this.fundo?.tira(); }
   // So fala com o fundo quando o tema, a tela ou o interruptor de movimento mudam de verdade.
   anima() {
-    const t = this.tm; if (!this.cv || !t) return; const anda = this.livre && this.state.mov && !window.matchMedia('(prefers-reduced-motion: reduce)').matches, k = t.modo + t.cor + t.c2;
-    if (!this.pronta) { if (!this.espera) this.espera = setTimeout(() => { this.pronta = true; this.anima(); }, 120); return; } // o fundo entra depois da tela, para nao atrasar a abertura
+    const t = this.tm; if (!t) return; const anda = this.livre && this.state.mov && !window.matchMedia('(prefers-reduced-motion: reduce)').matches, k = t.modo + t.cor + t.c2;
+    const ka = k + anda; if (this.ka !== ka) { this.ka = ka; FUNDO.vesteAmostras(coresFundo(t, .9), anda); }
+    if (!this.pronta) { if (!this.espera) this.espera = setTimeout(() => { this.pronta = true; this.anima(); }, 120); return; } if (!this.cv) return; // o fundo entra depois da tela, para nao atrasar a abertura
     if (!this.fundo || this.fundo.nome !== t.fundo) { this.fundo?.tira(); this.fundo = { nome: t.fundo, k, anda, ...FUNDO.ligaFundo(this.cv, t.fundo, coresFundo(t, .55), anda) }; return; }
     if (this.fundo.k !== k) { this.fundo.k = k; this.fundo.muda(coresFundo(t, .55)); }
     if (this.fundo.anda !== anda) { this.fundo.anda = anda; this.fundo.move(anda); }
   }
   verSpec(pj, isSpec, cara, set, on, off) {
     const s = this.state, S = SPECS[pj], ok = !!s.spOk[pj], f = s.spF ?? 'Requisitos', ACIMA = 'var(--lk)', FALTA = 'var(--wa)', n = S.req.reduce((a, q) => a + q[2].length, 0);
-    const fase = (name, est, cor) => ({ name, est, cor, on: f === name, bd: f === name ? 'var(--a2)' : 'var(--l1)', bg: f === name ? on : off, pick: set({ spF: name }) });
+    const fase = (name, est, cor) => ({ name, est, cor, on: f === name, linha: cor === 'var(--mu)' ? 'var(--l2)' : cor, bg: f === name ? on : off, pick: set({ spF: name }) });
     return { isSpec, spBg: isSpec ? on : off, spFalta: ok ? '' : '1 fase', abreSpec: set({ view: 'spec', abreT: false, abreG: '', menu: false, exp: false, draft: '' }), spTit: S.t,
       spFases: [fase('Requisitos', 'Aprovado', ACIMA), fase('Desenho', ok ? 'Aprovado' : 'Espera você', ok ? ACIMA : FALTA), fase('Tarefas', ok ? S.tar.length + ' com dono' : 'Depois do desenho', ok ? ACIMA : 'var(--mu)')],
       spReq: f === 'Requisitos', spDes: f === 'Desenho', spTar: f === 'Tarefas',
@@ -200,7 +201,7 @@ class Component extends DCLogic {
       P, tela3d: this.tela3d, pontos: tema.fundo !== 'Liso' && tema.fundo !== 'Imagem', foto: tema.fundo === 'Imagem' ? tema.foto : '', isTema, temaBg: isTema ? on : off, abreTema: set({ abreT: !isTema }),
       temas: PRONTOS.concat(s.salvos).map((m) => { const q = paleta(m), o = m.name === tema.name; return { name: m.name, bg: q.bg, pn: q.cd, tx: q.t2, c1: m.cor, c2: m.c2, on: o, bd: o ? 'var(--a2)' : off, pick: set({ tema: m }) }; }),
       modos: ['Escuro', 'Claro'].map((n) => sel(tema.modo === n, { name: n, pick: () => tmp({ modo: n, name: '' }) })), cores: CORES.map(([name, c]) => ({ name, c, on: tema.cor === c, bd: tema.cor === c ? 'var(--a2)' : off, pick: () => tmp({ cor: c, name: '' }) })), cor: tema.cor, mudaCor: (e) => tmp({ cor: e.target.value, name: '' }),
-      fundos: Object.keys(FUNDO.FUNDOS).concat('Liso').concat(tema.foto ? ['Imagem'] : []).map((n) => sel(tema.fundo === n, { name: n, pick: () => tmp({ fundo: n, name: '' }) })), mudaFoto: (e) => { const a = e.target.files && e.target.files[0]; if (!a) return; const l = new FileReader(); l.onload = () => tmp({ foto: l.result, fundo: 'Imagem', name: '' }); l.readAsDataURL(a); },
+      fundos: Object.keys(FUNDO.FUNDOS).concat('Liso').concat(tema.foto ? ['Imagem'] : []).map((n) => ({ name: n, on: tema.fundo === n, bd: tema.fundo === n ? 'var(--a2)' : 'transparent', foto: n === 'Imagem' ? tema.foto : '', vivo: n !== 'Imagem', pick: () => tmp({ fundo: n, name: '' }) })), mudaFoto: (e) => { const a = e.target.files && e.target.files[0]; if (!a) return; const l = new FileReader(); l.onload = () => tmp({ foto: l.result, fundo: 'Imagem', name: '' }); l.readAsDataURL(a); },
       mov: s.mov, viraMov: set({ mov: !s.mov }), movBg: chave(s.mov), movX: s.mov ? '16px' : '0px', transp: tema.transp, mudaTransp: (e) => tmp({ transp: +e.target.value, name: '' }), letras: ['Archivo', 'Geist', 'IBM Plex Sans'].map((n) => sel(tema.letra === n, { name: n, f: "'" + n + "'", pick: () => tmp({ letra: n, name: '' }) })),
       salvaTema: () => { const m = { ...tema, name: 'Meu tema' + (s.salvos.length ? ' ' + (s.salvos.length + 1) : '') }; this.setState({ salvos: s.salvos.concat(m), tema: m }); },
       agent: ag, conta: CT[ag][ci][0], contasAbertas: menu, abreContas: set({ menu: !menu }), auto: s.auto, viraAuto: set({ auto: !s.auto }), autoBg: chave(s.auto), autoX: s.auto ? '16px' : '0px',

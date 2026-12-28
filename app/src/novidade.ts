@@ -1,27 +1,76 @@
-// Olha se saiu versao nova no GitHub. So mostra: quem baixa e instala e a pessoa.
-import { muda } from './loja';
-import { noTauri, pede } from './ponte';
+// Versao nova do Concat: procura ao abrir e quando a pessoa volta para a janela, no maximo uma vez por hora.
+import { sujos } from './abas';
+import { gosto, loja, muda, tenta } from './loja';
+import { pergunta } from './partes';
+import { noTauri, ouve, pede } from './ponte';
 
-const REPO = 'https://api.github.com/repos/IgorOlive11/concat/releases/latest';
-export const maior = (a: string, b: string) => {
-  const [x, y] = [a, b].map((v) => v.replace(/^v/, '').split('.').map(Number));
-  for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
-  return false;
+const FOLGA = 60 * 60 * 1000;
+type Modo = 'sozinho' | 'avisa' | 'nunca';
+export const modo = (): Modo => gosto().atualiza ?? 'sozinho';
+let ultima = 0;
+
+export const procura = async (baixar = modo() === 'sozinho') => {
+  ultima = Date.now();
+  const n = await pede<{ versao: string; pronta: boolean } | null>('versao_nova', { baixar });
+  muda('nova', n && { ...n, baixando: -1 });
+  return n;
 };
-export const procura = async () => {
-  const r = await fetch(REPO, { headers: { accept: 'application/vnd.github+json' } });
-  // 404 quer dizer que ainda nao publicaram nenhuma.
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(String(r.status));
-  const { tag_name: v, html_url: url } = (await r.json()) as { tag_name: string; html_url: string };
-  const nova =
-    maior(v, await pede<string>('versao_do_app')) && url.startsWith('https://github.com/IgorOlive11/concat/')
-      ? { versao: v.replace(/^v/, ''), url }
-      : null;
-  if (nova) muda('nova', nova);
-  return nova;
+const baixa = async () => {
+  if (!loja.nova || loja.nova.baixando >= 0) return;
+  muda('nova', { baixando: 0 });
+  const f = await ouve<number>('baixando-versao', (p) => loja.nova && muda('nova', 'baixando', p));
+  try {
+    await procura(true);
+  } finally {
+    f();
+    if (loja.nova) muda('nova', 'baixando', -1);
+  }
 };
-/** Uma vez por abertura, calado se nao der. */
-export const novidade = async () => {
-  if (noTauri) await procura().catch(() => null);
+
+const conta = (n: number, um: string, varios: string) => (n === 1 ? um : `${n} ${varios}`);
+const reinicia = async () => {
+  const daqui = new Set(loja.estado.projetos.filter((p) => !p.maquina).map((p) => p.id)),
+    agentes = loja.estado.threads.filter(
+      (t) => daqui.has(t.projeto) && ['trabalha', 'fala', 'espera'].includes(loja.vivo[t.id]?.vida ?? ''),
+    ).length,
+    abertos = () => Object.values(sujos).filter(Boolean).length,
+    n = abertos();
+  const motivos = [
+    agentes && conta(agentes, 'Um agente está trabalhando e vai parar.', 'agentes estão trabalhando e vão parar.'),
+    n && conta(n, 'Um arquivo ainda não foi salvo.', 'arquivos ainda não foram salvos.'),
+  ].filter(Boolean);
+  if (motivos.length) {
+    const sim = await pergunta({ titulo: 'Reiniciar o Concat?', texto: motivos.join(' '), sim: n ? 'Salvar e reiniciar' : 'Reiniciar' });
+    if (sim === null) return;
+  }
+  if (n) {
+    await (await import('./codigo/modelos')).salvaTudo();
+    // Os editores visuais gravam sozinhos meio segundo depois da ultima mudanca.
+    for (let i = 0; i < 20 && abertos(); i++) await new Promise((ok) => setTimeout(ok, 150));
+    if (abertos()) return;
+  }
+  await pede('instalar_versao');
+};
+
+/** Calada quando nao da: sem internet, a pessoa nao precisa saber. */
+export const vigiaVersao = () => {
+  if (!noTauri) return () => {};
+  const olha = () => {
+    if (modo() !== 'nunca' && Date.now() - ultima > FOLGA) void procura().catch(() => null);
+  };
+  const t = setTimeout(olha, 4000);
+  window.addEventListener('focus', olha);
+  return () => {
+    clearTimeout(t);
+    window.removeEventListener('focus', olha);
+  };
+};
+
+/** O proximo passo da versao nova: baixar, esperar ou reiniciar. */
+export const passo = () => {
+  const n = loja.nova;
+  if (!n) return null;
+  if (n.pronta) return { nome: 'Reiniciar para atualizar', faz: () => void tenta(reinicia()) };
+  if (n.baixando >= 0) return { nome: `Baixando ${n.baixando} %`, faz: null };
+  return { nome: `Baixar ${n.versao}`, faz: () => void tenta(baixa()) };
 };

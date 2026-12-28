@@ -721,6 +721,13 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
       return { aqui: (a.dir as string) || '/home', pastas: ['apps', 'site', 'dados'] };
     case 'versao_do_app':
       return '0.1.0';
+    case 'versao_nova': {
+      for (let p = 0; a.baixar && p <= 100; p += 20) {
+        emite('baixando-versao', p);
+        await new Promise((ok) => setTimeout(ok, 120));
+      }
+      return { versao: '0.2.0', pronta: !!a.baixar };
+    }
     case 'mudar_tema':
       estado.tema = a.tema as Estado['tema'];
       return null;

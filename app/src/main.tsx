@@ -24,7 +24,7 @@ import {
   type TipoAba,
 } from './abas';
 import { veste, abreProjeto, abreTela, abreThread, falha, liga, loja, muda, projeto, tema, tenta, threads } from './loja';
-import { novidade } from './novidade';
+import { passo, procura, vigiaVersao } from './novidade';
 import { nucleo, ouve, type Tema } from './ponte';
 import { Botao, Dialogos, Divisa, Fundo, Icone, Menu, pergunta } from './partes';
 import { comandos, tecla } from './comandos';
@@ -114,6 +114,7 @@ function App() {
     else if (vista === 'conversa' && threads()[1]) await abreThread(threads()[1].id);
     else if (vista === 'uso') mudaUso(true);
     else if (vista === 'vps') abreVps();
+    else if (vista === 'nova') await procura(true);
     else if (vista?.startsWith('arquivo:')) abreArquivo(vista.slice(8));
     else if (vista === 'terminal') {
       abreArquivo('src/frete/frete.ts');
@@ -145,7 +146,7 @@ function App() {
       if (a.tipo === 'abriu' && a.projeto === loja.projeto) abreFerramenta('navegador');
     });
     onCleanup(() => void f.then((x) => x()));
-    setTimeout(() => void novidade(), 4000);
+    onCleanup(vigiaVersao());
   });
   Object.assign(comandos, {
     mostrarTerminal: () => abreTerminal(true),
@@ -210,6 +211,21 @@ function App() {
           />
           <span class="folga" />
           <div class="topo-dir">
+            <Show when={passo()}>
+              {(p) => (
+                <button
+                  type="button"
+                  class="leve nova"
+                  aria-label={p().nome}
+                  title={`${p().nome}. Concat ${loja.nova?.versao}`}
+                  disabled={!p().faz}
+                  onClick={() => p().faz?.()}
+                >
+                  <Icone n={loja.nova?.pronta ? 'recarrega' : 'baixa'} />
+                  <span>{p().nome}</span>
+                </button>
+              )}
+            </Show>
             <Show when={noProjeto()}>
               <button type="button" class="leve" aria-pressed={!semConversa()} title="Ctrl+Alt+B" onClick={() => comandos.conversa()}>
                 <Icone n="conversa" />

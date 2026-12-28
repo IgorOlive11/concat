@@ -51,10 +51,7 @@ pub fn interpretar(frase: &str, agora: NaiveDateTime) -> Vec<Rapido> {
 
 /// Uma frase inteira num cartão só, sem português solto: o "salvar cru" (`Ctrl+Enter`).
 pub fn cru(frase: &str, agora: NaiveDateTime) -> Option<Rapido> {
-    let mut r = sintaxe::ler(
-        &frase.split_whitespace().collect::<Vec<_>>().join(" "),
-        agora.date(),
-    );
+    let mut r = sintaxe::ler(&frase.split_whitespace().collect::<Vec<_>>().join(" "), agora.date());
     r.titulo = maiuscula(&r.titulo);
     (!r.titulo.is_empty()).then_some(r)
 }
@@ -98,18 +95,11 @@ fn ler_duracao(titulo: &str) -> Option<(String, u32)> {
             let (tam, m) = duracao(&n, i + 1).or_else(|| {
                 let w = n.get(i + 1)?;
                 let colado = w.contains('h') && w.starts_with(|c: char| c.is_ascii_digit());
-                colado
-                    .then(|| crate::estimativa::ler(w))
-                    .flatten()
-                    .map(|m| (1, i64::from(m)))
+                colado.then(|| crate::estimativa::ler(w)).flatten().map(|m| (1, i64::from(m)))
             })?;
             // Só minutos e horas: o último pedaço é "min" ou "h", não dia nem semana.
             let ultimo = n[i + tam].as_str();
-            let unidade_curta = [
-                "min", "mins", "minuto", "minutos", "h", "hora", "horas", "hs",
-            ]
-            .iter()
-            .any(|u| {
+            let unidade_curta = ["min", "mins", "minuto", "minutos", "h", "hora", "horas", "hs"].iter().any(|u| {
                 ultimo == *u
                     || ultimo.ends_with(u) && ultimo.starts_with(|c: char| c.is_ascii_digit())
                     || ultimo.contains('h') && crate::estimativa::ler(ultimo).is_some()
@@ -135,14 +125,16 @@ fn maiuscula(s: &str) -> String {
 /// Tira conectivos e pontuação que sobraram nas pontas ("Dentista e", "Pagar o boleto,").
 fn limpar_pontas(s: &str) -> String {
     let mut p: Vec<&str> = s.split_whitespace().collect();
-    while p.last().is_some_and(|w| {
-        SOBRA.contains(&norm(w).as_str()) || w.chars().all(|c| ",;.:-–".contains(c))
-    }) {
+    while p
+        .last()
+        .is_some_and(|w| SOBRA.contains(&norm(w).as_str()) || w.chars().all(|c| ",;.:-–".contains(c)))
+    {
         p.pop();
     }
-    while p.first().is_some_and(|w| {
-        ["e", ","].contains(&norm(w).as_str()) || w.chars().all(|c| ",;.:-–".contains(c))
-    }) {
+    while p
+        .first()
+        .is_some_and(|w| ["e", ","].contains(&norm(w).as_str()) || w.chars().all(|c| ",;.:-–".contains(c)))
+    {
         p.remove(0);
     }
     let j = p.join(" ");
@@ -150,8 +142,7 @@ fn limpar_pontas(s: &str) -> String {
 }
 
 const SOBRA: &[&str] = &[
-    "e", "às", "as", "na", "no", "para", "pra", "pro", "até", "ate", "de", "do", "da", "em", "a",
-    "o",
+    "e", "às", "as", "na", "no", "para", "pra", "pro", "até", "ate", "de", "do", "da", "em", "a", "o",
 ];
 
 /// Minúsculas, sem a pontuação do fim ("sexta," vira "sexta").
@@ -172,18 +163,14 @@ fn cortar_tarefas(linha: &str) -> Vec<String> {
     while i < palavras.len() {
         let w = palavras[i];
         // "… e pagar", "… e ! ligar"
-        if norm(w) == "e"
-            && palavras.get(i + 1).is_some_and(|p| comeca_tarefa(p))
-            && pode_cortar(&atual)
-        {
+        if norm(w) == "e" && palavras.get(i + 1).is_some_and(|p| comeca_tarefa(p)) && pode_cortar(&atual) {
             tarefas.push(atual.join(" "));
             atual.clear();
             i += 1;
             continue;
         }
         // "… hoje, ligar" e "… hoje , ligar"
-        if w == "," && palavras.get(i + 1).is_some_and(|p| comeca_tarefa(p)) && pode_cortar(&atual)
-        {
+        if w == "," && palavras.get(i + 1).is_some_and(|p| comeca_tarefa(p)) && pode_cortar(&atual) {
             tarefas.push(atual.join(" "));
             atual.clear();
             i += 1;
@@ -241,18 +228,11 @@ fn verbo(w: &str) -> bool {
     if NAO_VERBO.contains(&n) || n.chars().count() < 4 || !n.chars().all(char::is_alphabetic) {
         return false;
     }
-    n.ends_with("ar")
-        || n.ends_with("er")
-        || n.ends_with("ir")
-        || PÔR.iter().any(|v| n.ends_with(v))
+    n.ends_with("ar") || n.ends_with("er") || n.ends_with("ir") || PÔR.iter().any(|v| n.ends_with(v))
 }
 
-const CURTOS: &[&str] = &[
-    "ir", "ver", "ler", "dar", "ter", "ser", "vir", "rir", "pôr", "por",
-];
-const PÔR: &[&str] = &[
-    "pôr", "propor", "compor", "repor", "dispor", "expor", "supor", "impor",
-];
+const CURTOS: &[&str] = &["ir", "ver", "ler", "dar", "ter", "ser", "vir", "rir", "pôr", "por"];
+const PÔR: &[&str] = &["pôr", "propor", "compor", "repor", "dispor", "expor", "supor", "impor"];
 /// Palavras que terminam como verbo e não são (ou que, depois de "e", quase sempre são nome).
 const NAO_VERBO: &[&str] = &[
     "lugar",
@@ -341,12 +321,7 @@ enum Achado {
 }
 
 /// Lê as datas e horas soltas no título. `None` quando não achou nada que valha.
-fn ler_natural(
-    p: &[&str],
-    agora: NaiveDateTime,
-    quer_dia: bool,
-    quer_hora: bool,
-) -> Option<Natural> {
+fn ler_natural(p: &[&str], agora: NaiveDateTime, quer_dia: bool, quer_hora: bool) -> Option<Natural> {
     if p.is_empty() || (!quer_dia && !quer_hora) {
         return None;
     }
@@ -403,12 +378,7 @@ fn ler_natural(
     if dias.len() > 1 || horas.len() > 1 || (dias.is_empty() && horas.is_empty()) {
         return None;
     }
-    let titulo: Vec<&str> = p
-        .iter()
-        .zip(&usado)
-        .filter(|(_, u)| !**u)
-        .map(|(w, _)| *w)
-        .collect();
+    let titulo: Vec<&str> = p.iter().zip(&usado).filter(|(_, u)| !**u).map(|(w, _)| *w).collect();
     if titulo.is_empty() {
         // "amanhã" sozinho é o título, não o prazo de uma tarefa sem nome.
         return None;
@@ -419,11 +389,7 @@ fn ler_natural(
         // Só a hora: hoje, ou amanhã se já passou.
         (None, Some(h)) if quer_dia => {
             let passou = (h.hora(), h.minuto()) <= (agora.hour(), agora.minute());
-            Some(if passou {
-                hoje + Duration::days(1)
-            } else {
-                hoje
-            })
+            Some(if passou { hoje + Duration::days(1) } else { hoje })
         }
         (None, _) => None,
     };
@@ -436,8 +402,7 @@ fn ler_natural(
 
 /// Preposições que vão embora junto com a data ou a hora que vem depois delas.
 const PREP: &[&str] = &[
-    "na", "no", "nesta", "neste", "nessa", "nesse", "para", "pra", "pro", "até", "ate", "de", "do",
-    "da", "em", "lá", "la",
+    "na", "no", "nesta", "neste", "nessa", "nesse", "para", "pra", "pro", "até", "ate", "de", "do", "da", "em", "lá", "la",
 ];
 
 /// Tenta ler uma data ou uma hora começando na palavra `i`. Devolve quantas palavras usou.
@@ -465,9 +430,7 @@ fn achar(n: &[String], i: usize, agora: NaiveDateTime) -> Option<(usize, Achado)
         _ => {}
     }
     // "próxima sexta", "sexta que vem": a próxima, nunca hoje.
-    if let (Some("próxima" | "proxima" | "próximo" | "proximo"), Some((tam, ds))) =
-        (w(0), w(1).and_then(dia_da_semana))
-    {
+    if let (Some("próxima" | "proxima" | "próximo" | "proximo"), Some((tam, ds))) = (w(0), w(1).and_then(dia_da_semana)) {
         let feira = usize::from(tam == 1 && w(2) == Some("feira"));
         return Some((2 + feira, dia(proximo(hoje, ds, false))));
     }
@@ -487,19 +450,15 @@ fn achar(n: &[String], i: usize, agora: NaiveDateTime) -> Option<(usize, Achado)
     }
     // "dia 12", "dia 12/1", "dia 12 de janeiro"
     if w(0) == Some("dia")
-        && let Some((tam, d)) =
-            w(1).and_then(|x| data_numerica(x, n.get(i + 2..).unwrap_or(&[]), hoje))
+        && let Some((tam, d)) = w(1).and_then(|x| data_numerica(x, n.get(i + 2..).unwrap_or(&[]), hoje))
     {
         return Some((1 + tam, dia(d)));
     }
     // "12 de janeiro", "12/12", "2026-12-12"
     if let Some(x) = w(0) {
         let resto = n.get(i + 1..).unwrap_or(&[]);
-        if (x.contains(['/', '-'])
-            || resto.first().is_some_and(|d| d == "de")
-                && resto.get(1).is_some_and(|m| mes(m).is_some()))
-            && let Some((tam, d)) =
-                data_numerica(x, resto, hoje).filter(|(tam, _)| *tam > 1 || x.contains(['/', '-']))
+        if (x.contains(['/', '-']) || resto.first().is_some_and(|d| d == "de") && resto.get(1).is_some_and(|m| mes(m).is_some()))
+            && let Some((tam, d)) = data_numerica(x, resto, hoje).filter(|(tam, _)| *tam > 1 || x.contains(['/', '-']))
         {
             return Some((tam, dia(d)));
         }
@@ -566,10 +525,7 @@ fn achar_hora(n: &[String], i: usize, _agora: NaiveDateTime) -> Option<(usize, A
 /// Uma hora a partir da palavra `i`. Com `solto`, aceita número puro ("às 10", "às duas").
 fn numero_hora(n: &[String], i: usize, solto: bool) -> Option<(usize, Hora)> {
     let w0 = n.get(i)?.as_str();
-    let periodo = |k: usize| match (
-        n.get(i + k).map(String::as_str),
-        n.get(i + k + 1).map(String::as_str),
-    ) {
+    let periodo = |k: usize| match (n.get(i + k).map(String::as_str), n.get(i + k + 1).map(String::as_str)) {
         (Some("da" | "de"), Some("manhã" | "manha" | "madrugada")) => Some(("manha", 2)),
         (Some("da" | "de"), Some("tarde")) => Some(("tarde", 2)),
         (Some("da" | "de"), Some("noite")) => Some(("noite", 2)),
@@ -584,8 +540,7 @@ fn numero_hora(n: &[String], i: usize, solto: bool) -> Option<(usize, Hora)> {
         Hora::nova(h, m)
     };
     // "10h", "10h30", "10:30"
-    if let Some(h) = Hora::ler(w0).filter(|_| w0.chars().next().is_some_and(|c| c.is_ascii_digit()))
-    {
+    if let Some(h) = Hora::ler(w0).filter(|_| w0.chars().next().is_some_and(|c| c.is_ascii_digit())) {
         let p = periodo(1);
         return Some((1 + p.map_or(0, |x| x.1), ajustar(h.hora(), h.minuto(), p)?));
     }
@@ -596,10 +551,7 @@ fn numero_hora(n: &[String], i: usize, solto: bool) -> Option<(usize, Hora)> {
         .filter(|x| *x <= 23)
         .or_else(|| numero_por_extenso(w0).filter(|x| (1..=12).contains(x)));
     let num = num?;
-    let horas = matches!(
-        n.get(i + 1).map(String::as_str),
-        Some("h" | "hora" | "horas" | "hs")
-    );
+    let horas = matches!(n.get(i + 1).map(String::as_str), Some("h" | "hora" | "horas" | "hs"));
     let k = 1 + usize::from(horas);
     let p = periodo(k);
     if horas || p.is_some() || solto {
@@ -621,10 +573,7 @@ fn duracao(n: &[String], i: usize) -> Option<(usize, i64)> {
         let q: i64 = q.parse().ok()?;
         return unidade(u).map(|m| (1, q * m));
     }
-    let q: i64 = w0
-        .parse()
-        .ok()
-        .or_else(|| numero_por_extenso(w0).map(i64::from))?;
+    let q: i64 = w0.parse().ok().or_else(|| numero_por_extenso(w0).map(i64::from))?;
     let u = unidade(n.get(i + 1)?)?;
     let total = q.checked_mul(u)?;
     (total > 0 && total <= 366 * 24 * 60).then_some((2, total))
@@ -681,8 +630,7 @@ fn dia_da_semana(w: &str) -> Option<(usize, Weekday)> {
 
 /// O próximo dia da semana `d`. Com `hoje_conta`, hoje serve.
 fn proximo(hoje: NaiveDate, d: Weekday, hoje_conta: bool) -> NaiveDate {
-    let delta =
-        (7 + d.num_days_from_monday() as i64 - hoje.weekday().num_days_from_monday() as i64) % 7;
+    let delta = (7 + d.num_days_from_monday() as i64 - hoje.weekday().num_days_from_monday() as i64) % 7;
     let delta = if delta == 0 && !hoje_conta { 7 } else { delta };
     hoje + Duration::days(delta)
 }
@@ -742,10 +690,7 @@ mod testes {
 
     // 09/12/2026 é uma quarta-feira; 11h20 da manhã.
     fn agora() -> NaiveDateTime {
-        NaiveDate::from_ymd_opt(2026, 12, 9)
-            .unwrap()
-            .and_hms_opt(11, 20, 0)
-            .unwrap()
+        NaiveDate::from_ymd_opt(2026, 12, 9).unwrap().and_hms_opt(11, 20, 0).unwrap()
     }
     fn d(m: u32, dia: u32) -> Option<NaiveDate> {
         NaiveDate::from_ymd_opt(if m < 12 { 2027 } else { 2026 }, m, dia)
@@ -755,10 +700,7 @@ mod testes {
     }
     /// (título, prazo, hora) de cada item.
     fn ler(s: &str) -> Vec<(String, Option<NaiveDate>, Option<Hora>)> {
-        interpretar(s, agora())
-            .into_iter()
-            .map(|r| (r.titulo, r.prazo, r.hora))
-            .collect()
+        interpretar(s, agora()).into_iter().map(|r| (r.titulo, r.prazo, r.hora)).collect()
     }
     fn um(s: &str) -> (String, Option<NaiveDate>, Option<Hora>) {
         let v = ler(s);
@@ -773,77 +715,35 @@ mod testes {
     fn a_frase_do_estudo() {
         assert_eq!(
             ler("dentista amanhã 10h e pagar o boleto hoje"),
-            vec![
-                (t("Dentista"), d(12, 10), h(10, 0)),
-                (t("Pagar o boleto"), d(12, 9), None)
-            ]
+            vec![(t("Dentista"), d(12, 10), h(10, 0)), (t("Pagar o boleto"), d(12, 9), None)]
         );
     }
 
     #[test]
     fn dias() {
-        assert_eq!(
-            um("ligar pro banco amanhã"),
-            (t("Ligar pro banco"), d(12, 10), None)
-        );
-        assert_eq!(
-            um("mudança depois de amanhã"),
-            (t("Mudança"), d(12, 11), None)
-        );
-        assert_eq!(
-            um("revisar o contrato na sexta"),
-            (t("Revisar o contrato"), d(12, 11), None)
-        );
-        assert_eq!(
-            um("revisar o contrato sexta-feira"),
-            (t("Revisar o contrato"), d(12, 11), None)
-        );
-        assert_eq!(
-            um("revisar o contrato sexta feira"),
-            (t("Revisar o contrato"), d(12, 11), None)
-        );
+        assert_eq!(um("ligar pro banco amanhã"), (t("Ligar pro banco"), d(12, 10), None));
+        assert_eq!(um("mudança depois de amanhã"), (t("Mudança"), d(12, 11), None));
+        assert_eq!(um("revisar o contrato na sexta"), (t("Revisar o contrato"), d(12, 11), None));
+        assert_eq!(um("revisar o contrato sexta-feira"), (t("Revisar o contrato"), d(12, 11), None));
+        assert_eq!(um("revisar o contrato sexta feira"), (t("Revisar o contrato"), d(12, 11), None));
         assert_eq!(um("dentista sexta"), (t("Dentista"), d(12, 11), None));
-        assert_eq!(
-            um("reunião segunda 14h"),
-            (t("Reunião"), d(12, 14), h(14, 0))
-        );
+        assert_eq!(um("reunião segunda 14h"), (t("Reunião"), d(12, 14), h(14, 0)));
         // quarta é hoje; "que vem" e "próxima" pulam para a outra semana.
         assert_eq!(um("feira quarta"), (t("Feira"), d(12, 9), None));
         assert_eq!(um("feira quarta que vem"), (t("Feira"), d(12, 16), None));
         assert_eq!(um("feira na próxima quarta"), (t("Feira"), d(12, 16), None));
-        assert_eq!(
-            um("planejar a semana que vem"),
-            (t("Planejar"), d(12, 14), None)
-        );
-        assert_eq!(
-            um("faxina no fim de semana"),
-            (t("Faxina"), d(12, 12), None)
-        );
-        assert_eq!(
-            um("pagar o aluguel dia 15"),
-            (t("Pagar o aluguel"), d(12, 15), None)
-        );
-        assert_eq!(
-            um("pagar o aluguel dia 5"),
-            (t("Pagar o aluguel"), d(1, 5), None)
-        );
-        assert_eq!(
-            um("pagar o aluguel no dia 31"),
-            (t("Pagar o aluguel"), d(12, 31), None)
-        );
+        assert_eq!(um("planejar a semana que vem"), (t("Planejar"), d(12, 14), None));
+        assert_eq!(um("faxina no fim de semana"), (t("Faxina"), d(12, 12), None));
+        assert_eq!(um("pagar o aluguel dia 15"), (t("Pagar o aluguel"), d(12, 15), None));
+        assert_eq!(um("pagar o aluguel dia 5"), (t("Pagar o aluguel"), d(1, 5), None));
+        assert_eq!(um("pagar o aluguel no dia 31"), (t("Pagar o aluguel"), d(12, 31), None));
         assert_eq!(
             um("renovar o passaporte 12 de janeiro"),
             (t("Renovar o passaporte"), d(1, 12), None)
         );
-        assert_eq!(
-            um("renovar o passaporte até 20/12"),
-            (t("Renovar o passaporte"), d(12, 20), None)
-        );
+        assert_eq!(um("renovar o passaporte até 20/12"), (t("Renovar o passaporte"), d(12, 20), None));
         assert_eq!(um("imposto em 3 dias"), (t("Imposto"), d(12, 12), None));
-        assert_eq!(
-            um("imposto daqui a uma semana"),
-            (t("Imposto"), d(12, 16), None)
-        );
+        assert_eq!(um("imposto daqui a uma semana"), (t("Imposto"), d(12, 16), None));
     }
 
     #[test]
@@ -863,80 +763,38 @@ mod testes {
         assert_eq!(est("relatório por 1h30"), [(t("Relatório"), Some(90))]);
         assert_eq!(est("relatório ~1h30 sexta"), [(t("Relatório"), Some(90))]);
         // Dia não é tempo de tarefa; duas durações, na dúvida, ficam no título.
-        assert_eq!(
-            est("alugar o carro por 2 dias"),
-            [(t("Alugar o carro por 2 dias"), None)]
-        );
-        assert_eq!(
-            est("correr por 1h ou por 2h"),
-            [(t("Correr por 1h ou por 2h"), None)]
-        );
+        assert_eq!(est("alugar o carro por 2 dias"), [(t("Alugar o carro por 2 dias"), None)]);
+        assert_eq!(est("correr por 1h ou por 2h"), [(t("Correr por 1h ou por 2h"), None)]);
         // Com `~`, a frase não lê de novo.
-        assert_eq!(
-            est("correr por 1h ~20min"),
-            [(t("Correr por 1h"), Some(20))]
-        );
+        assert_eq!(est("correr por 1h ~20min"), [(t("Correr por 1h"), Some(20))]);
     }
 
     #[test]
     fn horas() {
-        assert_eq!(
-            um("ligar pro banco às 3 da tarde"),
-            (t("Ligar pro banco"), d(12, 9), h(15, 0))
-        );
-        assert_eq!(
-            um("ligar pro banco 15h30"),
-            (t("Ligar pro banco"), d(12, 9), h(15, 30))
-        );
-        assert_eq!(
-            um("ligar pro banco às 16"),
-            (t("Ligar pro banco"), d(12, 9), h(16, 0))
-        );
-        assert_eq!(
-            um("almoço com a Ana meio-dia"),
-            (t("Almoço com a Ana"), d(12, 9), h(12, 0))
-        );
-        assert_eq!(
-            um("jantar amanhã às 8 da noite"),
-            (t("Jantar"), d(12, 10), h(20, 0))
-        );
+        assert_eq!(um("ligar pro banco às 3 da tarde"), (t("Ligar pro banco"), d(12, 9), h(15, 0)));
+        assert_eq!(um("ligar pro banco 15h30"), (t("Ligar pro banco"), d(12, 9), h(15, 30)));
+        assert_eq!(um("ligar pro banco às 16"), (t("Ligar pro banco"), d(12, 9), h(16, 0)));
+        assert_eq!(um("almoço com a Ana meio-dia"), (t("Almoço com a Ana"), d(12, 9), h(12, 0)));
+        assert_eq!(um("jantar amanhã às 8 da noite"), (t("Jantar"), d(12, 10), h(20, 0)));
         assert_eq!(um("aula das 14h às 16h"), (t("Aula"), d(12, 9), h(14, 0)));
         // Já passou das 9h hoje: vai para amanhã.
         assert_eq!(um("ligar 9h"), (t("Ligar"), d(12, 10), h(9, 0)));
-        assert_eq!(
-            um("tirar o lixo em 30 min"),
-            (t("Tirar o lixo"), d(12, 9), h(11, 50))
-        );
-        assert_eq!(
-            um("tirar o lixo daqui a 2 horas"),
-            (t("Tirar o lixo"), d(12, 9), h(13, 20))
-        );
-        assert_eq!(
-            um("tirar o lixo em meia hora"),
-            (t("Tirar o lixo"), d(12, 9), h(11, 50))
-        );
+        assert_eq!(um("tirar o lixo em 30 min"), (t("Tirar o lixo"), d(12, 9), h(11, 50)));
+        assert_eq!(um("tirar o lixo daqui a 2 horas"), (t("Tirar o lixo"), d(12, 9), h(13, 20)));
+        assert_eq!(um("tirar o lixo em meia hora"), (t("Tirar o lixo"), d(12, 9), h(11, 50)));
     }
 
     #[test]
     fn na_duvida_fica_no_titulo() {
-        assert_eq!(
-            um("segunda via do boleto"),
-            (t("Segunda via do boleto"), None, None)
-        );
+        assert_eq!(um("segunda via do boleto"), (t("Segunda via do boleto"), None, None));
         assert_eq!(
             um("mover a reunião de sexta para segunda"),
             (t("Mover a reunião de sexta para segunda"), None, None)
         );
         assert_eq!(um("correr por 1h"), (t("Correr"), None, None));
-        assert_eq!(
-            um("comprar as 3 camisas"),
-            (t("Comprar as 3 camisas"), None, None)
-        );
+        assert_eq!(um("comprar as 3 camisas"), (t("Comprar as 3 camisas"), None, None));
         assert_eq!(um("amanhã"), (t("Amanhã"), None, None));
-        assert_eq!(
-            um("ler o capítulo 12"),
-            (t("Ler o capítulo 12"), None, None)
-        );
+        assert_eq!(um("ler o capítulo 12"), (t("Ler o capítulo 12"), None, None));
         assert_eq!(um("ter coragem"), (t("Ter coragem"), None, None));
         assert_eq!(um("hoje"), (t("Hoje"), None, None));
     }
@@ -956,20 +814,14 @@ mod testes {
             ]
         );
         let v = ler("pão\nleite; ovos");
-        assert_eq!(
-            v.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(),
-            ["Pão", "Leite", "Ovos"]
-        );
+        assert_eq!(v.iter().map(|x| x.0.as_str()).collect::<Vec<_>>(), ["Pão", "Leite", "Ovos"]);
         assert_eq!(ler(" ; \n ").len(), 0);
         assert_eq!(ler(&"ligar pro banco; ".repeat(40)).len(), MAX_ITENS);
     }
 
     #[test]
     fn a_sintaxe_do_caderno_continua_mandando() {
-        let v = interpretar(
-            "! cancelar a QNAX @qui #infra e → migrar o painel amanhã",
-            agora(),
-        );
+        let v = interpretar("! cancelar a QNAX @qui #infra e → migrar o painel amanhã", agora());
         assert_eq!(v.len(), 2);
         assert_eq!(
             (v[0].titulo.as_str(), v[0].prazo, v[0].etiquetas.clone()),
@@ -990,10 +842,7 @@ mod testes {
     #[test]
     fn cru_nao_interpreta() {
         let r = cru("dentista amanhã 10h e pagar o boleto", agora()).unwrap();
-        assert_eq!(
-            (r.titulo.as_str(), r.prazo),
-            ("Dentista amanhã 10h e pagar o boleto", None)
-        );
+        assert_eq!((r.titulo.as_str(), r.prazo), ("Dentista amanhã 10h e pagar o boleto", None));
         assert!(cru("   ", agora()).is_none());
     }
 }
@@ -1003,16 +852,10 @@ mod mais_testes {
     use super::*;
 
     fn agora() -> NaiveDateTime {
-        NaiveDate::from_ymd_opt(2026, 12, 9)
-            .unwrap()
-            .and_hms_opt(11, 20, 0)
-            .unwrap()
+        NaiveDate::from_ymd_opt(2026, 12, 9).unwrap().and_hms_opt(11, 20, 0).unwrap()
     }
     fn titulos(s: &str) -> Vec<String> {
-        interpretar(s, agora())
-            .into_iter()
-            .map(|r| r.titulo)
-            .collect()
+        interpretar(s, agora()).into_iter().map(|r| r.titulo).collect()
     }
 
     #[test]
@@ -1028,29 +871,17 @@ mod mais_testes {
         assert_eq!(titulos("comprar 3 kg de arroz"), ["Comprar 3 kg de arroz"]);
         assert_eq!(titulos("pagar 2 contas"), ["Pagar 2 contas"]);
         assert_eq!(titulos("dentista amanhã e"), ["Dentista"]);
-        assert_eq!(
-            titulos("ligar pro Pedro e Maria"),
-            ["Ligar pro Pedro e Maria"]
-        );
+        assert_eq!(titulos("ligar pro Pedro e Maria"), ["Ligar pro Pedro e Maria"]);
         let r = &interpretar("reunião às 25", agora())[0];
         assert_eq!((r.titulo.as_str(), r.hora), ("Reunião às 25", None));
         let r = &interpretar("prova de sábado", agora())[0];
-        assert_eq!(
-            (r.titulo.as_str(), r.prazo),
-            ("Prova", NaiveDate::from_ymd_opt(2026, 12, 12))
-        );
+        assert_eq!((r.titulo.as_str(), r.prazo), ("Prova", NaiveDate::from_ymd_opt(2026, 12, 12)));
     }
 
     #[test]
     fn virada_do_dia() {
-        let tarde = NaiveDate::from_ymd_opt(2026, 12, 9)
-            .unwrap()
-            .and_hms_opt(23, 40, 0)
-            .unwrap();
+        let tarde = NaiveDate::from_ymd_opt(2026, 12, 9).unwrap().and_hms_opt(23, 40, 0).unwrap();
         let r = &interpretar("tomar o remédio em 30 min", tarde)[0];
-        assert_eq!(
-            (r.prazo, r.hora),
-            (NaiveDate::from_ymd_opt(2026, 12, 10), Hora::nova(0, 10))
-        );
+        assert_eq!((r.prazo, r.hora), (NaiveDate::from_ymd_opt(2026, 12, 10), Hora::nova(0, 10)));
     }
 }

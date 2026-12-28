@@ -1,6 +1,6 @@
 //! Protocolo ACP (Agent Client Protocol): JSON-RPC 2.0 por linha sobre stdio.
 //! Usado por Gemini CLI (`gemini --acp`), Antigravity (`agy acp --stdio`) e OpenCode (`opencode acp`).
-use crate::{Evento, Passo, Pedido, Protocolo, alvo, texto};
+use crate::{Evento, Mudanca, Passo, Pedido, Protocolo, alvo, texto};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -52,7 +52,7 @@ impl Acp {
                     "jsonrpc": "2.0",
                     "id": id,
                     "method": "session/load",
-                    "params": { "sessionId": s, "cwd": self.p.pasta, "mcpServers": [] }
+                    "params": { "sessionId": s, "cwd": self.p.pasta, "mcpServers": self.servidores() }
                 });
             }
         }
@@ -60,8 +60,17 @@ impl Acp {
             "jsonrpc": "2.0",
             "id": id,
             "method": "session/new",
-            "params": { "cwd": self.p.pasta, "mcpServers": [] }
+            "params": { "cwd": self.p.pasta, "mcpServers": self.servidores() }
         })
+    }
+
+    fn servidores(&self) -> Value {
+        match (&self.p.ferramentas, &self.p.remoto) {
+            (Some(f), None) => {
+                json!([{ "name": "concat", "command": f.comando, "args": f.args, "env": f.ambiente.iter().map(|(n, v)| json!({ "name": n, "value": v })).collect::<Vec<_>>() }])
+            }
+            _ => json!([]),
+        }
     }
 
     fn enviar_turno(&mut self, t: &str) -> Value {
@@ -95,6 +104,30 @@ impl Acp {
     }
 }
 
+fn mudancas(tc: &Value) -> Vec<Mudanca> {
+    tc["content"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| c["type"] == "diff")
+        .map(|c| {
+            let (arquivo, novo) = (texto(c, "/path"), texto(c, "/newText"));
+            match c["oldText"].as_str() {
+                Some(velho) => Mudanca {
+                    arquivo,
+                    trocas: vec![(velho.into(), novo)],
+                    ..Default::default()
+                },
+                None => Mudanca {
+                    arquivo,
+                    inteiro: Some(novo),
+                    ..Default::default()
+                },
+            }
+        })
+        .collect()
+}
+
 impl Protocolo for Acp {
     fn inicio(&mut self) -> Vec<Value> {
         vec![json!({
@@ -116,24 +149,37 @@ impl Protocolo for Acp {
                 if let Some(e) = l.get("error") {
                     return vec![Evento::Fim { erro: Some(erro_texto(e)) }].into();
                 }
-                return Passo { eventos: vec![], mandar: vec![self.abrir_sessao(ABRIR, true)] };
+                return Passo {
+                    eventos: vec![],
+                    mandar: vec![self.abrir_sessao(ABRIR, true)],
+                };
             }
             if id == Some(ABRIR) || id == Some(ABRIR_NOVA) {
                 if let Some(e) = l.get("error") {
                     if id == Some(ABRIR) && self.p.retomar.is_some() {
                         self.p.retomar = None;
-                        return Passo { eventos: vec![], mandar: vec![self.abrir_sessao(ABRIR_NOVA, false)] };
+                        return Passo {
+                            eventos: vec![],
+                            mandar: vec![self.abrir_sessao(ABRIR_NOVA, false)],
+                        };
                     }
                     return vec![Evento::Fim { erro: Some(erro_texto(e)) }].into();
                 }
                 let s = {
                     let novo = texto(l, "/result/sessionId");
-                    if novo.is_empty() { self.p.retomar.clone().unwrap_or_else(|| "acp".into()) } else { novo }
+                    if novo.is_empty() {
+                        self.p.retomar.clone().unwrap_or_else(|| "acp".into())
+                    } else {
+                        novo
+                    }
                 };
                 self.sessao = Some(s.clone());
                 let fila = std::mem::take(&mut self.fila);
                 let mandar = fila.iter().map(|t| self.enviar_turno(t)).collect();
-                return Passo { eventos: vec![Evento::Pronto { sessao: s }], mandar };
+                return Passo {
+                    eventos: vec![Evento::Pronto { sessao: s }],
+                    mandar,
+                };
             }
             if id.is_some() && id == self.turno {
                 self.turno = None;
@@ -186,7 +232,14 @@ impl Protocolo for Acp {
             let sim = acha("allow").or_else(|| opcoes.first().map(|o| texto(o, "/optionId")).filter(|s| !s.is_empty()));
             let nao = acha("reject").or_else(|| opcoes.last().map(|o| texto(o, "/optionId")).filter(|s| !s.is_empty()));
             let req_key = format!("acp-{}", l["id"]);
-            self.pedidos.insert(req_key.clone(), EscolhaPermissao { req_id: l["id"].clone(), sim, nao });
+            self.pedidos.insert(
+                req_key.clone(),
+                EscolhaPermissao {
+                    req_id: l["id"].clone(),
+                    sim,
+                    nao,
+                },
+            );
             let tc = &p["toolCall"];
             let nome = {
                 let k = texto(tc, "/kind");
@@ -201,7 +254,14 @@ impl Protocolo for Acp {
                 let a = alvo(&tc["rawInput"]);
                 if a.is_empty() { texto(tc, "/title") } else { a }
             };
-            return vec![Evento::Permissao { id: req_key, nome, alvo: alvo_txt, motivo: String::new() }].into();
+            return vec![Evento::Permissao {
+                id: req_key,
+                nome,
+                alvo: alvo_txt,
+                motivo: String::new(),
+                mudancas: mudancas(tc),
+            }]
+            .into();
         }
 
         if m == "session/update" {
@@ -210,7 +270,9 @@ impl Protocolo for Acp {
             match tipo {
                 "agent_message_chunk" | "agentMessage" => {
                     let pedaco = extrai_texto_conteudo(u);
-                    if pedaco.is_empty() { return Passo::default(); }
+                    if pedaco.is_empty() {
+                        return Passo::default();
+                    }
                     self.acumulado.push_str(&pedaco);
                     let id = format!("acp-{}", self.turno.unwrap_or(0));
                     return vec![Evento::Pedaco { id, texto: pedaco }].into();
@@ -219,7 +281,11 @@ impl Protocolo for Acp {
                     let id = texto(u, "/toolCallId");
                     let nome = {
                         let k = texto(u, "/kind");
-                        if k.is_empty() { texto(u, "/title") } else { normaliza_ferramenta(&k) }
+                        if k.is_empty() {
+                            texto(u, "/title")
+                        } else {
+                            normaliza_ferramenta(&k)
+                        }
                     };
                     let alvo_txt = {
                         let a = alvo(&u["rawInput"]);
@@ -230,7 +296,11 @@ impl Protocolo for Acp {
                 "tool_call_update" | "toolCallUpdate" => {
                     let st = texto(u, "/status");
                     if st == "completed" || st == "failed" {
-                        return vec![Evento::AcaoFim { id: texto(u, "/toolCallId"), ok: st == "completed" }].into();
+                        return vec![Evento::AcaoFim {
+                            id: texto(u, "/toolCallId"),
+                            ok: st == "completed",
+                        }]
+                        .into();
                     }
                 }
                 _ => {}
@@ -246,6 +316,22 @@ impl Protocolo for Acp {
             self.fila.push(t.into());
             vec![]
         }
+    }
+
+    fn lembrar(&mut self, l: &Value) {
+        if l.get("method").is_none() {
+            self.pedidos.retain(|_, p| p.req_id != l["id"]);
+        } else if let Some(n) = l["id"].as_i64() {
+            self.proximo = self.proximo.max(n);
+            if l["method"] == "session/prompt" {
+                self.turno = Some(n);
+                self.mandou_papel = true;
+            }
+        }
+    }
+
+    fn espera(&self, id: &str) -> bool {
+        self.pedidos.contains_key(id)
     }
 
     fn responder(&mut self, id: &str, sim: bool) -> Vec<Value> {
@@ -266,14 +352,22 @@ impl Protocolo for Acp {
 
 fn erro_texto(e: &Value) -> String {
     let m = texto(e, "/message");
-    if !m.is_empty() { return m; }
+    if !m.is_empty() {
+        return m;
+    }
     e.as_str().unwrap_or("Erro no agente").to_string()
 }
 
 fn extrai_texto_conteudo(u: &Value) -> String {
-    if let Some(s) = u.pointer("/content/text").and_then(Value::as_str) { return s.into(); }
-    if let Some(s) = u.get("content").and_then(Value::as_str) { return s.into(); }
-    if let Some(s) = u.get("text").and_then(Value::as_str) { return s.into(); }
+    if let Some(s) = u.pointer("/content/text").and_then(Value::as_str) {
+        return s.into();
+    }
+    if let Some(s) = u.get("content").and_then(Value::as_str) {
+        return s.into();
+    }
+    if let Some(s) = u.get("text").and_then(Value::as_str) {
+        return s.into();
+    }
     String::new()
 }
 
@@ -301,6 +395,9 @@ mod testes {
             modelo: None,
             retomar: None,
             papel: None,
+            solto: false,
+            ferramentas: None,
+            remoto: None,
         })
     }
 
@@ -326,26 +423,48 @@ mod testes {
         let turno_id = req[0]["id"].as_i64().unwrap();
         let e1 = a.ler(&json!({"method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Oi "}}}})).eventos;
         let e2 = a.ler(&json!({"method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"mundo"}}}})).eventos;
-        assert_eq!(e1, [Evento::Pedaco { id: format!("acp-{turno_id}"), texto: "Oi ".into() }]);
-        assert_eq!(e2, [Evento::Pedaco { id: format!("acp-{turno_id}"), texto: "mundo".into() }]);
+        assert_eq!(
+            e1,
+            [Evento::Pedaco {
+                id: format!("acp-{turno_id}"),
+                texto: "Oi ".into()
+            }]
+        );
+        assert_eq!(
+            e2,
+            [Evento::Pedaco {
+                id: format!("acp-{turno_id}"),
+                texto: "mundo".into()
+            }]
+        );
         let fim = a.ler(&json!({"id":turno_id,"result":{"stopReason":"end_turn"}})).eventos;
-        assert_eq!(fim, [
-            Evento::Mensagem { id: format!("acp-{turno_id}"), texto: "Oi mundo".into() },
-            Evento::Fim { erro: None }
-        ]);
+        assert_eq!(
+            fim,
+            [
+                Evento::Mensagem {
+                    id: format!("acp-{turno_id}"),
+                    texto: "Oi mundo".into()
+                },
+                Evento::Fim { erro: None }
+            ]
+        );
     }
 
     #[test]
     fn permissao_escolhe_opcao_certa() {
         let mut a = novo();
-        let ev = a.ler(&json!({
-            "jsonrpc":"2.0","id":9,"method":"session/request_permission",
-            "params":{
-                "toolCall":{"toolCallId":"t1","title":"npm test","kind":"execute"},
-                "options":[{"optionId":"allow_once","kind":"allow_once"},{"optionId":"reject_once","kind":"reject_once"}]
-            }
-        })).eventos;
-        let Evento::Permissao { id, nome, alvo, .. } = &ev[0] else { panic!() };
+        let ev = a
+            .ler(&json!({
+                "jsonrpc":"2.0","id":9,"method":"session/request_permission",
+                "params":{
+                    "toolCall":{"toolCallId":"t1","title":"npm test","kind":"execute"},
+                    "options":[{"optionId":"allow_once","kind":"allow_once"},{"optionId":"reject_once","kind":"reject_once"}]
+                }
+            }))
+            .eventos;
+        let Evento::Permissao { id, nome, alvo, .. } = &ev[0] else {
+            panic!()
+        };
         assert_eq!(nome, "Bash");
         assert_eq!(alvo, "npm test");
         let resp = a.responder(id, true);
@@ -359,7 +478,9 @@ mod testes {
         a.ler(&json!({"id":0,"result":{}}));
         a.ler(&json!({"id":1,"result":{"sessionId":"s1"}}));
         let turno_id = a.dizer("teste")[0]["id"].as_i64().unwrap();
-        let ev = a.ler(&json!({"id":turno_id,"error":{"code":429,"message":"Quota limit exceeded"}})).eventos;
+        let ev = a
+            .ler(&json!({"id":turno_id,"error":{"code":429,"message":"Quota limit exceeded"}}))
+            .eventos;
         assert_eq!(ev, [Evento::Limite { volta: None }, Evento::Fim { erro: None }]);
     }
 }

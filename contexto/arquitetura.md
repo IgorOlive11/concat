@@ -6,10 +6,12 @@
 | Telas | SolidJS, TypeScript e Vite |
 | Núcleo | Rust |
 | Agentes | Claude Code, Codex, Gemini CLI, Antigravity e OpenCode oficiais, instalados na máquina da pessoa |
-| Dados | Arquivos na máquina; SQLite quando o quadro entrar |
+| Dados | Arquivos na máquina. Quadro, conversas e contas ficam na pasta de dados do app; especificações e painel, na pasta do projeto (`.concat/`) |
 | Terminal | xterm.js na tela, portable-pty no núcleo |
 | Git e GitHub | git e gh da pessoa |
-| Editores | Monaco, Tiptap, Univer, miniPaint, OpenCut |
+| Editores | Monaco (código) e Tiptap (texto). Planilha, slides, imagem e vídeo são nossos, em `app/src/editores/` |
+| Exportar | DOCX, XLSX e PPTX escritos aqui com fflate, MP4 com WebCodecs e Mediabunny, PDF pelo Chrome ou Edge da máquina |
+| Navegador do agente | Chrome ou Edge sem janela, pelo protocolo de depuração |
 | Fundos | Paper Shaders |
 
 ## Como as partes se falam
@@ -17,8 +19,11 @@
 ```
 telas (SolidJS) ── comandos e eventos do Tauri ── núcleo (Rust)
                                                    ├─ motor ── claude (stream-json) · codex (app-server) · acp (gemini, antigravity, opencode)
+                                                   ├─ projeto   arquivos, busca, git, gh e testes, aqui ou por SSH
                                                    ├─ spec      requisitos, desenho, tarefas em ondas
                                                    └─ tarefas   quadro, prazo escrito como se fala
+
+agente ── MCP (stdio) ── concat --ferramentas ── TCP local com senha ── núcleo
 ```
 
 ## Decisões
@@ -29,3 +34,9 @@ telas (SolidJS) ── comandos e eventos do Tauri ── núcleo (Rust)
 - **A tela não guarda verdade.** Ela mostra o que o núcleo diz. Fechar e abrir volta ao mesmo lugar.
 - **Editor carrega só quando abre.**
 - **Todo agente trabalha com permissão.** O que ele quer fazer aparece na tela e espera, menos o que a pessoa já liberou.
+- **Um lugar, dois endereços.** `Lugar` é uma pasta daqui ou de uma VPS. Quem chama arquivos, Git ou testes não sabe a diferença. A VPS usa a chave SSH da pessoa, por uma conexão só.
+- **Na VPS o agente não depende da tela.** Ele roda solto, escreve em `~/.concat/conversas/<id>` e a tela lê de onde parou. Fechar o Concat não para o trabalho.
+- **O agente usa o Concat por ferramentas.** Perguntar, propor agentes, ver tarefas e navegar passam por um servidor MCP do próprio app. Propor não cria: a pessoa decide. Página de fora da máquina pede licença.
+- **Slide, imagem e vídeo dividem o mesmo desenho.** `cena.ts` pinta na tela e no arquivo exportado, então o que se vê é o que sai. Os arquivos são JSON legível: o agente escreve, a pessoa ajusta.
+- **O original não é tocado.** Editar foto ou vídeo cria um `.imagem.json` ou `.video.json` ao lado. No Excel, só as células mudadas são regravadas.
+- **Banco abre só para ler.** Mudar dados é uma escolha por banco, e cada mudança pergunta.

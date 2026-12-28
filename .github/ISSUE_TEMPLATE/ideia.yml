@@ -1,0 +1,9 @@
+name: Ideia
+description: Algo que o Concat devia fazer
+labels: [ideia]
+body:
+  - type: textarea
+    attributes: { label: Quem precisa e por quê }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: "Quando <algo acontece>, o sistema deve <resultado>" }

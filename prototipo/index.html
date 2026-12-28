@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conheça o Concat</title>
+<meta name="claude:search" content="Página de apresentação do Concat, um app de mesa que junta agentes de IA, especificações, editores, terminal, GitHub, chamados, planilhas e quadro de tarefas. Traz um passeio guiado por área (desenvolvimento, atendimento e dados, criação, dia a dia) com o protótipo clicável dentro da página, os gatos que representam cada agente, temas e fundos animados. Landing page, onboarding, prova de conceito.">
+<link rel="icon" href="marca/icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#07070e;--cd:#101019;--tx:#fff;--t2:#d9d9eb;--mu:#a9a9c4;--l1:#292943;--l2:#464672;--l3:#6868a6;--ac:#5c5ce6;--lk:#aeaef3;--wa:#ff9a6b;--ao:#fff;--ar:92,92,230}
+*{box-sizing:border-box;min-width:0}html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--t2);font:17px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip;transition:background-color 240ms,color 240ms}
+h1,h2,h3{margin:0;color:var(--tx);font-weight:600;letter-spacing:-.025em;line-height:1.05;text-wrap:balance}h2{font-size:clamp(32px,4.4vw,52px)}h3{font-size:21px;line-height:1.2;letter-spacing:-.015em}p{margin:0;text-wrap:pretty}
+a{color:inherit}button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}:focus-visible{outline:2px solid var(--tx);outline-offset:3px}
+.c{width:min(1240px,100% - 40px);margin-inline:auto}.am{display:inline-grid;place-items:center;min-height:50px;padding:0 26px;background:#f5ec1e;color:#0b0b1e;font-weight:650;text-decoration:none;clip-path:polygon(0 0,100% 0,100% calc(100% - 13px),calc(100% - 13px) 100%,0 100%);transition:background-color 160ms}.am:hover{background:#fff85c}.am:focus-visible{outline-color:#0b0b1e;outline-offset:-5px}
+.li{display:inline-grid;place-items:center;min-height:50px;padding:0 22px;border:1px solid var(--l3);border-radius:4px;color:var(--tx);text-decoration:none;transition:background-color 160ms}.li:hover{background:rgba(var(--ar),.2)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.topo{position:sticky;top:0;z-index:9;background:var(--bg);border-bottom:1px solid var(--l1);transition:background-color 240ms}.topo .c{display:flex;align-items:center;gap:6px;height:60px}.topo a{padding:10px 12px;border-radius:4px;text-decoration:none;white-space:nowrap}.topo a:hover{background:rgba(var(--ar),.2)}.topo .m{display:flex;align-items:center;gap:9px;margin-right:auto;padding-left:0;font-weight:650;font-size:20px;letter-spacing:-.02em;color:var(--tx)}
+.let{height:28px;width:auto;display:block;color:var(--tx);--olho:var(--lk)}
+.abre{position:relative;isolation:isolate;overflow:hidden;border-bottom:1px solid var(--l1)}.abre .fundo{position:absolute;inset:0;z-index:-1}
+.abre::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,var(--bg) 30%,transparent 78%);opacity:.95}
+.abre .c{min-height:min(760px,calc(100svh - 60px));display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);align-items:center;gap:24px;padding-block:56px}.abre h1{font-size:clamp(42px,5.7vw,76px)}.abre p{margin:24px 0 32px;font-size:20px;max-width:33em}.bt{display:flex;flex-wrap:wrap;gap:12px}
+.bando{position:relative;aspect-ratio:1;width:100%;max-width:540px;margin-inline:auto}.bando gato-vivo{position:absolute;display:block}
+.nota{margin-top:26px!important;font-size:15px!important;color:var(--mu);max-width:none!important}
+@media(max-width:820px){.abre::after{background:linear-gradient(0deg,var(--bg) 40%,transparent 88%)}.abre .c{grid-template-columns:1fr;padding-block:36px 28px}.bando{max-width:330px;order:-1}.topo .so{display:none}.abre p{font-size:18px}}
+</style>
+<header class="topo"><div class="c"><a class="m" href="#inicio"><svg class="let" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 98" fill="none" stroke="currentColor" stroke-width="13" role="img" aria-label="Concat"><path d="M48 36.5H18L6.5 48V74L18 85.5H48" transform="translate(0 0)"/><path d="M18 36.5H37L48.5 48V74L37 85.5H18L6.5 74V48Z" transform="translate(62 0)"/><path d="M6.5 92V36.5H37L48.5 48V92" transform="translate(126 0)"/><path d="M48 36.5H18L6.5 48V74L18 85.5H48" transform="translate(190 0)"/><g transform="translate(248 0)"><path d="M6.5 36.5H52.5V85.5H18L6.5 74Z"/><path d="M0 31V9L19 31ZM59 31V9L40 31Z" fill="currentColor" stroke="none"/><path d="M17.5 50.5 25.5 57.5 17.5 64.5M30 65H42" stroke="var(--olho)" stroke-width="6"/></g><path d="M14.5 16V74L26 85.5H46M0 36.5H42" transform="translate(314 0)"/></svg></a><a class="so" href="#passeio">Passeio</a><a class="so" href="#gatos">Agentes</a><a class="so" href="#temas">Temas</a></div></header>
+<section class="abre" id="inicio"><div class="fundo" id="campo" aria-hidden="true"></div>
+<div class="c"><div><h1>Agentes, arquivos e tarefas no mesmo lugar</h1><p>Agentes de IA, código, terminal, GitHub, planilhas e tarefas num app só, leve e de código aberto.</p><div class="bt"><a class="am" href="#passeio">Fazer o passeio</a><button class="li" id="cheia1">Abrir em tela cheia</button></div><p class="nota">Protótipo clicável, ainda sem agente ligado.</p></div><div class="bando" id="bando" role="img" aria-label="Um gato branco de gravata borboleta cercado por seis gatos, cada um com um acessório"></div></div></section>
+
+<style>
+.pas{padding:30px 0 72px}.pas .cab{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 28px;align-items:end;min-height:112px}.pas .cab h2{font-size:clamp(28px,3.5vw,42px)}.pas .cab p{margin-top:9px;max-width:78ch;font-size:18px}.pas .cab b{color:var(--lk);font-weight:600}
+.setas{display:flex;gap:8px;align-items:center}.setas span{font-variant-numeric:tabular-nums;color:var(--mu);margin-right:6px;white-space:nowrap}.setas button{min-height:46px;padding:0 18px;border:1px solid var(--l3);border-radius:4px;color:var(--tx)}.setas button:hover{background:rgba(var(--ar),.2)}.setas button:disabled{opacity:.4;cursor:default}
+.areas{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}.areas button{min-height:46px;padding:0 18px;border:1px solid var(--l2);border-radius:4px;color:var(--t2);font-weight:600}.areas button:hover{border-color:var(--l3);color:var(--tx)}.areas button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--ao)}
+.passos{display:flex;gap:2px;overflow-x:auto;margin:10px 0 12px;scrollbar-width:thin;scrollbar-color:var(--l2) transparent}.passos button{flex:none;min-height:44px;padding:0 13px;border-radius:4px;color:var(--mu);white-space:nowrap}.passos button:hover{color:var(--tx)}.passos button[aria-current]{background:rgba(var(--ar),.3);color:var(--tx)}
+.rola{width:min(100%,max(960px,(100svh - 262px)*1.6));margin-inline:auto;overflow-x:auto;border:1px solid var(--l2);border-radius:8px;background:var(--cd)}.tela{position:relative;overflow:hidden;width:100%}.tela iframe{display:block;width:1440px;height:900px;border:0;transform-origin:0 0}
+.pe2{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;margin-top:14px;color:var(--mu);font-size:15px}.pe2 button{min-height:44px;padding:0 14px;border-radius:4px;color:var(--tx)}.pe2 button:hover{background:rgba(var(--ar),.2)}
+@media(max-width:820px){.pas .cab{grid-template-columns:1fr;min-height:0}}
+</style>
+<section class="pas" id="passeio"><div class="c"><div class="cab"><div aria-live="polite"><h2 id="pt">Um agente cuida dos outros</h2><p id="px"></p></div><div class="setas"><span id="pn"></span><button id="ant">Voltar</button><button id="pro">Próxima</button></div></div>
+<nav class="areas" id="areas" aria-label="Áreas"></nav><nav class="passos" id="passos" aria-label="Telas do passeio"></nav>
+<div class="rola" tabindex="0" role="region" aria-label="Protótipo do Concat"><div class="tela" id="tela"><iframe id="app" src="app.html" title="Protótipo do Concat" allow="fullscreen" allowfullscreen></iframe></div></div>
+<div class="pe2"><button id="cheia2">Tela cheia</button></div></div></section>
+
+<style>
+.gat{border-block:1px solid var(--l1);background:var(--cd);padding:84px 0;transition:background-color 240ms}.gat .t{max-width:64ch;margin-top:18px;font-size:18px}
+.est{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;margin:44px 0 0}.est img{width:min(200px,100%);aspect-ratio:76/78;display:block;margin-bottom:14px}.est p{color:var(--mu);font-size:16px;margin-top:5px}
+@media(max-width:820px){.est{grid-template-columns:1fr 1fr}}
+</style>
+<section class="gat" id="gatos"><div class="c"><h2>A cara do gato é o estado do agente</h2><div class="est" id="est"></div></div></section>
+
+<style>
+.tem{padding:84px 0}.tem .t{margin:16px 0 34px;font-size:18px;max-width:60ch}.pal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}.pal button{padding:0;text-align:left;border:1px solid var(--l2);border-radius:8px;overflow:hidden;background:var(--cd);color:var(--tx)}.pal button[aria-pressed=true]{outline:2px solid var(--lk);outline-offset:3px}.fds{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.fds button{min-height:46px;padding:0 18px;border:1px solid var(--l3);border-radius:4px;color:var(--tx)}.fds button:hover{background:rgba(var(--ar),.2)}.fds button[aria-pressed=true]{background:var(--ac);border-color:var(--ac);color:var(--ao)}.tem{position:relative;isolation:isolate}.pal svg{display:block;width:100%;height:auto}.pal span{display:block;padding:11px 13px}
+@media(max-width:820px){.pal{grid-template-columns:1fr 1fr}}
+</style>
+<section class="tem" id="temas"><div class="c"><h2>Do seu jeito</h2><div class="pal" id="pal" style="margin-top:34px"></div><h3 id="fdt" style="margin-top:44px">Fundo</h3><div class="fds" id="fds" role="group" aria-labelledby="fdt"></div></div></section>
+
+<style>
+.fim{border-top:1px solid var(--l1)}.fim .c{padding-block:26px}.fim .let{height:22px}
+</style>
+<footer class="fim"><div class="c"><svg class="let" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 98" fill="none" stroke="currentColor" stroke-width="13" role="img" aria-label="Concat"><path d="M48 36.5H18L6.5 48V74L18 85.5H48" transform="translate(0 0)"/><path d="M18 36.5H37L48.5 48V74L37 85.5H18L6.5 74V48Z" transform="translate(62 0)"/><path d="M6.5 92V36.5H37L48.5 48V92" transform="translate(126 0)"/><path d="M48 36.5H18L6.5 48V74L18 85.5H48" transform="translate(190 0)"/><g transform="translate(248 0)"><path d="M6.5 36.5H52.5V85.5H18L6.5 74Z"/><path d="M0 31V9L19 31ZM59 31V9L40 31Z" fill="currentColor" stroke="none"/><path d="M17.5 50.5 25.5 57.5 17.5 64.5M30 65H42" stroke="var(--olho)" stroke-width="6"/></g><path d="M14.5 16V74L26 85.5H46M0 36.5H42" transform="translate(314 0)"/></svg></footer>
+
+<script src="vendor/fundo.js"></script>
+<script src="nucleo.js"></script>
+<script>
+{
+const $ = (i) => document.getElementById(i), calmo = matchMedia('(prefers-reduced-motion: reduce)').matches, vivo = (v) => calmo ? (v === 'dorme' ? v : '') : v;
+let tema = PRONTOS[0];
+
+// ---- passeio
+const AREAS = [
+  ['Desenvolvimento', [
+    ['dev', 'Projeto', 'Um agente por parte do trabalho', 'Back-end, testes, banco e infra andam separados, e você vê em que pé está cada um. Nada é criado sem o seu sim.', 'Clique em Criar ofício.'],
+    ['spec', 'Especificação', 'Primeiro o combinado, depois o código', 'O pedido vira critérios, os critérios viram desenho, o desenho vira tarefas. Você aprova cada fase, e a tarefa só fecha quando o teste do critério passa.', 'Abra Desenho e aprove.'],
+    ['ts', 'Código', 'O agente propõe, você aceita a linha', 'O editor mostra a mudança antes de aplicar, com o terminal aberto embaixo.', 'Clique em Aceitar.'],
+    ['testes', 'Testes', 'O teste mostra o que ainda falta', 'Cada falha diz o que era esperado e o que veio.', 'Rode de novo.'],
+    ['sql', 'Banco', 'Pergunta em português, resposta em tabela', 'O agente escreve a consulta, você confere e exporta.', 'Mude a consulta ou exporte.'],
+    ['deploy', 'Publicar', 'Produção só sobe com o seu sim', 'Compilar, testar e homologar acontecem sozinhos. O último passo é seu.', 'Clique em Publicar.'],
+    ['pr', 'GitHub', 'O pedido de mudança dentro do app', 'Verificações, revisão e tarefas do GitHub sem trocar de janela.', 'Clique em Juntar no main.'],
+    ['termdev', 'Terminal', 'Um terminal por agente, e o seu', 'Dá para ver o que cada agente está rodando e usar o seu lado a lado.', 'Digite git status no PowerShell.']]],
+  ['Atendimento e dados', [
+    ['atende', 'Projeto', 'A semana do atendimento num lugar', 'Triagem, análise, artigos e relatório trabalham nos mesmos chamados.', 'Abra uma das partes.'],
+    ['fila', 'Fila', 'Uma resposta para quem tem o mesmo problema', 'O agente junta os chamados iguais e escreve uma resposta. Você lê, muda e manda.', 'Edite a resposta antes de enviar.'],
+    ['painel', 'Painel', 'O número e a causa dele', 'O gráfico abre nos chamados que o formaram.', 'Clique em outra causa.'],
+    ['relatorio', 'Planilha', 'O relatório da semana já preenchido', 'Sai em Excel, com as fórmulas.', 'Clique numa célula.'],
+    ['artigo', 'Artigo', 'A dúvida repetida vira artigo', 'O agente escreve a partir das respostas que funcionaram.', 'Clique no texto e escreva.']]],
+  ['Criação', [
+    ['orquestrador', 'Projeto', 'Uma campanha, vários agentes', 'O Orquestrador divide o trabalho e propõe agentes novos quando falta alguém.', 'Clique em Criar ofício.'],
+    ['imagem', 'Imagem', 'A conversa fica ao lado do arquivo', 'O agente pergunta, você decide com um clique, e as camadas continuam editáveis.', 'Clique em Fechar a tela.'],
+    ['video', 'Vídeo', 'Vídeo com linha do tempo', 'Trechos, textos e áudio no mesmo lugar onde você pede o corte.', 'Aperte tocar ou arraste a linha laranja.'],
+    ['slides', 'Slides', 'O agente monta, você edita no slide', 'Apresentação, documento e planilha seguem o mesmo jeito.', 'Clique no título e escreva por cima.'],
+    ['exportar', 'Exportar', 'Sai em Excel, Word e PowerPoint', 'Ninguém precisa ter o Concat para receber o arquivo.', 'Abra o menu Exportar em outra thread.'],
+    ['versoes', 'Versões', 'Compare versões com os olhos', 'Controle de versão para tudo, não só código. Imagem se compara arrastando.', 'Arraste a divisória sobre a imagem.']]],
+  ['Dia a dia', [
+    ['atalho', 'Atalho', 'Anote sem parar o que está fazendo', 'Um atalho abre esta caixa por cima de qualquer programa. Ele só pergunta o que faltou.', 'Responda "sexta" e depois escreva outra tarefa.'],
+    ['quadro', 'Quadro', 'O quadro obedece ao que você escreve', 'Arraste, edite ou peça no chat. Uma tarefa também pode ir direto para um agente.', 'Peça: cria uma coluna Aprovar depois de Fazendo.'],
+    ['aviso', 'Avisos', 'Ele cobra na hora certa', 'O aviso chega com o prazo e se resolve ali mesmo.', 'Clique em Adiar.'],
+    ['limite', 'Limites', 'Uma conta acaba, o trabalho continua', 'Quando uma conta chega ao limite, a thread passa para a próxima e avisa.', 'Troque de conta no menu.'],
+    ['gatos', 'Gatos', 'Todo agente ganha um gato', 'O Orquestrador escolhe pela função. Se não gostar, monte outro.', 'Escreva "cuidar da segurança" no campo.']]]
+];
+const PASSOS_TELA = AREAS.flatMap(([, ps], a) => ps.map((p, i) => ({ a, i, p })));
+let n = 0, area = -1, pronto = false; const app = $('app'), manda = () => app.contentWindow.postMessage({ tela: PASSOS_TELA[n].p[0], tema: tema.name, fundo: tema.fundo }, '*');
+$('areas').innerHTML = AREAS.map(([nome], a) => `<button data-a="${a}">${nome}</button>`).join('');
+const vai = (i, rola) => {
+  n = Math.max(0, Math.min(PASSOS_TELA.length - 1, i)); const { a, i: k, p } = PASSOS_TELA[n], ps = AREAS[a][1];
+  if (a !== area) { area = a; $('passos').innerHTML = ps.map((q, j) => `<button data-i="${PASSOS_TELA.findIndex((x) => x.a === a && x.i === j)}">${q[1]}</button>`).join(''); [...$('areas').children].forEach((b, j) => b.setAttribute('aria-pressed', j === a)); }
+  $('pt').textContent = p[2]; $('px').innerHTML = `${p[3]} <b>${p[4]}</b>`; $('pn').textContent = `${k + 1} de ${ps.length}`; $('ant').disabled = !n; $('pro').disabled = n === PASSOS_TELA.length - 1; $('pro').textContent = k === ps.length - 1 && a < AREAS.length - 1 ? AREAS[a + 1][0] : 'Próxima';
+  [...$('passos').children].forEach((b, j) => { if (j === k) { b.setAttribute('aria-current', 'step'); if (rola) $('passos').scrollTo({ left: b.offsetLeft - $('passos').offsetLeft - 120, behavior: calmo ? 'auto' : 'smooth' }); } else b.removeAttribute('aria-current'); }); if (pronto) manda();
+};
+$('areas').onclick = (e) => { const a = e.target.dataset.a; if (a) vai(PASSOS_TELA.findIndex((x) => x.a === +a), 1); };
+app.addEventListener('load', () => { pronto = true; manda(); });
+$('passos').onclick = (e) => e.target.dataset.i && vai(+e.target.dataset.i, 1); $('ant').onclick = () => vai(n - 1, 1); $('pro').onclick = () => vai(n + 1, 1);
+const mede = () => { if (document.fullscreenElement === app) return; const w = Math.max(720, $('tela').parentElement.clientWidth), k = w / 1440; $('tela').style.width = w + 'px'; $('tela').style.height = 900 * k + 'px'; app.style.transform = `scale(${k})`; };
+new ResizeObserver(mede).observe($('tela').parentElement); mede();
+const cheia = () => { $('passeio').scrollIntoView(); app.style.cssText = 'width:100vw;height:100vh;transform:none'; const p = app.requestFullscreen ? app.requestFullscreen() : Promise.reject(); p.catch(() => { app.style.cssText = ''; mede(); }); };
+$('cheia1').onclick = $('cheia2').onclick = cheia; document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) { app.style.cssText = ''; mede(); } });
+
+// ---- gatos
+const cz = () => tema.gatos === 'Cinza' ? tema.modo : '', G = (i, v) => gato(GATOS[i], cz(), vivo(v));
+const BANDO = [[0, 27, 22, 47], [6, 2, 6, 23], [3, 73, 3, 23], [2, 0, 45, 23], [4, 78, 43, 22], [5, 16, 76, 22], [1, 62, 77, 24]];
+const ESTADOS = [[4, 'trabalha', 'Trabalhando', 'Os olhos correm a página enquanto ele faz a parte dele.'], [3, 'espera', 'Espera você', 'Mexe a orelha e inclina a cabeça até você responder.'], [2, 'dorme', 'Sem limite', 'Dorme até a conta voltar, e acorda sozinho.'], [0, 'fala', 'Respondendo', 'A boca só se mexe quando chega uma mensagem.']];
+const bando = () => { $('bando').innerHTML = BANDO.map(([i, x, y, w]) => `<gato-vivo src="${G(i, 'parado')}" style="left:${x}%;top:${y}%;width:${w}%"></gato-vivo>`).join(''); };
+const gatos = () => {
+  bando();
+  $('est').innerHTML = ESTADOS.map(([i, v, t, x]) => `<div><img src="${G(i, v)}" alt=""><h3>${t}</h3><p>${x}</p></div>`).join('');
+};
+setInterval(() => { if (!calmo && !document.hidden) $('est').children[3].firstChild.src = gato(GATOS[0], cz(), 'fala', null, Date.now()); }, 4600);
+
+// ---- fundo
+const c = $('campo'); let fundo = null, nome = '';
+const pinta = () => { const cores = coresFundo(tema, .9); if (nome !== tema.fundo) { fundo?.tira(); fundo = FUNDO.ligaFundo(c, nome = tema.fundo, cores, !calmo); } else fundo?.muda(cores); };
+
+// ---- temas
+const veste = (t) => {
+  tema = t; const p = paleta(t), r = document.documentElement.style; ['bg', 'cd', 'tx', 'mu', 'l1', 'l2', 'l3', 'ac', 'lk', 'wa', 'ao', 'ar', 't2'].forEach((k) => r.setProperty('--' + k, p[k])); r.colorScheme = p.cs;
+  $('pal').innerHTML = PRONTOS.map((m, i) => { const q = paleta(m); return `<button data-i="${i}" aria-pressed="${m.name === t.name}"><svg viewBox="0 0 160 100" aria-hidden="true"><path d="M0 0H160V100H0Z" fill="${q.bg}"/><path d="M0 52C40 38 62 62 92 54S140 30 160 36V100H0Z" fill="${m.cor}" opacity=".36"/><path d="M60 100C92 90 112 62 160 60V100Z" fill="${m.c2}" opacity=".62"/><path d="M0 0H42V100H0Z" fill="${q.cd}"/><path d="M9 16H32V21H9Z" fill="${q.t2}"/><path d="M9 29H32V41H9Z" fill="${m.cor}"/></svg><span>${m.name}</span></button>`; }).join('');
+  gatos(); pinta(); if (pronto) manda();
+};
+$('pal').onclick = (e) => { const b = e.target.closest('button'); if (b) { const i = +b.dataset.i; veste({ ...PRONTOS[i], fundo: tema.fundo }); $('pal').children[i].focus({ preventScroll: true }); } };
+$('fds').innerHTML = Object.keys(FUNDO.FUNDOS).map((k) => `<button data-f="${k}" aria-pressed="${k === tema.fundo}">${k}</button>`).join('');
+$('fds').onclick = (e) => { const f = e.target.dataset.f; if (!f) return; veste({ ...tema, fundo: f }); [...$('fds').children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === f)); $('inicio').scrollIntoView(); };
+vai(0); veste(PRONTOS[0]);
+}
+</script>
+</body>
+</html>

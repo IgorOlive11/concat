@@ -1,0 +1,24 @@
+{
+  "name": "concat",
+  "version": "0.0.0",
+  "private": true,
+  "description": "App de mesa que junta agentes de IA, editores, terminal, GitHub e tarefas.",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "prototipo": "node ferramentas/serve.mjs",
+    "imagens": "node ferramentas/imagens.mjs",
+    "fundo": "sh tema/monta.sh",
+    "codigo": "node ferramentas/codigo.mjs",
+    "specs": "node ferramentas/specs.mjs",
+    "test": "node --test ferramentas/*.test.mjs",
+    "telas": "node ferramentas/telas.mjs",
+    "desempenho": "node ferramentas/desempenho.mjs",
+    "conferir": "npm run codigo && npm run specs && npm test && npm run telas -- --rapido && npm run desempenho"
+  },
+  "devDependencies": {
+    "@paper-design/shaders": "0.0.84",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1"
+  }
+}

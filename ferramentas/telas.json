@@ -1,0 +1,169 @@
+{
+ "raiz": "prototipo",
+ "pagina": "app.html",
+ "espera": 160,
+ "tamanhos": [
+  [
+   1277,
+   645
+  ],
+  [
+   1440,
+   900
+  ]
+ ],
+ "temas": [
+  {
+   "nome": "Órbita",
+   "escuro": true
+  },
+  {
+   "nome": "Grafite",
+   "escuro": true
+  },
+  {
+   "nome": "Petróleo",
+   "escuro": true
+  },
+  {
+   "nome": "Brasa",
+   "escuro": true
+  },
+  {
+   "nome": "Papel",
+   "escuro": false
+  },
+  {
+   "nome": "Névoa",
+   "escuro": false
+  }
+ ],
+ "telas": {
+  "dev": [
+   "Entregas API",
+   "Criar ofício",
+   "Frete grátis não aplica"
+  ],
+  "spec": [
+   "Frete grátis",
+   "o sistema deve",
+   "Ver desenho"
+  ],
+  "ts": [
+   "calcularFrete",
+   "Aceitar",
+   "PowerShell"
+  ],
+  "testes": [
+   "4 de 6 passaram",
+   "Esperado 0, recebido 1900"
+  ],
+  "sql": [
+   "84213",
+   "R$ 722,00"
+  ],
+  "deploy": [
+   "Pronta para produção",
+   "Publicar"
+  ],
+  "gitdev": [
+   "frete.ts",
+   "Salvar versão"
+  ],
+  "pr": [
+   "#318",
+   "Juntar no main"
+  ],
+  "termdev": [
+   "npm test",
+   "git status"
+  ],
+  "atende": [
+   "Atendimento da semana"
+  ],
+  "fila": [
+   "Marina A.",
+   "Resposta para todos"
+  ],
+  "painel": [
+   "142",
+   "34"
+  ],
+  "artigo": [
+   "Não recebi o código de acesso"
+  ],
+  "relatorio": [
+   "Boleto vencido",
+   "+46"
+  ],
+  "orquestrador": [
+   "Campanha de verão"
+  ],
+  "imagem": [
+   "Camadas",
+   "Fechar a tela"
+  ],
+  "video": [
+   "Duração",
+   "/ 00:19,8"
+  ],
+  "slides": [
+   "Café para a sua equipe"
+  ],
+  "exportar": [
+   "Excel",
+   "XLSX"
+  ],
+  "versoes": [
+   "Antes",
+   "Agora"
+  ],
+  "historico": [
+   "Voltar para esta"
+  ],
+  "documento": [
+   "O gelado puxa a primeira visita"
+  ],
+  "atalho": [
+   "Que dia?"
+  ],
+  "quadro": [
+   "A fazer",
+   "Ir no dentista"
+  ],
+  "aviso": [
+   "Adiar"
+  ],
+  "limite": [
+   "Volta 14:20"
+  ],
+  "erro": [
+   "Continuar com Claude"
+  ],
+  "gatos": [
+   "CATegorias",
+   "DJ"
+  ],
+  "temas": [
+   "Salvar tema",
+   "Névoa"
+  ],
+  "vazio": [
+   "Novo projeto"
+  ]
+ },
+ "limites": {
+  "abrir (ms)": 250,
+  "quadros parado": 2,
+  "trocas parado": 0,
+  "trocas no mouse": 0,
+  "por tecla (ms)": 16
+ },
+ "telasDesempenho": [
+  "ts",
+  "fila",
+  "quadro",
+  "gatos",
+  "imagem"
+ ]
+}

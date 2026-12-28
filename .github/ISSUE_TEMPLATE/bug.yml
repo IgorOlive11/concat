@@ -1,0 +1,15 @@
+name: Bug
+description: Algo saiu errado
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: O que acontece hoje }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: O que devia acontecer }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Passos para ver }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Tema, tamanho da janela e sistema }

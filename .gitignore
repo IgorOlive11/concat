@@ -1,0 +1,11 @@
+node_modules/
+relatorios/
+target/
+dist/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.DS_Store
+Thumbs.db

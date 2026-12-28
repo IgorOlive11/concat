@@ -1,0 +1,6 @@
+[
+  { "nome": "Projeto", "vista": "" },
+  { "nome": "Conversa", "vista": "conversa" },
+  { "nome": "Contas", "vista": "contas" },
+  { "nome": "Personalizar", "vista": "tema" }
+]

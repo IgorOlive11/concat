@@ -1,2 +1,10 @@
-/* Valores que nao mudam com o tema: o amarelo da acao principal e as camadas. */
-:root{--botao-fundo:#f5ec1e;--botao-texto:#0b0b1e;--c-fundo:-1}
+/* Valores que nao mudam com o tema: o amarelo da acao principal e as camadas nomeadas. */
+:root {
+  --botao-fundo: #f5ec1e;
+  --botao-texto: #0b0b1e;
+  --c-fundo: -1;
+  --c-painel: 1;
+  --c-menu: 3;
+  --c-aviso: 4;
+  --c-caixa: 5;
+}

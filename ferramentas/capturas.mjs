@@ -24,6 +24,7 @@ for (const t of telas) {
     const p = await nav.newPage({ viewport: { width: 1360, height: 860 } });
     p.on('pageerror', (e) => erros.push(`${t.nome} (${modo}): ${e.message}`));
     await p.goto(`${base}#${t.vista}~${encodeURIComponent(tema)}`); await p.waitForTimeout(t.espera ?? 1500);
+    for (const c of t.clica ?? []) { await p.getByRole('button', { name: c, exact: true }).first().click(); await p.waitForTimeout(900); }
     await p.screenshot({ path: join(saida, `${nome(t.nome)}-${modo}.png`) }); await p.close();
   }
   linhas.push({ nome: t.nome, arquivo: nome(t.nome) });

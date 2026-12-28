@@ -6,6 +6,7 @@ mod ferramentas;
 mod navegador;
 mod projeto;
 mod quadro;
+mod saida;
 mod terminal;
 mod vigia;
 use concat_motor::{Agente, Evento, Pedido, Remoto, Sessao, abrir, achar, encerrar_remota};
@@ -383,6 +384,7 @@ fn main() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .register_asynchronous_uri_scheme_protocol("arquivo", saida::arquivo)
         .setup(|app| {
             let raiz = std::env::var_os("CONCAT_DADOS").map(PathBuf::from).map_or_else(|| app.path().app_data_dir(), Ok)?;
             std::fs::create_dir_all(raiz.join("conversas"))?;
@@ -405,7 +407,8 @@ fn main() {
             projeto::projeto, vigia::vigiar, terminal::interpretadores, terminal::terminal_abrir, terminal::terminal_escrever, terminal::terminal_medir, terminal::terminal_fechar,
             quadro::quadro, quadro::quadro_entender, quadro::quadro_anotar, quadro::quadro_mover, quadro::quadro_mudar, quadro::quadro_tirar, quadro::quadro_adiar, quadro::quadro_colunas,
             banco::banco_consultar, banco::banco_tabelas, banco::banco_senha, ferramentas::responder_pergunta, ferramentas::decidir_proposta,
-            navegador::navegador_ver, navegador::navegador_largar, navegador::navegador_ir, navegador::navegador_mao, navegador::navegador_passos, navegador::navegador_teste, navegador::navegador_fechar
+            navegador::navegador_ver, navegador::navegador_largar, navegador::navegador_ir, navegador::navegador_mao, navegador::navegador_passos, navegador::navegador_teste, navegador::navegador_fechar,
+            saida::exportar, saida::fazer_pdf
         ])
         .build(tauri::generate_context!()).expect("o app nao abriu")
         .run(|app, e| if let tauri::RunEvent::Exit = e { app.state::<App>().abertas.lock().unwrap().clear(); app.state::<terminal::Terminais>().fechar_tudo(); app.state::<navegador::Navegadores>().fechar_tudo(); });

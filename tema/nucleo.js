@@ -111,4 +111,4 @@ const paleta = (t) => {
 // Cores do fundo animado, sempre tiradas do tema. `forca` baixa a cor quando ha texto direto em cima.
 const coresFundo = (t, forca = 1) => { const bg = paleta(t).bg, c = (k) => mix(bg, k, forca); return { fundo: bg, cor: c(t.cor), cor2: c(t.c2), meio: mix(bg, t.cor, .4 * forca), claro: c(mix(t.cor, t.modo === 'Escuro' ? '#ffffff' : '#000000', .4)) }; };
 
-export { GATOS, PRONTOS, CORES, gato, pontos, paleta, mix, razao, coresFundo };
+export { GATOS, PRONTOS, CORES, PECAS, gato, pontos, paleta, mix, razao, coresFundo };

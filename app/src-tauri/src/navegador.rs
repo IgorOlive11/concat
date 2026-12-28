@@ -17,7 +17,7 @@ impl Drop for Aba { fn drop(&mut self) { if let Ok(mut f) = self.filho.lock() { 
 pub struct Navegadores { abas: Mutex<HashMap<String, Arc<Aba>>>, telas: Arc<Mutex<HashMap<String, Channel<InvokeResponseBody>>>> }
 const LARGURA: u32 = 1280; const ALTURA: u32 = 800;
 
-fn programa() -> Option<PathBuf> {
+pub fn programa() -> Option<PathBuf> {
     if let Some(p) = std::env::var_os("CONCAT_NAVEGADOR") { return Some(p.into()); }
     if cfg!(windows) { for v in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] { if let Some(b) = std::env::var_os(v) { for c in [r"Google\Chrome\Application\chrome.exe", r"Microsoft\Edge\Application\msedge.exe", r"BraveSoftware\Brave-Browser\Application\brave.exe"] { let p = PathBuf::from(&b).join(c); if p.is_file() { return Some(p); } } } } }
     if cfg!(target_os = "macos") { for c in ["/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"] { let p = PathBuf::from(c); if p.is_file() { return Some(p); } } }

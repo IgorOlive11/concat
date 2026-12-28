@@ -73,6 +73,28 @@ pub fn bytes(l: &Lugar, c: &str) -> R<Vec<u8>> {
     }
 }
 
+/// Um pedaco do arquivo e o tamanho dele inteiro. Video e som tocam sem carregar tudo na memoria.
+pub fn pedaco(l: &Lugar, c: &str, de: u64, quanto: u64) -> R<(Vec<u8>, u64)> {
+    match l {
+        Lugar::Local { pasta } => {
+            use std::io::{Read, Seek, SeekFrom};
+            let mut f = fs::File::open(dentro(pasta, c)?).map_err(|_| format!("Nao achei {c}"))?;
+            let total = f.metadata().map_err(|e| e.to_string())?.len();
+            f.seek(SeekFrom::Start(de)).map_err(|e| e.to_string())?;
+            let mut b = vec![];
+            f.take(quanto).read_to_end(&mut b).map_err(|e| e.to_string())?;
+            Ok((b, total))
+        }
+        Lugar::Ssh { .. } => {
+            let a = alvo(&limpa(c)?);
+            let total = sh(l, &format!("wc -c < {a}"), b"")?;
+            if total.codigo != 0 { return Err(format!("Nao achei {c}")); }
+            let total = total.certa()?.trim().parse().unwrap_or(0);
+            Ok((sh(l, &format!("tail -c +{} {a} | head -c {quanto}", de + 1), b"")?.saida, total))
+        }
+    }
+}
+
 /// Grava. Com `antes`, so grava se ninguem mexeu no arquivo desde que ele foi lido; devolve a versao nova.
 pub fn escrever(l: &Lugar, c: &str, texto: &str, antes: Option<&str>) -> R<String> { gravar(l, c, texto.as_bytes(), antes) }
 pub const MUDOU: &str = "O arquivo mudou no disco";

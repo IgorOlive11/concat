@@ -6,7 +6,7 @@ import { falha } from '../loja';
 import { Botao, BotaoIcone, Icone, Menu } from '../partes';
 import { Barra } from './Barra';
 import { arrumaItem, carregaTudo, cores, novoId, pintaCena, type Cena, type Item } from './cena';
-import { teclaDesfaz, usaDocumento } from './documento';
+import { teclaDesfaz, usaDocumento } from './arquivo';
 import { exporta, figurasDe, fotoDe, pdfDeCenas, semFim } from './exporta';
 import { escreveJson, Escolhe, itemDeImagem } from './Imagem';
 import { Cor, Grupo, Lateral, novoItem } from './Lateral';

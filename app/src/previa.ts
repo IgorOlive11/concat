@@ -716,7 +716,7 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
         ['Git Bash', 'bash'],
       ];
     case 'maquinas':
-      return ['vps', 'casa'];
+      return ['deploy@entregas.exemplo', 'homologacao', 'casa'];
     case 'pastas_da_maquina':
       return { aqui: (a.dir as string) || '/home', pastas: ['apps', 'site', 'dados'] };
     case 'versao_do_app':

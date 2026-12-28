@@ -3,7 +3,7 @@ import { abreArquivo } from './abas';
 import { abreThread, diz, falha, loja, mexida, tenta, vivo } from './loja';
 import { pj, type Spec } from './ponte';
 import { Botao, Escolha, Icone } from './partes';
-import { chaveObra, comeca, guardaEstado, obras, para, PASTA, PEDE, roda } from './specs';
+import { chaveObra, comeca, guardaEstado, obras, para, PASTA, PEDE, roda } from './ondas';
 
 type Fase = 'requisitos' | 'desenho' | 'tarefas';
 const FASES: [Fase, string][] = [

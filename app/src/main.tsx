@@ -32,7 +32,8 @@ import Centro from './Centro';
 import Conversa from './Conversa';
 import Lado from './Lado';
 import Lembretes from './Lembretes';
-import { abrePasta, abreVps, SemProjeto, VpsSeAberta } from './Projeto';
+import { abrePasta, SemProjeto } from './Projeto';
+import { abreVps, VpsSeAberta } from './Vps';
 
 const Contas = lazy(() => import('./Contas')),
   Personalizar = lazy(() => import('./Personalizar')),
@@ -112,6 +113,7 @@ function App() {
     if (['contas', 'tema', 'quadro', 'gatos'].includes(vista)) muda('tela', vista as 'contas');
     else if (vista === 'conversa' && threads()[1]) await abreThread(threads()[1].id);
     else if (vista === 'uso') mudaUso(true);
+    else if (vista === 'vps') abreVps();
     else if (vista?.startsWith('arquivo:')) abreArquivo(vista.slice(8));
     else if (vista === 'terminal') {
       abreArquivo('src/frete/frete.ts');

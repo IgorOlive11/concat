@@ -6,7 +6,7 @@ import { Botao, BotaoIcone, Divisa, Icone } from '../partes';
 import { pj } from '../ponte';
 import { Barra } from './Barra';
 import { arrumaItem, enderecoMidia, novoId, telaDe, comoBytes, type Cena, type Item } from './cena';
-import { teclaDesfaz, usaDocumento } from './documento';
+import { teclaDesfaz, usaDocumento } from './arquivo';
 import { exporta, semFim } from './exporta';
 import { abreFilme, duracao, gravaFilme, noAr, pintaFilme, type Clipe, type Efeito, type Filme } from './filme';
 import { escreveJson, Escolhe, itemDeImagem, pequena } from './Imagem';

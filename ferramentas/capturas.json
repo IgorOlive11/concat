@@ -19,5 +19,6 @@
   {"nome": "Painel", "vista": "ver:painel"},
   {"nome": "Gatos", "vista": "gatos"},
   {"nome": "Contas", "vista": "contas"},
-  {"nome": "Personalizar", "vista": "tema"}
+  {"nome": "Personalizar", "vista": "tema"},
+  {"nome": "Abrir na VPS", "vista": "vps"}
 ]

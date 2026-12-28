@@ -8,7 +8,7 @@ import { BotaoIcone, Menu, pergunta } from '../partes';
 import { pj } from '../ponte';
 import { Barra } from './Barra';
 import { deBase64, paraBase64 } from './cena';
-import { teclaDesfaz, usaDocumento } from './documento';
+import { teclaDesfaz, usaDocumento } from './arquivo';
 import { escapaHtml, exporta, fontesCss, semFim } from './exporta';
 import { fazPdf } from '../ponte';
 import { anda, calcula, empurra, ErroConta, letra, mostra, nomeCelula, numeroDe, type Valor } from './formula';

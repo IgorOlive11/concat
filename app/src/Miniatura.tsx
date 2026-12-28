@@ -48,7 +48,7 @@ export function Miniatura(p: { t: Thread; grande?: boolean }) {
     },
   );
   return (
-    <span class="mini" classList={{ grande: p.grande }} aria-hidden="true">
+    <span class="miniatura" classList={{ grande: p.grande }} aria-hidden="true">
       <Show
         when={d.latest}
         fallback={
@@ -61,7 +61,7 @@ export function Miniatura(p: { t: Thread; grande?: boolean }) {
           <Show
             when={x().img}
             fallback={
-              <span class="mini-texto">
+              <span class="miniatura-texto">
                 <For each={x().linhas}>{(l) => <span>{l || ' '}</span>}</For>
               </span>
             }

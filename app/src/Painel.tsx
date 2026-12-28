@@ -1,5 +1,5 @@
 // Numeros para acompanhar, tirados de um CSV do projeto ou de uma consulta. O painel mora no projeto e o agente tambem sabe mudar.
-import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
+import { createEffect, createMemo, createResource, createSignal, For, on, Show, onMount } from 'solid-js';
 import { abreThread, conversaCom, diz, falha, gosto, loja, mexida } from './loja';
 import { pede, pj, type Resposta } from './ponte';
 import { Botao, Escolha, Menu, pergunta } from './partes';
@@ -86,7 +86,7 @@ function Um(p: { b: Bloco; vez: number; menu: () => import('./partes').ItemMenu[
 }
 function Fazer(p: { b?: Bloco; fim: (b: Bloco | null) => void }) {
   let cx!: HTMLDialogElement;
-  queueMicrotask(() => cx.showModal());
+  onMount(() => cx.showModal());
   const [b, poe] = createSignal<Bloco>({ titulo: '', tipo: 'barras', conta: 'soma', ...p.b }),
     m = (o: Partial<Bloco>) => poe((x) => ({ ...x, ...o })),
     bancos = () => gosto().bancos?.[loja.projeto] ?? [],

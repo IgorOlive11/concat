@@ -6,7 +6,7 @@ import { Botao, BotaoIcone, Icone } from '../partes';
 import { mostraNaPasta, pj } from '../ponte';
 import { Barra } from './Barra';
 import { arrumaItem, carrega, cores, endereco, novoId, type Cena, type Item } from './cena';
-import { teclaDesfaz, usaDocumento } from './documento';
+import { teclaDesfaz, usaDocumento } from './arquivo';
 import { exporta, fotoDe, pdfDeCenas, semFim } from './exporta';
 import { Cor, Grupo, Lateral, novoItem, Numero } from './Lateral';
 import { Palco } from './Palco';

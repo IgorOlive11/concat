@@ -25,7 +25,7 @@ export function Grafico(p: { tipo: 'barras' | 'linha'; pontos: Ponto[]; nome: st
   const n = () => p.pontos.length,
     l = () => (W() - E - 6) / Math.max(1, n()),
     x = (i: number) => E + l() * (i + 0.5),
-    cada = () => Math.max(1, Math.ceil((n() * 62) / (W() - E)));
+    cada = () => Math.max(1, Math.ceil((n() * 46) / (W() - E)));
   return (
     <figure
       class="grafico"

@@ -1,7 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import {
-  abreTela, contaAtiva, contaLimitada, loja, recarrega, rotuloCurtoConta, sincronizarContas, tenta,
-} from './loja';
+import { abreTela, contaAtiva, contaLimitada, loja, recarrega, rotuloCurtoConta, sincronizarContas, tenta } from './loja';
 import { AGENTES, NOME_AGENTE, nucleo, type Agente, type Conta } from './ponte';
 import { IconeAgente, Interruptor, tempoRestante } from './partes';
 
@@ -55,7 +53,17 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
             disabled={loja.sincronizando}
             onClick={() => void sincronizarContas()}
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
               <path d="M21 3v5h-5" />
             </svg>
@@ -83,8 +91,20 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
                         <span style={{ width: `${r().pct}%` }} />
                       </span>
                     </Show>
-                    <span class="num" classList={{ quente: r().quente, fraco: !r().quente }}>{r().texto}</span>
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <span class="num" classList={{ quente: r().quente, fraco: !r().quente }}>
+                      {r().texto}
+                    </span>
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.8"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
                       <path d="M9 6l6 6-6 6" />
                     </svg>
                   </span>
@@ -98,11 +118,24 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
           <Interruptor
             ligado={loja.estado.trocar}
             texto="Trocar no limite"
-            muda={async (v) => { await tenta(nucleo.mudarTroca(v)); await recarrega(); }}
+            muda={async (v) => {
+              await tenta(nucleo.mudarTroca(v));
+              await recarrega();
+            }}
           />
           <button type="button" class="uso-link" onClick={abrirGestao}>
             <span>Gerenciar contas</span>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M9 6l6 6-6 6" />
             </svg>
           </button>
@@ -149,11 +182,16 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
         <div class="uso-contas">
           <For each={contasDoFoco()}>
             {(c) => {
-              const selecionada = () => (p.emConversa ? loja.estado.threads.find((t) => t.id === p.emConversa!.threadId)?.conta === c.id : ativaDoFoco()?.id === c.id);
+              const selecionada = () =>
+                p.emConversa
+                  ? loja.estado.threads.find((t) => t.id === p.emConversa!.threadId)?.conta === c.id
+                  : ativaDoFoco()?.id === c.id;
               const lim = () => contaLimitada(c);
               return (
                 <button type="button" class="uso-conta-row" aria-pressed={selecionada()} onClick={() => void escolherConta(c)}>
-                  <span class="uso-check" aria-hidden="true">{selecionada() ? '✓' : ''}</span>
+                  <span class="uso-check" aria-hidden="true">
+                    {selecionada() ? '✓' : ''}
+                  </span>
                   <span class="uso-conta-info">
                     <span class="cheio">{rotuloCurtoConta(c)}</span>
                     <Show when={c.organizacao || c.plano}>
@@ -161,16 +199,26 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
                     </Show>
                   </span>
                   <span class="uso-conta-lado">
-                    <Show when={lim()} fallback={
-                      <Show when={c.usado !== null} fallback={<span class="fraco sub">{c.conectada ? 'Uso indisponível' : 'Sem login'}</span>}>
-                        <span class="uso-conta-med">
-                          <span class="uso mini" aria-hidden="true"><span style={{ width: `${c.usado}%` }} /></span>
-                          <span class="num">{c.usado}%</span>
-                        </span>
-                      </Show>
-                    }>
+                    <Show
+                      when={lim()}
+                      fallback={
+                        <Show
+                          when={c.usado !== null}
+                          fallback={<span class="fraco sub">{c.conectada ? 'Uso indisponível' : 'Sem login'}</span>}
+                        >
+                          <span class="uso-conta-med">
+                            <span class="uso mini" aria-hidden="true">
+                              <span style={{ width: `${c.usado}%` }} />
+                            </span>
+                            <span class="num">{c.usado}%</span>
+                          </span>
+                        </Show>
+                      }
+                    >
                       <span class="uso-conta-med">
-                        <span class="uso mini limite" aria-hidden="true"><span style={{ width: '100%' }} /></span>
+                        <span class="uso mini limite" aria-hidden="true">
+                          <span style={{ width: '100%' }} />
+                        </span>
                         <span class="quente num">100%</span>
                       </span>
                     </Show>
@@ -187,7 +235,17 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
         <div class="uso-pe">
           <button type="button" class="uso-link" onClick={abrirGestao}>
             <span>Adicionar ou gerenciar contas</span>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg
+              width="13"
+              height="13"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M9 6l6 6-6 6" />
             </svg>
           </button>

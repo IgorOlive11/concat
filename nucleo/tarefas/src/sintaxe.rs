@@ -61,7 +61,11 @@ pub fn ler_prazo(s: &str, hoje: NaiveDate) -> Option<NaiveDate> {
         [d, m] => {
             let (d, m): (u32, u32) = (d.parse().ok()?, m.parse().ok()?);
             let este = NaiveDate::from_ymd_opt(hoje.year(), m, d)?;
-            if este < hoje { NaiveDate::from_ymd_opt(hoje.year() + 1, m, d) } else { Some(este) }
+            if este < hoje {
+                NaiveDate::from_ymd_opt(hoje.year() + 1, m, d)
+            } else {
+                Some(este)
+            }
         }
         [d, m, a] => {
             let (d, m, mut a): (u32, u32, i32) = (d.parse().ok()?, m.parse().ok()?, a.parse().ok()?);
@@ -102,12 +106,13 @@ pub fn ler(linha: &str, hoje: NaiveDate) -> Rapido {
     let mut tokens = s.split_whitespace().peekable();
     while let Some(p) = tokens.next() {
         if let Some(t) = p.strip_prefix('#').filter(|t| !t.is_empty())
-            && let Some(e) = etiqueta_limpa(t) {
-                if !r.etiquetas.contains(&e) {
-                    r.etiquetas.push(e);
-                }
-                continue;
+            && let Some(e) = etiqueta_limpa(t)
+        {
+            if !r.etiquetas.contains(&e) {
+                r.etiquetas.push(e);
             }
+            continue;
+        }
         // `~30min`, `~1h30`: o tempo estimado. `~` que não é tempo fica no título.
         if let Some(m) = p.strip_prefix('~').and_then(estimativa::ler) {
             r.estimativa = Some(m);

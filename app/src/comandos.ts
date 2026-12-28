@@ -1,15 +1,39 @@
 // Atalhos e a lista de comandos. Cada tela registra o que sabe fazer; a lista mostra tudo.
 export const comandos: Record<string, () => void> = {};
 export const LISTA: [string, string, string][] = [
-  ['irParaArquivo', 'Ir para arquivo', 'Ctrl+P'], ['comandos', 'Todos os comandos', 'Ctrl+Shift+P'], ['buscar', 'Buscar no projeto', 'Ctrl+Shift+F'], ['versoes', 'Versões', 'Ctrl+Shift+G'], ['terminal', 'Mostrar terminal', 'Ctrl+`'], ['arvore', 'Mostrar arquivos', 'Ctrl+B'], ['conversa', 'Mostrar conversa', 'Ctrl+Alt+B'],
-  ['salvar', 'Salvar arquivo', 'Ctrl+S'], ['salvarTudo', 'Salvar tudo', 'Ctrl+Alt+S'], ['fecharAba', 'Fechar aba', 'Ctrl+W'], ['proximaAba', 'Próxima aba', 'Ctrl+Tab'], ['abaAnterior', 'Aba anterior', 'Ctrl+Shift+Tab'], ['formatar', 'Formatar arquivo', 'Shift+Alt+F'], ['autoria', 'Mostrar quem escreveu cada linha', ''], ['quebra', 'Quebrar linhas longas', 'Alt+Z'], ['novoArquivo', 'Novo arquivo', 'Ctrl+N'], ['novo0', 'Novo documento', ''], ['novo1', 'Nova planilha', ''], ['novo2', 'Nova apresentação', ''], ['novo3', 'Nova imagem', ''], ['novo4', 'Novo vídeo', ''], ['quadro', 'Quadro de tarefas', 'Ctrl+Shift+K'],
+  ['irParaArquivo', 'Ir para arquivo', 'Ctrl+P'],
+  ['comandos', 'Todos os comandos', 'Ctrl+Shift+P'],
+  ['buscar', 'Buscar no projeto', 'Ctrl+Shift+F'],
+  ['versoes', 'Versões', 'Ctrl+Shift+G'],
+  ['terminal', 'Mostrar terminal', 'Ctrl+`'],
+  ['arvore', 'Mostrar arquivos', 'Ctrl+B'],
+  ['conversa', 'Mostrar conversa', 'Ctrl+Alt+B'],
+  ['salvar', 'Salvar arquivo', 'Ctrl+S'],
+  ['salvarTudo', 'Salvar tudo', 'Ctrl+Alt+S'],
+  ['fecharAba', 'Fechar aba', 'Ctrl+W'],
+  ['proximaAba', 'Próxima aba', 'Ctrl+Tab'],
+  ['abaAnterior', 'Aba anterior', 'Ctrl+Shift+Tab'],
+  ['formatar', 'Formatar arquivo', 'Shift+Alt+F'],
+  ['autoria', 'Mostrar quem escreveu cada linha', ''],
+  ['quebra', 'Quebrar linhas longas', 'Alt+Z'],
+  ['novoArquivo', 'Novo arquivo', 'Ctrl+N'],
+  ['novo0', 'Novo documento', ''],
+  ['novo1', 'Nova planilha', ''],
+  ['novo2', 'Nova apresentação', ''],
+  ['novo3', 'Nova imagem', ''],
+  ['novo4', 'Novo vídeo', ''],
+  ['quadro', 'Quadro de tarefas', 'Ctrl+Shift+K'],
 ];
-const nome = (e: KeyboardEvent) => `${e.ctrlKey || e.metaKey ? 'Ctrl+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.altKey ? 'Alt+' : ''}${e.code === 'Backquote' ? '`' : e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
+const nome = (e: KeyboardEvent) =>
+  `${e.ctrlKey || e.metaKey ? 'Ctrl+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.altKey ? 'Alt+' : ''}${e.code === 'Backquote' ? '`' : e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
 const DE = new Map(LISTA.filter((c) => c[2]).map((c) => [c[2].split('+').sort().join('+'), c[0]]));
 /** Escuta antes do editor e do terminal, para o atalho valer em qualquer lugar. */
 export const tecla = (e: KeyboardEvent) => {
-  const c = DE.get(nome(e).split('+').sort().join('+')); if (!c || !comandos[c]) return;
+  const c = DE.get(nome(e).split('+').sort().join('+'));
+  if (!c || !comandos[c]) return;
   // No terminal, Ctrl+W e Ctrl+P sao do programa que roda la.
   if ((e.target as HTMLElement).closest?.('.xterm') && !e.shiftKey && !['terminal', 'proximaAba'].includes(c)) return;
-  e.preventDefault(); e.stopPropagation(); comandos[c]();
+  e.preventDefault();
+  e.stopPropagation();
+  comandos[c]();
 };

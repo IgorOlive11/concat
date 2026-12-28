@@ -4,7 +4,13 @@ import { listen } from '@tauri-apps/api/event';
 
 export const AGENTES = ['claude', 'codex', 'gemini', 'antigravity', 'opencode'] as const;
 export type Agente = (typeof AGENTES)[number];
-export const NOME_AGENTE: Record<Agente, string> = { claude: 'Claude', codex: 'Codex', gemini: 'Gemini', antigravity: 'Antigravity', opencode: 'OpenCode' };
+export const NOME_AGENTE: Record<Agente, string> = {
+  claude: 'Claude',
+  codex: 'Codex',
+  gemini: 'Gemini',
+  antigravity: 'Antigravity',
+  opencode: 'OpenCode',
+};
 export const INSTALAR_AGENTE: Record<Agente, string> = {
   claude: 'Instale o Claude Code nesta máquina para conectar contas.',
   codex: 'Instale o Codex nesta máquina para conectar contas.',
@@ -15,86 +21,340 @@ export const INSTALAR_AGENTE: Record<Agente, string> = {
 
 export type Projeto = { id: string; nome: string; pasta: string; maquina?: string | null };
 export type Oficio = { id: string; projeto: string; nome: string; agente: Agente; papel: string; gato: number; orquestra: boolean };
-export type Thread = { id: string; projeto: string; oficio: string; agente: Agente; nome: string; conta: string | null; modelo?: string | null; arquivo?: string | null; solto?: boolean; origem?: string | null };
-export type Conta = { id: string; agente: Agente; nome: string; email: string | null; organizacao: string | null; plano: string | null; padrao: boolean; conectada: boolean; volta: number | null; usado: number | null };
-export type Tema = { name: string; modo: 'Escuro' | 'Claro'; cor: string; c2: string; fundo: string; transp: number; letra: string; gatos: string };
+export type Thread = {
+  id: string;
+  projeto: string;
+  oficio: string;
+  agente: Agente;
+  nome: string;
+  conta: string | null;
+  modelo?: string | null;
+  arquivo?: string | null;
+  solto?: boolean;
+  origem?: string | null;
+};
+export type Conta = {
+  id: string;
+  agente: Agente;
+  nome: string;
+  email: string | null;
+  organizacao: string | null;
+  plano: string | null;
+  padrao: boolean;
+  conectada: boolean;
+  volta: number | null;
+  usado: number | null;
+};
+export type Tema = {
+  name: string;
+  modo: 'Escuro' | 'Claro';
+  cor: string;
+  c2: string;
+  fundo: string;
+  transp: number;
+  letra: string;
+  gatos: string;
+};
 export type Banco = { id: string; nome: string; tipo: 'sqlite' | 'postgres'; onde: string; escreve: boolean };
 export type Etapa = { nome: string; comando: string };
 /** Escolhas que so a tela entende. O nucleo guarda sem olhar, menos o atalho. */
-export type Gosto = { atalho?: string; temas?: Tema[]; gatos?: Record<string, unknown>[]; bancos?: Record<string, Banco[]>; etapas?: Record<string, Etapa[]>; interpretador?: string; semAviso?: boolean };
-export type Estado = { projetos: Projeto[]; oficios: Oficio[]; threads: Thread[]; contas: Conta[]; ativas: Partial<Record<Agente, string>>; tema: Tema | null; trocar: boolean; gosto: Gosto | null; tem: Record<Agente, boolean> };
+export type Gosto = {
+  atalho?: string;
+  temas?: Tema[];
+  gatos?: Record<string, unknown>[];
+  bancos?: Record<string, Banco[]>;
+  etapas?: Record<string, Etapa[]>;
+  interpretador?: string;
+  semAviso?: boolean;
+};
+export type Estado = {
+  projetos: Projeto[];
+  oficios: Oficio[];
+  threads: Thread[];
+  contas: Conta[];
+  ativas: Partial<Record<Agente, string>>;
+  tema: Tema | null;
+  trocar: boolean;
+  gosto: Gosto | null;
+  tem: Record<Agente, boolean>;
+};
 
 export type Proposta = { nome: string; papel: string; titulo: string; pedido: string; programa?: Agente };
-export type Linha = { de: 'voce' | 'agente' | 'acao' | 'aviso' | 'troca' | 'limite' | 'resposta' | 'escolha' | 'proposta' | 'propostaFim' | 'mandou'; id?: string; texto?: string; nome?: string; sim?: boolean; volta?: number | null; proposta?: Proposta; conversa?: string | null };
+export type Linha = {
+  de: 'voce' | 'agente' | 'acao' | 'aviso' | 'troca' | 'limite' | 'resposta' | 'escolha' | 'proposta' | 'propostaFim' | 'mandou';
+  id?: string;
+  texto?: string;
+  nome?: string;
+  sim?: boolean;
+  volta?: number | null;
+  proposta?: Proposta;
+  conversa?: string | null;
+};
 export type MudancaAgente = { arquivo: string; trocas: [string, string][]; inteiro: string | null; remendo: string | null };
-export type Evento = { tipo: 'pronto' | 'pedaco' | 'mensagem' | 'acao' | 'acaoFim' | 'permissao' | 'limite' | 'uso' | 'fim' | 'caiu' | 'semConta' | 'pergunta' | 'perguntaFim' | 'comecou' | 'longe' | 'perto'; id?: string; texto?: string; nome?: string; alvo?: string; motivo?: string; erro?: string | null; mudancas?: MudancaAgente[]; opcoes?: string[]; continua?: boolean };
+export type Evento = {
+  tipo:
+    | 'pronto'
+    | 'pedaco'
+    | 'mensagem'
+    | 'acao'
+    | 'acaoFim'
+    | 'permissao'
+    | 'limite'
+    | 'uso'
+    | 'fim'
+    | 'caiu'
+    | 'semConta'
+    | 'pergunta'
+    | 'perguntaFim'
+    | 'comecou'
+    | 'longe'
+    | 'perto';
+  id?: string;
+  texto?: string;
+  nome?: string;
+  alvo?: string;
+  motivo?: string;
+  erro?: string | null;
+  mudancas?: MudancaAgente[];
+  opcoes?: string[];
+  continua?: boolean;
+};
 
 export type Entrada = { nome: string; caminho: string; pasta: boolean };
 export type Arquivo = { texto: string | null; versao: string; tamanho: number };
 export type Achado = { caminho: string; linha: number; coluna: number; texto: string };
 export type Mudanca = { caminho: string; de: string | null; tipo: string; escolhido: boolean };
-export type Situacao = { tem: boolean; branch: string; solta: boolean; remota: string | null; naFrente: number; atras: number; mudancas: Mudanca[]; noMeio: string | null; origem: string | null };
+export type Situacao = {
+  tem: boolean;
+  branch: string;
+  solta: boolean;
+  remota: string | null;
+  naFrente: number;
+  atras: number;
+  mudancas: Mudanca[];
+  noMeio: string | null;
+  origem: string | null;
+};
 export type Versao = { id: string; pais: string[]; autor: string; quando: number; titulo: string; corpo: string; marcas: string[] };
 export type Ramo = { nome: string; atual: boolean; remoto: boolean; quando: number; titulo: string };
 export type Lados = { antes: string | null; depois: string | null };
 export type Jeito = { id: string; nome: string; comando: string };
 export type Prova = { nome: string; passou: boolean; pulou: boolean; ms: number | null; erro: string; arquivo: string | null };
 export type Criterio = { id: string; quando: string; deve: string };
-export type TarefaSpec = { id: string; texto: string; feita: boolean; opcional: boolean; cobre: string[]; depende: string[]; arquivos: string[]; agente: string | null };
-export type Spec = { nome: string; requisitos: string | null; desenho: string | null; tarefasMd: string | null; criterios: Criterio[]; tarefas: TarefaSpec[]; ondas: string[][]; problemas: string[]; estado: { titulo?: string; modo?: 'passo' | 'direto'; thread?: string; aceitos?: string[]; conversas?: Record<string, string> } };
+export type TarefaSpec = {
+  id: string;
+  texto: string;
+  feita: boolean;
+  opcional: boolean;
+  cobre: string[];
+  depende: string[];
+  arquivos: string[];
+  agente: string | null;
+};
+export type Spec = {
+  nome: string;
+  requisitos: string | null;
+  desenho: string | null;
+  tarefasMd: string | null;
+  criterios: Criterio[];
+  tarefas: TarefaSpec[];
+  ondas: string[][];
+  problemas: string[];
+  estado: { titulo?: string; modo?: 'passo' | 'direto'; thread?: string; aceitos?: string[]; conversas?: Record<string, string> };
+};
 export type Coluna = { id: string; nome: string; tipo: 'a_fazer' | 'fazendo' | 'feito' | 'outra' };
-export type Cartao = { id: string; titulo: string; coluna: string; ordem: string; prazo: string | null; hora: string | null; estimativa: number | null; etiquetas: string[]; nota: string; thread: string | null; avisar: number | null };
-export type Rapido = { titulo: string; etiquetas: string[]; prazo: string | null; hora: string | null; estimativa: number | null; coluna: string | null };
+export type Cartao = {
+  id: string;
+  titulo: string;
+  coluna: string;
+  ordem: string;
+  prazo: string | null;
+  hora: string | null;
+  estimativa: number | null;
+  etiquetas: string[];
+  nota: string;
+  thread: string | null;
+  avisar: number | null;
+};
+export type Rapido = {
+  titulo: string;
+  etiquetas: string[];
+  prazo: string | null;
+  hora: string | null;
+  estimativa: number | null;
+  coluna: string | null;
+};
 export type Resposta = { colunas: string[]; linhas: (string | number | null)[][]; ms: number; cortou?: boolean; mudou?: number | null };
 export type Passo = { faz: string; papel: string; nome: string; valor: string; diz: string };
 
 /** Cada pedido sobre a pasta do projeto e o que ele devolve. */
 type Pedidos = {
-  listar: [{ dir: string }, Entrada[]]; todos: [{}, string[]]; ler: [{ caminho: string }, Arquivo]; bytes: [{ caminho: string }, string];
-  gravar: [{ caminho: string; texto: string; antes: string | null }, string]; gravarBytes: [{ caminho: string; dados: string }, string]; criar: [{ caminho: string; pasta: boolean }, null]; renomear: [{ de: string; para: string }, null]; apagar: [{ caminho: string }, null];
+  listar: [{ dir: string }, Entrada[]];
+  todos: [{}, string[]];
+  ler: [{ caminho: string }, Arquivo];
+  bytes: [{ caminho: string }, string];
+  gravar: [{ caminho: string; texto: string; antes: string | null }, string];
+  gravarBytes: [{ caminho: string; dados: string }, string];
+  criar: [{ caminho: string; pasta: boolean }, null];
+  renomear: [{ de: string; para: string }, null];
+  apagar: [{ caminho: string }, null];
   buscar: [{ texto: string; expressao: boolean; caixa: boolean; so: string }, Achado[]];
-  situacao: [{}, Situacao]; comecar: [{}, null]; escolher: [{ caminhos: string[] }, null]; soltar: [{ caminhos: string[] }, null]; descartar: [{ caminhos: string[] }, null]; trecho: [{ remendo: string; indice: boolean; contrario: boolean }, null];
-  salvar: [{ mensagem: string; emendar: boolean }, null]; quem: [{}, { nome: string | null; email: string | null }]; sou: [{ nome: string; email: string }, null]; desfazerUltima: [{}, null];
-  lados: [{ caminho: string; de: string | null; lado: string }, Lados]; conflito: [{ caminho: string }, [string | null, string | null, string | null]]; terminar: [{ desistir: boolean }, null];
-  historico: [{ quantas: number; pula: number; arquivo: string | null; tudo: boolean }, Versao[]]; arquivosDa: [{ versao: string }, Mudanca[]]; voltar: [{ versao: string; arquivo: string | null }, null]; reverter: [{ versao: string }, null]; trazer: [{ versao: string }, null];
-  ramos: [{}, Ramo[]]; ir: [{ ramo: string; novo: boolean; de: string | null }, null]; juntar: [{ ramo: string }, null]; tirarRamo: [{ ramo: string; forcar: boolean }, null]; renomearRamo: [{ nome: string }, null];
-  buscarRemoto: [{}, null]; puxar: [{}, null]; enviar: [{}, null]; sincronizar: [{}, null]; guardar: [{ nome: string }, null]; guardados: [{}, string[]]; recuperar: [{ qual: number }, null]; autoria: [{ caminho: string }, { linha: number; id: string; autor: string; quando: number; titulo: string }[]];
-  ghConta: [{}, string]; ghPedidos: [{ estado: string }, PedidoGh[]]; ghPedido: [{ numero: number }, PedidoGh]; ghDaBranch: [{ ramo: string }, PedidoGh | null]; ghDiferenca: [{ numero: number }, string]; ghLinhas: [{ numero: number }, LinhaGh[]];
-  ghCriar: [{ titulo: string; corpo: string; base: string; rascunho: boolean }, string]; ghComentar: [{ numero: number; texto: string }, null]; ghRevisar: [{ numero: number; como: string; texto: string }, null]; ghComentarLinha: [{ numero: number; arquivo: string; linha: number; texto: string }, null];
-  ghJuntar: [{ numero: number; jeito: string; quandoPassar: boolean }, null]; ghAbrirAqui: [{ numero: number }, null]; ghFechar: [{ numero: number }, null];
-  ghQuestoes: [{}, QuestaoGh[]]; ghResponder: [{ numero: number; texto: string; fechar: boolean }, null]; ghExecucoes: [{}, ExecucaoGh[]]; ghRegistro: [{ id: number }, string]; ghPublicar: [{ nome: string; privado: boolean }, string];
-  provas: [{}, Jeito[]]; rodarProvas: [{ id: string; so: string | null }, { codigo: number; ms: number; provas: Prova[]; saida: string }]; rodar: [{ comando: string }, { codigo: number; saida: string; ms: number }];
-  especificacoes: [{}, Spec[]]; especificacao: [{ nome: string }, Spec];
+  situacao: [{}, Situacao];
+  comecar: [{}, null];
+  escolher: [{ caminhos: string[] }, null];
+  soltar: [{ caminhos: string[] }, null];
+  descartar: [{ caminhos: string[] }, null];
+  trecho: [{ remendo: string; indice: boolean; contrario: boolean }, null];
+  salvar: [{ mensagem: string; emendar: boolean }, null];
+  quem: [{}, { nome: string | null; email: string | null }];
+  sou: [{ nome: string; email: string }, null];
+  desfazerUltima: [{}, null];
+  lados: [{ caminho: string; de: string | null; lado: string }, Lados];
+  conflito: [{ caminho: string }, [string | null, string | null, string | null]];
+  terminar: [{ desistir: boolean }, null];
+  historico: [{ quantas: number; pula: number; arquivo: string | null; tudo: boolean }, Versao[]];
+  arquivosDa: [{ versao: string }, Mudanca[]];
+  voltar: [{ versao: string; arquivo: string | null }, null];
+  reverter: [{ versao: string }, null];
+  trazer: [{ versao: string }, null];
+  ramos: [{}, Ramo[]];
+  ir: [{ ramo: string; novo: boolean; de: string | null }, null];
+  juntar: [{ ramo: string }, null];
+  tirarRamo: [{ ramo: string; forcar: boolean }, null];
+  renomearRamo: [{ nome: string }, null];
+  buscarRemoto: [{}, null];
+  puxar: [{}, null];
+  enviar: [{}, null];
+  sincronizar: [{}, null];
+  guardar: [{ nome: string }, null];
+  guardados: [{}, string[]];
+  recuperar: [{ qual: number }, null];
+  autoria: [{ caminho: string }, { linha: number; id: string; autor: string; quando: number; titulo: string }[]];
+  ghConta: [{}, string];
+  ghPedidos: [{ estado: string }, PedidoGh[]];
+  ghPedido: [{ numero: number }, PedidoGh];
+  ghDaBranch: [{ ramo: string }, PedidoGh | null];
+  ghDiferenca: [{ numero: number }, string];
+  ghLinhas: [{ numero: number }, LinhaGh[]];
+  ghCriar: [{ titulo: string; corpo: string; base: string; rascunho: boolean }, string];
+  ghComentar: [{ numero: number; texto: string }, null];
+  ghRevisar: [{ numero: number; como: string; texto: string }, null];
+  ghComentarLinha: [{ numero: number; arquivo: string; linha: number; texto: string }, null];
+  ghJuntar: [{ numero: number; jeito: string; quandoPassar: boolean }, null];
+  ghAbrirAqui: [{ numero: number }, null];
+  ghFechar: [{ numero: number }, null];
+  ghQuestoes: [{}, QuestaoGh[]];
+  ghResponder: [{ numero: number; texto: string; fechar: boolean }, null];
+  ghExecucoes: [{}, ExecucaoGh[]];
+  ghRegistro: [{ id: number }, string];
+  ghPublicar: [{ nome: string; privado: boolean }, string];
+  provas: [{}, Jeito[]];
+  rodarProvas: [{ id: string; so: string | null }, { codigo: number; ms: number; provas: Prova[]; saida: string }];
+  rodar: [{ comando: string }, { codigo: number; saida: string; ms: number }];
+  especificacoes: [{}, Spec[]];
+  especificacao: [{ nome: string }, Spec];
 };
 type Gente = { login: string };
-export type ChecagemGh = { name?: string; context?: string; status?: string; conclusion?: string; state?: string; detailsUrl?: string; targetUrl?: string };
-export type PedidoGh = { number: number; title: string; headRefName: string; baseRefName: string; author: Gente; updatedAt: string; isDraft: boolean; reviewDecision: string; mergeable: string; statusCheckRollup: ChecagemGh[] | null; labels: { name: string }[]; body?: string; url?: string; state?: string; files?: { path: string; additions: number; deletions: number }[]; comments?: { author: Gente; body: string; createdAt: string }[]; reviews?: { author: Gente; body: string; state: string; submittedAt: string }[]; additions?: number; deletions?: number; mergeStateStatus?: string; autoMergeRequest?: unknown };
-export type LinhaGh = { id: number; path: string; line: number | null; original_line: number | null; body: string; user: Gente; created_at: string };
-export type QuestaoGh = { number: number; title: string; author: Gente; updatedAt: string; labels: { name: string }[]; body: string; comments: { author: Gente; body: string; createdAt: string }[]; url: string };
-export type ExecucaoGh = { databaseId: number; name: string; displayTitle: string; status: string; conclusion: string; headBranch: string; createdAt: string; url: string };
+export type ChecagemGh = {
+  name?: string;
+  context?: string;
+  status?: string;
+  conclusion?: string;
+  state?: string;
+  detailsUrl?: string;
+  targetUrl?: string;
+};
+export type PedidoGh = {
+  number: number;
+  title: string;
+  headRefName: string;
+  baseRefName: string;
+  author: Gente;
+  updatedAt: string;
+  isDraft: boolean;
+  reviewDecision: string;
+  mergeable: string;
+  statusCheckRollup: ChecagemGh[] | null;
+  labels: { name: string }[];
+  body?: string;
+  url?: string;
+  state?: string;
+  files?: { path: string; additions: number; deletions: number }[];
+  comments?: { author: Gente; body: string; createdAt: string }[];
+  reviews?: { author: Gente; body: string; state: string; submittedAt: string }[];
+  additions?: number;
+  deletions?: number;
+  mergeStateStatus?: string;
+  autoMergeRequest?: unknown;
+};
+export type LinhaGh = {
+  id: number;
+  path: string;
+  line: number | null;
+  original_line: number | null;
+  body: string;
+  user: Gente;
+  created_at: string;
+};
+export type QuestaoGh = {
+  number: number;
+  title: string;
+  author: Gente;
+  updatedAt: string;
+  labels: { name: string }[];
+  body: string;
+  comments: { author: Gente; body: string; createdAt: string }[];
+  url: string;
+};
+export type ExecucaoGh = {
+  databaseId: number;
+  name: string;
+  displayTitle: string;
+  status: string;
+  conclusion: string;
+  headBranch: string;
+  createdAt: string;
+  url: string;
+};
 
 export const noTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 /** No navegador comum, um projeto de exemplo responde no lugar do nucleo. Serve para fotos e testes de tela. */
-export const pede = async <T,>(comando: string, args: Record<string, unknown> = {}): Promise<T> => (noTauri ? invoke<T>(comando, args) : ((await import('./previa')).atende(comando, args) as Promise<T>));
-export const pj = <K extends keyof Pedidos>(projeto: string, faz: K, args: Pedidos[K][0]) => pede<Pedidos[K][1]>('projeto', { projeto, pedido: { faz, ...args } });
-export const ouve = <T,>(nome: string, f: (x: T) => void): Promise<() => void> => (noTauri ? listen<T>(nome, (e) => f(e.payload)) : import('./previa').then((p) => p.ouve(nome, f as (x: unknown) => void)));
+export const pede = async <T>(comando: string, args: Record<string, unknown> = {}): Promise<T> =>
+  noTauri ? invoke<T>(comando, args) : ((await import('./previa')).atende(comando, args) as Promise<T>);
+export const pj = <K extends keyof Pedidos>(projeto: string, faz: K, args: Pedidos[K][0]) =>
+  pede<Pedidos[K][1]>('projeto', { projeto, pedido: { faz, ...args } });
+export const ouve = <T>(nome: string, f: (x: T) => void): Promise<() => void> =>
+  noTauri ? listen<T>(nome, (e) => f(e.payload)) : import('./previa').then((p) => p.ouve(nome, f as (x: unknown) => void));
 /** Endereco de um arquivo do projeto, para imagem, som e video lerem aos pedacos sem carregar tudo na memoria. */
-export const urlDo = (projeto: string, caminho: string): string | Promise<string> => (noTauri ? convertFileSrc(`${projeto}/${caminho}`, 'arquivo') : import('./previa').then((p) => p.urlDe(caminho)));
+export const urlDo = (projeto: string, caminho: string): string | Promise<string> =>
+  noTauri ? convertFileSrc(`${projeto}/${caminho}`, 'arquivo') : import('./previa').then((p) => p.urlDe(caminho));
 /** Pergunta onde salvar e grava. Devolve o lugar escolhido, ou null se a pessoa desistiu. */
 export const exportaArquivo = async (nome: string, dados: Uint8Array): Promise<string | null> => {
   if (noTauri) return invoke<string | null>('exportar', dados, { headers: { nome: encodeURIComponent(nome) } });
   const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([dados as BlobPart])), download: nome });
-  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); return nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  return nome;
 };
-export const fazPdf = async (html: string): Promise<Uint8Array> => new Uint8Array(noTauri ? await invoke<ArrayBuffer>('fazer_pdf', { html }) : new TextEncoder().encode(html));
+export const fazPdf = async (html: string): Promise<Uint8Array> =>
+  new Uint8Array(noTauri ? await invoke<ArrayBuffer>('fazer_pdf', { html }) : new TextEncoder().encode(html));
 /** Um cano por onde o nucleo manda bytes: terminal e quadros do navegador. */
-export const cano = (f: (b: ArrayBuffer) => void): unknown => { if (!noTauri) return f; const c = new Channel<ArrayBuffer>(); c.onmessage = f; return c; };
+export const cano = (f: (b: ArrayBuffer) => void): unknown => {
+  if (!noTauri) return f;
+  const c = new Channel<ArrayBuffer>();
+  c.onmessage = f;
+  return c;
+};
 
 export const nucleo = {
   estado: () => pede<Estado>('estado'),
   sincronizarContas: () => pede<void>('sincronizar_contas'),
   historico: (thread: string) => pede<Linha[]>('historico', { thread }),
-  async escolherPasta() { if (!noTauri) return 'exemplo'; const { open } = await import('@tauri-apps/plugin-dialog'); return open({ directory: true }); },
+  async escolherPasta() {
+    if (!noTauri) return 'exemplo';
+    const { open } = await import('@tauri-apps/plugin-dialog');
+    return open({ directory: true });
+  },
   abrirProjeto: (pasta: string, maquina: string | null = null) => pede<Projeto>('abrir_projeto', { pasta, maquina }),
   renomearProjeto: (projeto: string, nome: string) => pede<void>('renomear_projeto', { projeto, nome }),
   tirarProjeto: (projeto: string) => pede<void>('tirar_projeto', { projeto }),
@@ -104,12 +364,14 @@ export const nucleo = {
   mudarOficio: (oficio: Oficio) => pede<void>('mudar_oficio', { oficio }),
   tirarOficio: (oficio: string) => pede<void>('tirar_oficio', { oficio }),
   novaThread: (projeto: string, oficio: string) => pede<Thread>('nova_thread', { projeto, oficio }),
-  mudarThread: (thread: string, m: { nome?: string; solto?: boolean; modelo?: string }) => pede<void>('mudar_thread', { thread, nome: null, solto: null, modelo: null, ...m }),
+  mudarThread: (thread: string, m: { nome?: string; solto?: boolean; modelo?: string }) =>
+    pede<void>('mudar_thread', { thread, nome: null, solto: null, modelo: null, ...m }),
   tirarThread: (thread: string) => pede<void>('tirar_thread', { thread }),
   dizer: (thread: string, texto: string) => pede<void>('dizer', { thread, texto }),
   responder: (thread: string, id: string, sim: boolean, texto: string) => pede<void>('responder', { thread, id, sim, texto }),
   responderPergunta: (id: string, texto: string, pergunta: string) => pede<void>('responder_pergunta', { id, texto, pergunta }),
-  decidirProposta: (thread: string, id: string, sim: boolean, gato: number) => pede<string | null>('decidir_proposta', { thread, id, sim, gato }),
+  decidirProposta: (thread: string, id: string, sim: boolean, gato: number) =>
+    pede<string | null>('decidir_proposta', { thread, id, sim, gato }),
   parar: (thread: string) => pede<void>('parar', { thread }),
   mudarTema: (tema: Tema) => pede<void>('mudar_tema', { tema }),
   mudarTroca: (trocar: boolean) => pede<void>('mudar_troca', { trocar }),
@@ -123,5 +385,14 @@ export const nucleo = {
   vigiar: (projeto: string) => pede<void>('vigiar', { projeto }),
 };
 /** Abre no navegador da pessoa. So http e https passam. */
-export const abreFora = async (url: string) => { if (!/^https?:\/\//.test(url)) return; if (!noTauri) { window.open(url, '_blank', 'noopener'); return; } await (await import('@tauri-apps/plugin-opener')).openUrl(url); };
-export const mostraNaPasta = async (caminho: string) => { if (noTauri) await (await import('@tauri-apps/plugin-opener')).revealItemInDir(caminho); };
+export const abreFora = async (url: string) => {
+  if (!/^https?:\/\//.test(url)) return;
+  if (!noTauri) {
+    window.open(url, '_blank', 'noopener');
+    return;
+  }
+  await (await import('@tauri-apps/plugin-opener')).openUrl(url);
+};
+export const mostraNaPasta = async (caminho: string) => {
+  if (noTauri) await (await import('@tauri-apps/plugin-opener')).revealItemInDir(caminho);
+};

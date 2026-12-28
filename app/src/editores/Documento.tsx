@@ -21,12 +21,37 @@ import { Escolhe } from './Imagem';
 
 const pastaDe = (c: string) => c.split('/').slice(0, -1);
 /** Caminho de imagem escrito no documento, visto a partir da raiz do projeto. */
-const daRaiz = (doc: string, src: string) => { const p = src.startsWith('/') ? [] : pastaDe(doc); for (const x of decodeURI(src).split('/')) if (x === '..') p.pop(); else if (x && x !== '.') p.push(x); return p.join('/'); };
-const relativo = (doc: string, alvo: string) => { const de = pastaDe(doc); const a = alvo.split('/'); while (de.length && a.length > 1 && de[0] === a[0]) { de.shift(); a.shift(); } return [...de.map(() => '..'), ...a].map(encodeURIComponent).join('/').replaceAll('%2E%2E', '..'); };
+const daRaiz = (doc: string, src: string) => {
+  const p = src.startsWith('/') ? [] : pastaDe(doc);
+  for (const x of decodeURI(src).split('/'))
+    if (x === '..') p.pop();
+    else if (x && x !== '.') p.push(x);
+  return p.join('/');
+};
+const relativo = (doc: string, alvo: string) => {
+  const de = pastaDe(doc);
+  const a = alvo.split('/');
+  while (de.length && a.length > 1 && de[0] === a[0]) {
+    de.shift();
+    a.shift();
+  }
+  return [...de.map(() => '..'), ...a].map(encodeURIComponent).join('/').replaceAll('%2E%2E', '..');
+};
 const solta = (src: string) => /^(https?|data|blob):/.test(src);
 /** So as palavras: serve para saber se a ida e volta perdeu alguma coisa. */
-const palavras = (t: string) => (t.replace(/<!--[\s\S]*?-->/g, ' x-comentario ').normalize('NFD').match(/[\p{L}\p{N}]+/gu) ?? []).sort().join(' ');
-const separaTopo = (t: string): [string, string] => { const m = t.match(/^\ufeff?---\r?\n[\s\S]*?\r?\n---\r?\n(\r?\n)?/); return m ? [m[0], t.slice(m[0].length)] : ['', t]; };
+const palavras = (t: string) =>
+  (
+    t
+      .replace(/<!--[\s\S]*?-->/g, ' x-comentario ')
+      .normalize('NFD')
+      .match(/[\p{L}\p{N}]+/gu) ?? []
+  )
+    .sort()
+    .join(' ');
+const separaTopo = (t: string): [string, string] => {
+  const m = t.match(/^\ufeff?---\r?\n[\s\S]*?\r?\n---\r?\n(\r?\n)?/);
+  return m ? [m[0], t.slice(m[0].length)] : ['', t];
+};
 
 const extensoes = (caminho: string, projeto: string) => [
   StarterKit.configure({ link: { openOnClick: false, autolink: true }, underline: false }),
@@ -36,12 +61,20 @@ const extensoes = (caminho: string, projeto: string) => [
         const dom = document.createElement('img');
         dom.alt = String(node.attrs.alt ?? '');
         const src = String(node.attrs.src ?? '');
-        if (solta(src)) dom.src = src; else void Promise.resolve(endereco(projeto, daRaiz(caminho, src))).then((u) => { dom.src = u; });
+        if (solta(src)) dom.src = src;
+        else
+          void Promise.resolve(endereco(projeto, daRaiz(caminho, src))).then((u) => {
+            dom.src = u;
+          });
         return { dom };
       };
     },
   }).configure({ inline: true, allowBase64: true }),
-  TableKit.configure({ table: { resizable: false } }), TaskList, TaskItem.configure({ nested: true }), Placeholder.configure({ placeholder: 'Escreva' }), Markdown,
+  TableKit.configure({ table: { resizable: false } }),
+  TaskList,
+  TaskItem.configure({ nested: true }),
+  Placeholder.configure({ placeholder: 'Escreva' }),
+  Markdown,
 ];
 
 export default function Documento(p: { caminho: string }) {
@@ -59,7 +92,12 @@ export default function Documento(p: { caminho: string }) {
   let fila = Promise.resolve();
 
   const texto = (e: Editor) => `${topo}${e.getMarkdown().replace(/\n*$/, '\n')}`;
-  const poe = (e: Editor, conteudo: string, tipo: 'markdown' | 'html') => { calado = true; e.commands.setContent(conteudo, { contentType: tipo, emitUpdate: false }); calado = false; avisa(0); };
+  const poe = (e: Editor, conteudo: string, tipo: 'markdown' | 'html') => {
+    calado = true;
+    e.commands.setContent(conteudo, { contentType: tipo, emitUpdate: false });
+    calado = false;
+    avisa(0);
+  };
   const le = async () => {
     try {
       if (word) {
@@ -73,26 +111,58 @@ export default function Documento(p: { caminho: string }) {
       const [cab, corpo] = separaTopo(a.texto);
       topo = cab;
       return { t: corpo, tipo: 'markdown' as const };
-    } catch (e) { falha(e); return null; }
+    } catch (e) {
+      falha(e);
+      return null;
+    }
   };
   const grava = async () => {
     const e = ed();
     if (!e || word) return;
     const t = texto(e);
-    try { versao = await pj(projeto, 'gravar', { caminho: p.caminho, texto: t, antes: versao }); } catch (x) {
+    try {
+      versao = await pj(projeto, 'gravar', { caminho: p.caminho, texto: t, antes: versao });
+    } catch (x) {
       if (!/mudou no disco/.test(String(x))) return falha(x);
-      if ((await pergunta({ titulo: 'O arquivo mudou no disco', texto: `Alguém gravou ${p.caminho} enquanto você editava.`, sim: 'Ficar com o meu' })) === null) { const c = await le(); if (c) poe(e, c.t, c.tipo); return; }
-      try { versao = await pj(projeto, 'gravar', { caminho: p.caminho, texto: t, antes: null }); } catch (y) { return falha(y); }
+      if (
+        (await pergunta({
+          titulo: 'O arquivo mudou no disco',
+          texto: `Alguém gravou ${p.caminho} enquanto você editava.`,
+          sim: 'Ficar com o meu',
+        })) === null
+      ) {
+        const c = await le();
+        if (c) poe(e, c.t, c.tipo);
+        return;
+      }
+      try {
+        versao = await pj(projeto, 'gravar', { caminho: p.caminho, texto: t, antes: null });
+      } catch (y) {
+        return falha(y);
+      }
     }
     if (!relogio) marcaSujo(chave, false);
   };
-  const manda = () => { clearTimeout(relogio); relogio = 0; fila = fila.then(grava); };
-  const mudou = () => { avisa(0); if (calado) return; marcaSujo(chave, true); if (word) return; clearTimeout(relogio); relogio = window.setTimeout(manda, 600); };
+  const manda = () => {
+    clearTimeout(relogio);
+    relogio = 0;
+    fila = fila.then(grava);
+  };
+  const mudou = () => {
+    avisa(0);
+    if (calado) return;
+    marcaSujo(chave, true);
+    if (word) return;
+    clearTimeout(relogio);
+    relogio = window.setTimeout(manda, 600);
+  };
 
   const fotos = async (e: Editor) => {
     const m = new Map<string, Foto>();
     const v: string[] = [];
-    e.state.doc.descendants((n) => { if (n.type.name === 'image') v.push(String(n.attrs.src)); });
+    e.state.doc.descendants((n) => {
+      if (n.type.name === 'image') v.push(String(n.attrs.src));
+    });
     for (const src of new Set(v)) {
       try {
         const i = document.createElement('img');
@@ -104,7 +174,9 @@ export default function Documento(p: { caminho: string }) {
         t.height = i.naturalHeight;
         t.getContext('2d')!.drawImage(i, 0, 0);
         m.set(src, { tipo: 'png', w: t.width, h: t.height, dados: deBase64(t.toDataURL('image/png').split(',')[1]) });
-      } catch { /* imagem de fora que nao deixa copiar: o documento sai sem ela */ }
+      } catch {
+        /* imagem de fora que nao deixa copiar: o documento sai sem ela */
+      }
     }
     return m;
   };
@@ -113,54 +185,239 @@ export default function Documento(p: { caminho: string }) {
     const e = ed()!;
     const m = await fotos(e);
     const h = new DOMParser().parseFromString(e.getHTML(), 'text/html');
-    h.querySelectorAll('img').forEach((i) => { const f = m.get(i.getAttribute('src') ?? ''); if (f) i.setAttribute('src', `data:image/png;base64,${paraBase64(f.dados)}`); });
-    return fazPdf(`<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${escapaHtml(nome)}</title><style>${await fontesCss()}@page{size:A4;margin:22mm 20mm}body{font:11pt/1.55 'Archivo Variable',sans-serif;margin:0;overflow-wrap:anywhere}h1{font-size:23pt;line-height:1.15;margin:0 0 .5em}h2{font-size:16pt;margin:1.3em 0 .4em}h3{font-size:12.5pt;margin:1.2em 0 .3em}h1,h2,h3{break-after:avoid;letter-spacing:-.01em}p{margin:0 0 .75em}ul,ol{padding-left:1.4em;margin:0 0 .75em}li p{margin:0 0 .2em}img{max-width:100%}pre{font:9pt/1.5 'JetBrains Mono Variable',monospace;background:whitesmoke;padding:10px 12px;white-space:pre-wrap;break-inside:avoid}code{font-family:'JetBrains Mono Variable',monospace;font-size:.9em}blockquote{margin:0 0 .75em;padding-left:14px;border-left:3px solid silver}table{border-collapse:collapse;width:100%;margin:0 0 1em}th,td{border:1px solid silver;padding:5px 9px;text-align:left;vertical-align:top}td p,th p{margin:0}tr{break-inside:avoid}ul[data-type=taskList]{list-style:none;padding:0}ul[data-type=taskList] li{display:flex;gap:8px}hr{border:0;border-top:1px solid silver}</style><body>${h.body.innerHTML}</body></html>`);
+    h.querySelectorAll('img').forEach((i) => {
+      const f = m.get(i.getAttribute('src') ?? '');
+      if (f) i.setAttribute('src', `data:image/png;base64,${paraBase64(f.dados)}`);
+    });
+    return fazPdf(
+      `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${escapaHtml(nome)}</title><style>${await fontesCss()}@page{size:A4;margin:22mm 20mm}body{font:11pt/1.55 'Archivo Variable',sans-serif;margin:0;overflow-wrap:anywhere}h1{font-size:23pt;line-height:1.15;margin:0 0 .5em}h2{font-size:16pt;margin:1.3em 0 .4em}h3{font-size:12.5pt;margin:1.2em 0 .3em}h1,h2,h3{break-after:avoid;letter-spacing:-.01em}p{margin:0 0 .75em}ul,ol{padding-left:1.4em;margin:0 0 .75em}li p{margin:0 0 .2em}img{max-width:100%}pre{font:9pt/1.5 'JetBrains Mono Variable',monospace;background:whitesmoke;padding:10px 12px;white-space:pre-wrap;break-inside:avoid}code{font-family:'JetBrains Mono Variable',monospace;font-size:.9em}blockquote{margin:0 0 .75em;padding-left:14px;border-left:3px solid silver}table{border-collapse:collapse;width:100%;margin:0 0 1em}th,td{border:1px solid silver;padding:5px 9px;text-align:left;vertical-align:top}td p,th p{margin:0}tr{break-inside:avoid}ul[data-type=taskList]{list-style:none;padding:0}ul[data-type=taskList] li{display:flex;gap:8px}hr{border:0;border-top:1px solid silver}</style><body>${h.body.innerHTML}</body></html>`,
+    );
   };
   /** O Word original pode ter coisa que o editor nao mostra. Por isso o padrao e salvar ao lado. */
   const salvaWord = async () => {
-    const n = await pergunta({ titulo: 'Salvar em Word', texto: 'Com o mesmo nome, troca o original. Cabeçalho, comentários e outras coisas que não aparecem aqui se perdem.', campo: 'Arquivo', valor: p.caminho.replace(/( \(editado\))?\.docx$/i, ' (editado).docx'), sim: 'Salvar' });
+    const n = await pergunta({
+      titulo: 'Salvar em Word',
+      texto: 'Com o mesmo nome, troca o original. Cabeçalho, comentários e outras coisas que não aparecem aqui se perdem.',
+      campo: 'Arquivo',
+      valor: p.caminho.replace(/( \(editado\))?\.docx$/i, ' (editado).docx'),
+      sim: 'Salvar',
+    });
     if (!n) return;
     const c = /\.docx$/i.test(n) ? n : `${n}.docx`;
-    if (await tenta(docx().then((b) => pj(projeto, 'gravarBytes', { caminho: c, dados: paraBase64(b) })))) { marcaSujo(chave, false); if (c !== p.caminho) abreArquivo(c); }
+    if (await tenta(docx().then((b) => pj(projeto, 'gravarBytes', { caminho: c, dados: paraBase64(b) })))) {
+      marcaSujo(chave, false);
+      if (c !== p.caminho) abreArquivo(c);
+    }
   };
 
   const monta = async (alvo: HTMLDivElement) => {
     const c = await le();
     if (!c) return;
-    const e = new Editor({ element: alvo, extensions: extensoes(p.caminho, projeto), content: c.t, contentType: c.tipo, onUpdate: mudou, onSelectionUpdate: () => avisa(0), editorProps: { attributes: { 'aria-label': p.caminho, class: 'papel-ed', spellcheck: 'true' }, handlePaste: (_, ev) => recebe([...(ev.clipboardData?.files ?? [])]), handleDrop: (_, ev) => recebe([...((ev as DragEvent).dataTransfer?.files ?? [])]), handleClick: (_, __, ev) => { const a = (ev.target as HTMLElement).closest('a'); if (a && (ev.ctrlKey || ev.metaKey) && /^https?:/.test(a.href)) { void abreFora(a.href); return true; } return false; } } });
+    const e = new Editor({
+      element: alvo,
+      extensions: extensoes(p.caminho, projeto),
+      content: c.t,
+      contentType: c.tipo,
+      onUpdate: mudou,
+      onSelectionUpdate: () => avisa(0),
+      editorProps: {
+        attributes: { 'aria-label': p.caminho, class: 'papel-ed', spellcheck: 'true' },
+        handlePaste: (_, ev) => recebe([...(ev.clipboardData?.files ?? [])]),
+        handleDrop: (_, ev) => recebe([...((ev as DragEvent).dataTransfer?.files ?? [])]),
+        handleClick: (_, __, ev) => {
+          const a = (ev.target as HTMLElement).closest('a');
+          if (a && (ev.ctrlKey || ev.metaKey) && /^https?:/.test(a.href)) {
+            void abreFora(a.href);
+            return true;
+          }
+          return false;
+        },
+      },
+    });
     // Se ida e volta perdem alguma palavra (HTML solto, comentario), editar aqui estragaria o arquivo.
-    if (!word && palavras(e.getMarkdown()) !== palavras(c.t)) { poeSoTexto(true); e.setEditable(false); }
+    if (!word && palavras(e.getMarkdown()) !== palavras(c.t)) {
+      poeSoTexto(true);
+      e.setEditable(false);
+    }
     poeEd(e);
   };
-  const recebe = (f: File[]) => { const v = f.filter((x) => x.type.startsWith('image/')); if (!v.length) return false; void (async () => { try { for (const x of v) imagem(await guardaMidia(projeto, x.name || 'colada.png', new Uint8Array(await x.arrayBuffer()))); } catch (e) { falha(e); } })(); return true; };
-  const imagem = (c: string) => ed()!.chain().focus().setImage({ src: relativo(p.caminho, c), alt: c.split('/').at(-1)!.replace(/\.\w+$/, '') }).run();
-  const salvar = () => { if (word) void salvaWord(); else manda(); };
+  const recebe = (f: File[]) => {
+    const v = f.filter((x) => x.type.startsWith('image/'));
+    if (!v.length) return false;
+    void (async () => {
+      try {
+        for (const x of v) imagem(await guardaMidia(projeto, x.name || 'colada.png', new Uint8Array(await x.arrayBuffer())));
+      } catch (e) {
+        falha(e);
+      }
+    })();
+    return true;
+  };
+  const imagem = (c: string) =>
+    ed()!
+      .chain()
+      .focus()
+      .setImage({
+        src: relativo(p.caminho, c),
+        alt: c
+          .split('/')
+          .at(-1)!
+          .replace(/\.\w+$/, ''),
+      })
+      .run();
+  const salvar = () => {
+    if (word) void salvaWord();
+    else manda();
+  };
   comandos.salvar = salvar;
-  createEffect(on(mexida, async (m) => { if (word || m.projeto !== projeto || (m.caminhos.length && !m.caminhos.includes(p.caminho)) || relogio) return; await fila; const e = ed(); const c = await le(); if (e && c) poe(e, c.t, c.tipo); }, { defer: true }));
-  onCleanup(() => { if (relogio) manda(); if (comandos.salvar === salvar) delete comandos.salvar; const e = ed(); void fila.then(() => e?.destroy()); });
+  createEffect(
+    on(
+      mexida,
+      async (m) => {
+        if (word || m.projeto !== projeto || (m.caminhos.length && !m.caminhos.includes(p.caminho)) || relogio) return;
+        await fila;
+        const e = ed();
+        const c = await le();
+        if (e && c) poe(e, c.t, c.tipo);
+      },
+      { defer: true },
+    ),
+  );
+  onCleanup(() => {
+    if (relogio) manda();
+    if (comandos.salvar === salvar) delete comandos.salvar;
+    const e = ed();
+    void fila.then(() => e?.destroy());
+  });
 
-  const ta = (n: string, a?: Record<string, unknown>) => { vez(); return !!ed()?.isActive(n, a); };
+  const ta = (n: string, a?: Record<string, unknown>) => {
+    vez();
+    return !!ed()?.isActive(n, a);
+  };
   const c = () => ed()!.chain().focus();
-  const estilo = () => (ta('heading', { level: 1 }) ? 'Título 1' : ta('heading', { level: 2 }) ? 'Título 2' : ta('heading', { level: 3 }) ? 'Título 3' : ta('codeBlock') ? 'Código' : ta('blockquote') ? 'Citação' : 'Texto');
-  const Liga = (q: { n: NomeIcone; nome: string; on: boolean; faz: () => void }) => <BotaoIcone n={q.n} nome={q.nome} aria-pressed={q.on} onClick={q.faz} />;
-  const Letra = (q: { t: string; nome: string; on: boolean; faz: () => void; classe: string }) => <button type="button" class={`icone-btn ${q.classe}`} aria-label={q.nome} title={q.nome} aria-pressed={q.on} onClick={q.faz}>{q.t}</button>;
-  const link = async () => { const u = await pergunta({ titulo: 'Link', campo: 'Endereço', valor: String(ed()!.getAttributes('link').href ?? 'https://'), sim: 'Pôr' }); if (u === null) return; if (/^(https?:|mailto:|[\w./#-]+$)/.test(u) && u !== 'https://') c().extendMarkRange('link').setLink({ href: u }).run(); };
+  const estilo = () =>
+    ta('heading', { level: 1 })
+      ? 'Título 1'
+      : ta('heading', { level: 2 })
+        ? 'Título 2'
+        : ta('heading', { level: 3 })
+          ? 'Título 3'
+          : ta('codeBlock')
+            ? 'Código'
+            : ta('blockquote')
+              ? 'Citação'
+              : 'Texto';
+  const Liga = (q: { n: NomeIcone; nome: string; on: boolean; faz: () => void }) => (
+    <BotaoIcone n={q.n} nome={q.nome} aria-pressed={q.on} onClick={q.faz} />
+  );
+  const Letra = (q: { t: string; nome: string; on: boolean; faz: () => void; classe: string }) => (
+    <button type="button" class={`icone-btn ${q.classe}`} aria-label={q.nome} title={q.nome} aria-pressed={q.on} onClick={q.faz}>
+      {q.t}
+    </button>
+  );
+  const link = async () => {
+    const u = await pergunta({
+      titulo: 'Link',
+      campo: 'Endereço',
+      valor: String(ed()!.getAttributes('link').href ?? 'https://'),
+      sim: 'Pôr',
+    });
+    if (u === null) return;
+    if (/^(https?:|mailto:|[\w./#-]+$)/.test(u) && u !== 'https://') c().extendMarkRange('link').setLink({ href: u }).run();
+  };
   const comoTexto = () => abreAba({ tipo: 'arquivo', nome: p.caminho.split('/').at(-1)!, caminho: p.caminho, lado: 'texto' });
   return (
     <section class="editor-v">
-      <Barra d={ed() && !soTexto() ? { desfaz: () => void c().undo().run(), refaz: () => void c().redo().run(), podeDesfazer: () => { vez(); return ed()!.can().undo(); }, podeRefazer: () => { vez(); return ed()!.can().redo(); } } : undefined} mais={word ? [] : [{ nome: 'Abrir como texto', faz: comoTexto }]}
-        exporta={[{ nome: 'Word', faz: () => void exporta(`${nome}.docx`, docx) }, { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, pdf) }, word && { nome: 'Markdown', faz: () => void exporta(`${nome}.md`, async () => new TextEncoder().encode(ed()!.getMarkdown())) }]}>
-        <Show when={ed() && !soTexto()}><Menu nome="Estilo" classe="comum compacto estilo-ed" itens={[{ nome: 'Texto', faz: () => c().setParagraph().run() }, ...([1, 2, 3] as const).map((level) => ({ nome: `Título ${level}`, faz: () => void c().setHeading({ level }).run() })), { nome: 'Citação', faz: () => c().toggleBlockquote().run() }, { nome: 'Código', faz: () => c().toggleCodeBlock().run() }]}>{estilo()}</Menu>
-          <Letra t="N" classe="l-forte" nome="Negrito (Ctrl+B)" on={ta('bold')} faz={() => c().toggleBold().run()} /><Letra t="I" classe="l-italico" nome="Itálico (Ctrl+I)" on={ta('italic')} faz={() => c().toggleItalic().run()} /><Letra t="S" classe="l-riscado" nome="Riscado" on={ta('strike')} faz={() => c().toggleStrike().run()} />
-          <Liga n="codigo" nome="Código na linha" on={ta('code')} faz={() => c().toggleCode().run()} /><Liga n="elo" nome="Link" on={ta('link')} faz={() => void (ta('link') ? c().unsetLink().run() : link())} />
-          <Liga n="lista" nome="Lista" on={ta('bulletList')} faz={() => c().toggleBulletList().run()} /><Liga n="numeros" nome="Lista numerada" on={ta('orderedList')} faz={() => c().toggleOrderedList().run()} /><Liga n="tarefa" nome="Lista de tarefas" on={ta('taskList')} faz={() => c().toggleTaskList().run()} />
+      <Barra
+        d={
+          ed() && !soTexto()
+            ? {
+                desfaz: () => void c().undo().run(),
+                refaz: () => void c().redo().run(),
+                podeDesfazer: () => {
+                  vez();
+                  return ed()!.can().undo();
+                },
+                podeRefazer: () => {
+                  vez();
+                  return ed()!.can().redo();
+                },
+              }
+            : undefined
+        }
+        mais={word ? [] : [{ nome: 'Abrir como texto', faz: comoTexto }]}
+        exporta={[
+          { nome: 'Word', faz: () => void exporta(`${nome}.docx`, docx) },
+          { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, pdf) },
+          word && { nome: 'Markdown', faz: () => void exporta(`${nome}.md`, async () => new TextEncoder().encode(ed()!.getMarkdown())) },
+        ]}
+      >
+        <Show when={ed() && !soTexto()}>
+          <Menu
+            nome="Estilo"
+            classe="comum compacto estilo-ed"
+            itens={[
+              { nome: 'Texto', faz: () => c().setParagraph().run() },
+              ...([1, 2, 3] as const).map((level) => ({ nome: `Título ${level}`, faz: () => void c().setHeading({ level }).run() })),
+              { nome: 'Citação', faz: () => c().toggleBlockquote().run() },
+              { nome: 'Código', faz: () => c().toggleCodeBlock().run() },
+            ]}
+          >
+            {estilo()}
+          </Menu>
+          <Letra t="N" classe="l-forte" nome="Negrito (Ctrl+B)" on={ta('bold')} faz={() => c().toggleBold().run()} />
+          <Letra t="I" classe="l-italico" nome="Itálico (Ctrl+I)" on={ta('italic')} faz={() => c().toggleItalic().run()} />
+          <Letra t="S" classe="l-riscado" nome="Riscado" on={ta('strike')} faz={() => c().toggleStrike().run()} />
+          <Liga n="codigo" nome="Código na linha" on={ta('code')} faz={() => c().toggleCode().run()} />
+          <Liga n="elo" nome="Link" on={ta('link')} faz={() => void (ta('link') ? c().unsetLink().run() : link())} />
+          <Liga n="lista" nome="Lista" on={ta('bulletList')} faz={() => c().toggleBulletList().run()} />
+          <Liga n="numeros" nome="Lista numerada" on={ta('orderedList')} faz={() => c().toggleOrderedList().run()} />
+          <Liga n="tarefa" nome="Lista de tarefas" on={ta('taskList')} faz={() => c().toggleTaskList().run()} />
           <Escolhe n="imagem" nome="Imagem" aceita="image/*" projeto={projeto} escolheu={(v) => v.forEach(imagem)} />
-          <Show when={ta('table')} fallback={<BotaoIcone n="tabela" nome="Tabela" onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} />}><Menu nome="Tabela" n="tabela" itens={[{ nome: 'Linha abaixo', faz: () => c().addRowAfter().run() }, { nome: 'Coluna à direita', faz: () => c().addColumnAfter().run() }, { nome: 'Apagar linha', faz: () => c().deleteRow().run() }, { nome: 'Apagar coluna', faz: () => c().deleteColumn().run() }, { nome: 'Apagar tabela', quente: true, faz: () => c().deleteTable().run() }]} /></Show>
-          <Show when={word}><Botao compacto onClick={() => void salvaWord()}>Salvar</Botao></Show></Show>
+          <Show
+            when={ta('table')}
+            fallback={
+              <BotaoIcone n="tabela" nome="Tabela" onClick={() => c().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()} />
+            }
+          >
+            <Menu
+              nome="Tabela"
+              n="tabela"
+              itens={[
+                { nome: 'Linha abaixo', faz: () => c().addRowAfter().run() },
+                { nome: 'Coluna à direita', faz: () => c().addColumnAfter().run() },
+                { nome: 'Apagar linha', faz: () => c().deleteRow().run() },
+                { nome: 'Apagar coluna', faz: () => c().deleteColumn().run() },
+                { nome: 'Apagar tabela', quente: true, faz: () => c().deleteTable().run() },
+              ]}
+            />
+          </Show>
+          <Show when={word}>
+            <Botao compacto onClick={() => void salvaWord()}>
+              Salvar
+            </Botao>
+          </Show>
+        </Show>
       </Barra>
-      <Show when={soTexto()}><div class="faixa-aviso"><span>Este arquivo tem partes que só aparecem no texto.</span><Botao compacto onClick={comoTexto}>Editar como texto</Botao></div></Show>
-      <div class="mesa-ed" onClick={(e) => { if (e.target === e.currentTarget) ed()?.commands.focus('end'); }}><div class="folha-doc" ref={(e) => void monta(e)} /></div>
-      <footer class="rodape-ed"><span class="num">{(vez(), ed()?.state.doc.textContent.trim().split(/\s+/).filter(Boolean).length ?? 0)} palavras</span></footer>
+      <Show when={soTexto()}>
+        <div class="faixa-aviso">
+          <span>Este arquivo tem partes que só aparecem no texto.</span>
+          <Botao compacto onClick={comoTexto}>
+            Editar como texto
+          </Botao>
+        </div>
+      </Show>
+      <div
+        class="mesa-ed"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) ed()?.commands.focus('end');
+        }}
+      >
+        <div class="folha-doc" ref={(e) => void monta(e)} />
+      </div>
+      <footer class="rodape-ed">
+        <span class="num">{(vez(), ed()?.state.doc.textContent.trim().split(/\s+/).filter(Boolean).length ?? 0)} palavras</span>
+      </footer>
     </section>
   );
 }

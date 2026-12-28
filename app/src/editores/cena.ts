@@ -42,7 +42,16 @@ export type Item = {
 export type Cena = { w: number; h: number; fundo: string; itens: Item[] };
 export type Fonte = CanvasImageSource & { width?: number; height?: number };
 
-export const FONTES = ['Archivo Variable', 'JetBrains Mono Variable', 'Arial', 'Georgia', 'Impact', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
+export const FONTES = [
+  'Archivo Variable',
+  'JetBrains Mono Variable',
+  'Arial',
+  'Georgia',
+  'Impact',
+  'Times New Roman',
+  'Trebuchet MS',
+  'Verdana',
+];
 export const nomeFonte = (f = FONTES[0]) => f.replace(' Variable', '');
 export const novoId = () => Math.random().toString(36).slice(2, 9);
 export const cores = () => {
@@ -62,7 +71,12 @@ export const enderecoMidia = (projeto: string, src: string) => {
       const u = await endereco(projeto, src);
       const e = document.createElement('video');
       e.preload = 'metadata';
-      const toca = await new Promise<boolean>((ok) => { e.onloadedmetadata = () => ok(true); e.onerror = () => ok(false); setTimeout(() => ok(false), 8000); e.src = u; });
+      const toca = await new Promise<boolean>((ok) => {
+        e.onloadedmetadata = () => ok(true);
+        e.onerror = () => ok(false);
+        setTimeout(() => ok(false), 8000);
+        e.src = u;
+      });
       e.removeAttribute('src');
       return toca || u.startsWith('blob:') ? u : URL.createObjectURL(await (await fetch(u)).blob());
     })();
@@ -101,7 +115,9 @@ export const esquece = (projeto: string, src: string) => {
 export const pronta = (projeto: string, src: string) => prontas.get(`${projeto}:${src}`);
 export const carregaTudo = async (projeto: string, itens: Item[]) => {
   await Promise.all(itens.filter((i) => i.tipo === 'imagem' && i.src).map((i) => carrega(projeto, i.src!).catch(() => null)));
-  await Promise.all([...new Set(itens.filter((i) => i.tipo === 'texto').map(estiloFonte))].map((f) => document.fonts.load(f).catch(() => [])));
+  await Promise.all(
+    [...new Set(itens.filter((i) => i.tipo === 'texto').map(estiloFonte))].map((f) => document.fonts.load(f).catch(() => [])),
+  );
 };
 
 type Linha = { texto: string; recuo: number };
@@ -153,7 +169,10 @@ const contorno = (c: CanvasRenderingContext2D, i: Item) => {
   if (i.forma === 'elipse' && i.tipo === 'forma') c.ellipse(i.w / 2, i.h / 2, i.w / 2, i.h / 2, 0, 0, Math.PI * 2);
   else c.roundRect(0, 0, i.w, i.h, Math.min(i.raio ?? 0, i.w / 2, i.h / 2));
 };
-const filtro = (f?: Filtros) => (f ? `brightness(${f.brilho ?? 100}%) contrast(${f.contraste ?? 100}%) saturate(${f.saturacao ?? 100}%) blur(${f.desfoque ?? 0}px)` : 'none');
+const filtro = (f?: Filtros) =>
+  f
+    ? `brightness(${f.brilho ?? 100}%) contrast(${f.contraste ?? 100}%) saturate(${f.saturacao ?? 100}%) blur(${f.desfoque ?? 0}px)`
+    : 'none';
 
 /** Parte da imagem que aparece na moldura, em pixels da propria imagem. */
 export const recorte = (i: Item, iw: number, ih: number) => {
@@ -288,7 +307,11 @@ export const paraBase64 = (b: Uint8Array) => {
 export const deBase64 = (t: string) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 /** Guarda um arquivo solto na tela em `midia/`, sem apagar um que ja tenha o mesmo nome. */
 export const guardaMidia = async (projeto: string, nome: string, dados: Uint8Array) => {
-  const limpo = nome.normalize('NFD').replace(/[^\w.-]+/g, '-').replace(/^[-.]+/, '') || 'imagem.png';
+  const limpo =
+    nome
+      .normalize('NFD')
+      .replace(/[^\w.-]+/g, '-')
+      .replace(/^[-.]+/, '') || 'imagem.png';
   const ja = new Set(await pj(projeto, 'todos', {}).catch(() => [] as string[]));
   const [, raiz, fim] = limpo.match(/^(.*?)(\.\w+)?$/)!;
   let c = `midia/${limpo}`;
@@ -297,4 +320,12 @@ export const guardaMidia = async (projeto: string, nome: string, dados: Uint8Arr
   return c;
 };
 
-export const arrumaItem = (x: Partial<Item>): Item => ({ ...x, id: x.id ?? novoId(), tipo: x.tipo ?? 'forma', x: +(x.x ?? 0), y: +(x.y ?? 0), w: Math.max(1, +(x.w ?? 200)), h: Math.max(1, +(x.h ?? 100)) });
+export const arrumaItem = (x: Partial<Item>): Item => ({
+  ...x,
+  id: x.id ?? novoId(),
+  tipo: x.tipo ?? 'forma',
+  x: +(x.x ?? 0),
+  y: +(x.y ?? 0),
+  w: Math.max(1, +(x.w ?? 200)),
+  h: Math.max(1, +(x.h ?? 100)),
+});

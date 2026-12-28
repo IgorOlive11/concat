@@ -17,24 +17,84 @@ echo 'acabou' >&2
 
 #[test]
 fn fecha_o_concat_e_o_agente_continua() {
-    let d = std::env::temp_dir().join(format!("concat-vps-{}", std::process::id())); let _ = fs::remove_dir_all(&d); fs::create_dir_all(d.join(".local/bin")).unwrap();
-    let poe = |p: std::path::PathBuf, t: &str| { fs::write(&p, t).unwrap(); fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap(); p };
-    poe(d.join(".local/bin/claude"), FALSO); let ssh = poe(d.join("ssh"), "#!/bin/sh\nfor c; do :; done\nexec sh -c \"$c\"\n");
+    let d = std::env::temp_dir().join(format!("concat-vps-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    fs::create_dir_all(d.join(".local/bin")).unwrap();
+    let poe = |p: std::path::PathBuf, t: &str| {
+        fs::write(&p, t).unwrap();
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o755)).unwrap();
+        p
+    };
+    poe(d.join(".local/bin/claude"), FALSO);
+    let ssh = poe(d.join("ssh"), "#!/bin/sh\nfor c; do :; done\nexec sh -c \"$c\"\n");
     // SAFETY: este arquivo tem um teste so.
-    unsafe { std::env::set_var("CONCAT_SSH", ssh); std::env::set_var("HOME", &d); }
-    let remoto = |lidas| Remoto { maquina: "vps".into(), pasta: d.to_string_lossy().into(), conversa: "abc1".into(), lidas };
-    let liga = |lidas| { let (tx, rx) = mpsc::channel(); let s = abrir(Pedido { agente: Agente::Claude, pasta: d.clone(), conta: None, modelo: None, retomar: None, papel: None, solto: false, ferramentas: None, remoto: Some(remoto(lidas)) }, move |e| { let _ = tx.send(e); }).unwrap(); (s, rx) };
+    unsafe {
+        std::env::set_var("CONCAT_SSH", ssh);
+        std::env::set_var("HOME", &d);
+    }
+    let remoto = |lidas| Remoto {
+        maquina: "vps".into(),
+        pasta: d.to_string_lossy().into(),
+        conversa: "abc1".into(),
+        lidas,
+    };
+    let liga = |lidas| {
+        let (tx, rx) = mpsc::channel();
+        let s = abrir(
+            Pedido {
+                agente: Agente::Claude,
+                pasta: d.clone(),
+                conta: None,
+                modelo: None,
+                retomar: None,
+                papel: None,
+                solto: false,
+                ferramentas: None,
+                remoto: Some(remoto(lidas)),
+            },
+            move |e| {
+                let _ = tx.send(e);
+            },
+        )
+        .unwrap();
+        (s, rx)
+    };
     let prox = |rx: &mpsc::Receiver<Evento>| rx.recv_timeout(Duration::from_secs(6)).unwrap();
 
-    let (s, rx) = liga(0); s.dizer("vai").unwrap(); assert_eq!(prox(&rx), Evento::Pronto { sessao: "s1".into() });
-    assert!(matches!(prox(&rx), Evento::Permissao { alvo, .. } if alvo == "primeiro")); let lidas = s.lidas(); assert_eq!(lidas, 2); drop(s);
+    let (s, rx) = liga(0);
+    s.dizer("vai").unwrap();
+    assert_eq!(prox(&rx), Evento::Pronto { sessao: "s1".into() });
+    assert!(matches!(prox(&rx), Evento::Permissao { alvo, .. } if alvo == "primeiro"));
+    let lidas = s.lidas();
+    assert_eq!(lidas, 2);
+    drop(s);
 
     // Voltou: o que ja apareceu nao se repete, e a permissao sem resposta volta a tela.
-    let (s, rx) = liga(lidas); let Evento::Permissao { id, alvo, .. } = prox(&rx) else { panic!("esperava a permissao de antes") }; assert_eq!(alvo, "primeiro"); s.responder(&id, true).unwrap();
-    assert!(matches!(prox(&rx), Evento::Mensagem { texto, .. } if texto == "um")); assert!(matches!(prox(&rx), Evento::Permissao { alvo, .. } if alvo == "segundo")); let lidas = s.lidas(); drop(s);
+    let (s, rx) = liga(lidas);
+    let Evento::Permissao { id, alvo, .. } = prox(&rx) else {
+        panic!("esperava a permissao de antes")
+    };
+    assert_eq!(alvo, "primeiro");
+    s.responder(&id, true).unwrap();
+    assert!(matches!(prox(&rx), Evento::Mensagem { texto, .. } if texto == "um"));
+    assert!(matches!(prox(&rx), Evento::Permissao { alvo, .. } if alvo == "segundo"));
+    let lidas = s.lidas();
+    drop(s);
 
     // A primeira ja foi respondida: so a segunda volta.
-    let (s, rx) = liga(lidas); let Evento::Permissao { id, alvo, .. } = prox(&rx) else { panic!() }; assert_eq!(alvo, "segundo"); s.responder(&id, true).unwrap();
-    assert_eq!(prox(&rx), Evento::Fim { erro: None }); assert_eq!(prox(&rx), Evento::Caiu { motivo: "acabou".into(), continua: false });
-    encerrar_remota(&remoto(0)).unwrap(); assert!(!d.join(".concat/conversas/abc1").exists()); let _ = fs::remove_dir_all(d);
+    let (s, rx) = liga(lidas);
+    let Evento::Permissao { id, alvo, .. } = prox(&rx) else { panic!() };
+    assert_eq!(alvo, "segundo");
+    s.responder(&id, true).unwrap();
+    assert_eq!(prox(&rx), Evento::Fim { erro: None });
+    assert_eq!(
+        prox(&rx),
+        Evento::Caiu {
+            motivo: "acabou".into(),
+            continua: false
+        }
+    );
+    encerrar_remota(&remoto(0)).unwrap();
+    assert!(!d.join(".concat/conversas/abc1").exists());
+    let _ = fs::remove_dir_all(d);
 }

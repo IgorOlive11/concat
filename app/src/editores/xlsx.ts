@@ -7,9 +7,19 @@ export type Folha = { nome: string; linhas: string[][]; como: Record<string, 'da
 export type Livro = { arquivos: Record<string, Uint8Array>; folhas: (Folha & { parte: string })[] };
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const xml = (b?: Uint8Array) => new DOMParser().parseFromString(b ? strFromU8(b) : '<x/>', 'application/xml');
-const escapa = (t: string) => t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const escapa = (t: string) =>
+  t
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
 const filhos = (e: Element | Document, nome: string) => [...e.getElementsByTagNameNS('*', nome)];
-const textoDe = (e: Element) => filhos(e, 't').filter((t) => t.parentElement?.localName !== 'rPh').map((t) => t.textContent ?? '').join('');
+const textoDe = (e: Element) =>
+  filhos(e, 't')
+    .filter((t) => t.parentElement?.localName !== 'rPh')
+    .map((t) => t.textContent ?? '')
+    .join('');
 const DIA = 86_400_000;
 const ZERO = Date.UTC(1899, 11, 30);
 export const dataDe = (n: number, hora = false) => {
@@ -40,10 +50,17 @@ export const abreLivro = (dados: Uint8Array): Livro => {
   const comuns = arquivos['xl/sharedStrings.xml'] ? filhos(xml(arquivos['xl/sharedStrings.xml']), 'si').map(textoDe) : [];
   const estilos = xml(arquivos['xl/styles.xml']);
   const fmts = new Map(filhos(estilos, 'numFmt').map((f) => [+f.getAttribute('numFmtId')!, f.getAttribute('formatCode') ?? '']));
-  const jeitos = [...(filhos(estilos, 'cellXfs')[0]?.children ?? [])].map((x) => { const i = +(x.getAttribute('numFmtId') ?? 0); return comoDe(i, fmts.get(i) ?? ''); });
-  const rels = new Map(filhos(xml(arquivos['xl/_rels/workbook.xml.rels']), 'Relationship').map((r) => [r.getAttribute('Id'), r.getAttribute('Target') ?? '']));
+  const jeitos = [...(filhos(estilos, 'cellXfs')[0]?.children ?? [])].map((x) => {
+    const i = +(x.getAttribute('numFmtId') ?? 0);
+    return comoDe(i, fmts.get(i) ?? '');
+  });
+  const rels = new Map(
+    filhos(xml(arquivos['xl/_rels/workbook.xml.rels']), 'Relationship').map((r) => [r.getAttribute('Id'), r.getAttribute('Target') ?? '']),
+  );
   const folhas = filhos(xml(arquivos['xl/workbook.xml']), 'sheet').flatMap((s) => {
-    const alvo = rels.get(s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') ?? s.getAttribute('r:id')) ?? '';
+    const alvo =
+      rels.get(s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') ?? s.getAttribute('r:id')) ??
+      '';
     const parte = alvo.startsWith('/') ? alvo.slice(1) : `xl/${alvo}`;
     if (!arquivos[parte] || !/worksheet/.test(parte)) return [];
     const d = xml(arquivos[parte]);
@@ -66,15 +83,29 @@ export const abreLivro = (dados: Uint8Array): Livro => {
     }
     const larg = Math.max(1, ...Array.from(linhas, (x) => x?.length ?? 0));
     const larguras: number[] = [];
-    for (const c of filhos(d, 'col')) for (let i = +c.getAttribute('min')!; i <= Math.min(+c.getAttribute('max')!, 200); i++) larguras[i - 1] = Math.round(+(c.getAttribute('width') ?? 9) * 7.4 + 5);
-    return [{ nome: s.getAttribute('name') ?? 'Folha', parte, como, larguras, linhas: Array.from({ length: Math.max(1, linhas.length) }, (_, l) => Array.from({ length: larg }, (_, k) => linhas[l]?.[k] ?? '')) }];
+    for (const c of filhos(d, 'col'))
+      for (let i = +c.getAttribute('min')!; i <= Math.min(+c.getAttribute('max')!, 200); i++)
+        larguras[i - 1] = Math.round(+(c.getAttribute('width') ?? 9) * 7.4 + 5);
+    return [
+      {
+        nome: s.getAttribute('name') ?? 'Folha',
+        parte,
+        como,
+        larguras,
+        linhas: Array.from({ length: Math.max(1, linhas.length) }, (_, l) => Array.from({ length: larg }, (_, k) => linhas[l]?.[k] ?? '')),
+      },
+    ];
   });
   if (!folhas.length) throw new Error('Este arquivo não tem uma folha que dê para ler');
   return { arquivos, folhas };
 };
 
 /** Grava as folhas de volta. `vale` da o valor calculado de cada conta, para quem abre sem recalcular. */
-export const fechaLivro = (antes: Livro, folhas: Folha[], vale: (folha: number, l: number, c: number) => number | string | boolean | null) => {
+export const fechaLivro = (
+  antes: Livro,
+  folhas: Folha[],
+  vale: (folha: number, l: number, c: number) => number | string | boolean | null,
+) => {
   const arquivos = { ...antes.arquivos };
   let mexeu = false;
   folhas.forEach((nova, n) => {
@@ -146,12 +177,15 @@ export const fechaLivro = (antes: Livro, folhas: Folha[], vale: (folha: number, 
   if (mexeu) {
     // A ordem de calculo guardada nao vale mais. O Excel refaz sozinho ao abrir.
     delete arquivos['xl/calcChain.xml'];
-    for (const p of ['[Content_Types].xml', 'xl/_rels/workbook.xml.rels']) if (arquivos[p]) arquivos[p] = strToU8(strFromU8(arquivos[p]).replace(/<(Override|Relationship)[^>]*calcChain[^>]*\/>/g, ''));
+    for (const p of ['[Content_Types].xml', 'xl/_rels/workbook.xml.rels'])
+      if (arquivos[p]) arquivos[p] = strToU8(strFromU8(arquivos[p]).replace(/<(Override|Relationship)[^>]*calcChain[^>]*\/>/g, ''));
     const w = xml(arquivos['xl/workbook.xml']);
     let calc = filhos(w, 'calcPr')[0];
     if (!calc) {
       calc = w.createElementNS(NS, 'calcPr');
-      const depois = [...w.documentElement.children].find((x) => ['oleSize', 'customWorkbookViews', 'pivotCaches', 'extLst'].includes(x.localName));
+      const depois = [...w.documentElement.children].find((x) =>
+        ['oleSize', 'customWorkbookViews', 'pivotCaches', 'extLst'].includes(x.localName),
+      );
       w.documentElement.insertBefore(calc, depois ?? null);
     }
     calc.setAttribute('fullCalcOnLoad', '1');
@@ -172,17 +206,37 @@ const guardaValor = (d: Document, c: Element, v: number | string | boolean | nul
 
 const CAB = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 /** Livro novo, com a primeira linha destacada e presa no topo. */
-export const novoLivro = (folhas: { nome: string; linhas: string[][] }[], vale: (folha: number, l: number, c: number) => number | string | boolean | null) => {
+export const novoLivro = (
+  folhas: { nome: string; linhas: string[][] }[],
+  vale: (folha: number, l: number, c: number) => number | string | boolean | null,
+) => {
   const nomes = new Set<string>();
-  const nome = (t: string) => { const b = t.replace(/[[\]:*?/\\]/g, ' ').trim().slice(0, 28) || 'Folha'; let n = b; for (let i = 2; nomes.has(n.toLowerCase()); i++) n = `${b} ${i}`; nomes.add(n.toLowerCase()); return n; };
+  const nome = (t: string) => {
+    const b =
+      t
+        .replace(/[[\]:*?/\\]/g, ' ')
+        .trim()
+        .slice(0, 28) || 'Folha';
+    let n = b;
+    for (let i = 2; nomes.has(n.toLowerCase()); i++) n = `${b} ${i}`;
+    nomes.add(n.toLowerCase());
+    return n;
+  };
   const cel = (t: string, n: number, l: number, k: number) => {
     const r = `r="${nomeCelula(l, k)}"${l ? '' : ' s="1"'}`;
     if (!t) return '';
     if (t[0] === '=' && t.length > 1) {
       const v = vale(n, l, k);
       let f = '';
-      try { f = `<f>${escapa(contaExcel(t.slice(1)))}</f>`; } catch { /* conta que nao da para ler vai como texto */ }
-      if (f) return typeof v === 'number' ? `<c ${r}>${f}<v>${v}</v></c>` : `<c ${r} t="${String(v)[0] === '#' ? 'e' : 'str'}">${f}<v>${escapa(String(v ?? ''))}</v></c>`;
+      try {
+        f = `<f>${escapa(contaExcel(t.slice(1)))}</f>`;
+      } catch {
+        /* conta que nao da para ler vai como texto */
+      }
+      if (f)
+        return typeof v === 'number'
+          ? `<c ${r}>${f}<v>${v}</v></c>`
+          : `<c ${r} t="${String(v)[0] === '#' ? 'e' : 'str'}">${f}<v>${escapa(String(v ?? ''))}</v></c>`;
     }
     const x = /^0\d/.test(t.trim()) ? null : numeroDe(t);
     const d = x === null ? deData(t) : null;
@@ -199,8 +253,11 @@ export const novoLivro = (folhas: { nome: string; linhas: string[][] }[], vale: 
   };
   v.forEach((f, n) => {
     const larg = Math.max(1, ...f.linhas.map((l) => l.length));
-    const cols = Array.from({ length: larg }, (_, k) => Math.min(60, Math.max(9, ...f.linhas.slice(0, 300).map((l) => ((l[k] ?? '')[0] === '=' ? 10 : (l[k] ?? '').length + 2)))));
-    arq[`xl/worksheets/sheet${n + 1}.xml`] = `${CAB}<worksheet xmlns="${NS}"><sheetViews><sheetView workbookViewId="0"${n ? '' : ' tabSelected="1"'}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols.map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${f.linhas.map((l, i) => `<row r="${i + 1}">${l.map((t, k) => cel(t, n, i, k)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+    const cols = Array.from({ length: larg }, (_, k) =>
+      Math.min(60, Math.max(9, ...f.linhas.slice(0, 300).map((l) => ((l[k] ?? '')[0] === '=' ? 10 : (l[k] ?? '').length + 2)))),
+    );
+    arq[`xl/worksheets/sheet${n + 1}.xml`] =
+      `${CAB}<worksheet xmlns="${NS}"><sheetViews><sheetView workbookViewId="0"${n ? '' : ' tabSelected="1"'}><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols.map((w, k) => `<col min="${k + 1}" max="${k + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${f.linhas.map((l, i) => `<row r="${i + 1}">${l.map((t, k) => cel(t, n, i, k)).join('')}</row>`).join('')}</sheetData></worksheet>`;
   });
   return zipSync(Object.fromEntries(Object.entries(arq).map(([k, t]) => [k, strToU8(t)])), { level: 6 });
 };

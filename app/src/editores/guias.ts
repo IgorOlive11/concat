@@ -32,7 +32,14 @@ export const encosta = (c: Caixa, outros: Caixa[], pagina: { w: number; h: numbe
   return { x: eixo(c.x, c.w, de('x', 'w'), 'x'), y: eixo(c.y, c.h, de('y', 'h'), 'y'), guias };
 };
 /** Puxa uma alca (hx e hy de -1 a 1). O lado oposto fica parado, mesmo com o item girado. */
-export const estica = (i: Pick<Item, 'x' | 'y' | 'w' | 'h' | 'giro'>, hx: number, hy: number, dx: number, dy: number, proporcao: boolean): Caixa => {
+export const estica = (
+  i: Pick<Item, 'x' | 'y' | 'w' | 'h' | 'giro'>,
+  hx: number,
+  hy: number,
+  dx: number,
+  dy: number,
+  proporcao: boolean,
+): Caixa => {
   const a = ((i.giro ?? 0) * Math.PI) / 180;
   const [c, s] = [Math.cos(a), Math.sin(a)];
   let w = Math.max(8, i.w + hx * (dx * c + dy * s));
@@ -49,6 +56,8 @@ export const dentro = (i: Pick<Item, 'x' | 'y' | 'w' | 'h' | 'giro'>, px: number
   const a = (-(i.giro ?? 0) * Math.PI) / 180;
   const dx = px - i.x - i.w / 2;
   const dy = py - i.y - i.h / 2;
-  return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= i.w / 2 + folga && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= i.h / 2 + folga;
+  return (
+    Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) <= i.w / 2 + folga && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) <= i.h / 2 + folga
+  );
 };
 export const cruza = (a: Caixa, b: Caixa) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

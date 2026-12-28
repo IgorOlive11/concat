@@ -44,7 +44,11 @@ export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fec
       versao = await grava(versao);
     } catch (e) {
       if (!/mudou no disco/.test(String(e))) return falha(e);
-      const sim = await pergunta({ titulo: 'O arquivo mudou no disco', texto: `Alguém gravou ${caminho} enquanto você editava.`, sim: 'Ficar com o meu' });
+      const sim = await pergunta({
+        titulo: 'O arquivo mudou no disco',
+        texto: `Alguém gravou ${caminho} enquanto você editava.`,
+        sim: 'Ficar com o meu',
+      });
       if (sim === null) return le();
       try {
         versao = await grava(null);
@@ -96,10 +100,16 @@ export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fec
   void le();
   const salvar = () => void grava();
   comandos.salvar = salvar;
-  createEffect(on(mexida, (m) => {
-    if (m.projeto !== projeto || (m.caminhos.length && !m.caminhos.includes(caminho))) return;
-    if (!relogio) void fila.then(le);
-  }, { defer: true }));
+  createEffect(
+    on(
+      mexida,
+      (m) => {
+        if (m.projeto !== projeto || (m.caminhos.length && !m.caminhos.includes(caminho))) return;
+        if (!relogio) void fila.then(le);
+      },
+      { defer: true },
+    ),
+  );
   onCleanup(() => {
     if (relogio) void grava();
     if (comandos.salvar === salvar) delete comandos.salvar;

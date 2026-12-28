@@ -13,8 +13,20 @@ pub fn decifra(t: &str) -> String {
     let b = t.as_bytes();
     let (mut r, mut i) = (Vec::with_capacity(b.len()), 0);
     while i < b.len() {
-        let h = if b[i] == b'%' { b.get(i + 1..i + 3).and_then(|x| std::str::from_utf8(x).ok()).and_then(|x| u8::from_str_radix(x, 16).ok()) } else { None };
-        if let Some(x) = h { r.push(x); i += 3; } else { r.push(b[i]); i += 1; }
+        let h = if b[i] == b'%' {
+            b.get(i + 1..i + 3)
+                .and_then(|x| std::str::from_utf8(x).ok())
+                .and_then(|x| u8::from_str_radix(x, 16).ok())
+        } else {
+            None
+        };
+        if let Some(x) = h {
+            r.push(x);
+            i += 3;
+        } else {
+            r.push(b[i]);
+            i += 1;
+        }
     }
     String::from_utf8_lossy(&r).into_owned()
 }
@@ -22,12 +34,20 @@ pub fn decifra(t: &str) -> String {
 /// Abre a janela de salvar do sistema e grava. Devolve o nome do lugar escolhido, ou nada se a pessoa desistiu.
 #[tauri::command(async)]
 pub fn exportar(app: AppHandle, pedido: Pedido<'_>) -> R<Option<String>> {
-    let InvokeBody::Raw(dados) = pedido.body() else { return Err("Faltou o arquivo".into()) };
+    let InvokeBody::Raw(dados) = pedido.body() else {
+        return Err("Faltou o arquivo".into());
+    };
     let nome = decifra(pedido.headers().get("nome").and_then(|n| n.to_str().ok()).unwrap_or("arquivo"));
     let fim = nome.rsplit('.').next().unwrap_or("").to_string();
     let escolha = match std::env::var_os("CONCAT_SAIDA") {
         Some(p) => Some(std::path::PathBuf::from(p).join(&nome)),
-        None => app.dialog().file().set_file_name(&nome).add_filter(fim.to_uppercase(), &[&fim]).blocking_save_file().and_then(|p| p.into_path().ok()),
+        None => app
+            .dialog()
+            .file()
+            .set_file_name(&nome)
+            .add_filter(fim.to_uppercase(), &[&fim])
+            .blocking_save_file()
+            .and_then(|p| p.into_path().ok()),
     };
     let Some(p) = escolha else { return Ok(None) };
     std::fs::write(&p, dados).map_err(|e| format!("Nao consegui salvar: {e}"))?;
@@ -48,35 +68,73 @@ fn imprime(programa: &std::path::Path, pasta: &std::path::Path, html: &str) -> R
     let (entra, sai) = (pasta.join("pagina.html"), pasta.join("pagina.pdf"));
     std::fs::write(&entra, html).map_err(|e| e.to_string())?;
     let mut c = Command::new(programa);
-    c.args(["--headless=new", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync", "--no-pdf-header-footer", "--virtual-time-budget=4000"]);
+    c.args([
+        "--headless=new",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-extensions",
+        "--disable-sync",
+        "--no-pdf-header-footer",
+        "--virtual-time-budget=4000",
+    ]);
     // A pagina ja vem com tudo dentro: ela nao precisa de rede, nem deve ter.
     c.arg("--host-resolver-rules=MAP * ~NOTFOUND");
-    if std::env::var_os("CONCAT_NAVEGADOR_SOLTO").is_some() { c.arg("--no-sandbox"); }
-    c.arg(format!("--user-data-dir={}", pasta.join("perfil").display())).arg(format!("--print-to-pdf={}", sai.display())).arg(&entra);
-    let mut f = sem_janela(&mut c).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map_err(|e| e.to_string())?;
+    if std::env::var_os("CONCAT_NAVEGADOR_SOLTO").is_some() {
+        c.arg("--no-sandbox");
+    }
+    c.arg(format!("--user-data-dir={}", pasta.join("perfil").display()))
+        .arg(format!("--print-to-pdf={}", sai.display()))
+        .arg(&entra);
+    let mut f = sem_janela(&mut c)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| e.to_string())?;
     let fim = Instant::now() + Duration::from_secs(90);
     loop {
-        if f.try_wait().map_err(|e| e.to_string())?.is_some() { break; }
-        if Instant::now() > fim { let _ = f.kill(); let _ = f.wait(); return Err("O PDF demorou demais".into()); }
+        if f.try_wait().map_err(|e| e.to_string())?.is_some() {
+            break;
+        }
+        if Instant::now() > fim {
+            let _ = f.kill();
+            let _ = f.wait();
+            return Err("O PDF demorou demais".into());
+        }
         std::thread::sleep(Duration::from_millis(50));
     }
     // No Windows o Edge as vezes entrega o trabalho a outro processo e sai antes de o arquivo existir.
     let mut tamanho = 0;
     while Instant::now() < fim {
         let n = std::fs::metadata(&sai).map(|m| m.len()).unwrap_or(0);
-        if n > 0 && n == tamanho { return std::fs::read(&sai).map_err(|e| e.to_string()); }
+        if n > 0 && n == tamanho {
+            return std::fs::read(&sai).map_err(|e| e.to_string());
+        }
         tamanho = n;
         std::thread::sleep(Duration::from_millis(80));
-        if n == 0 && fim.saturating_duration_since(Instant::now()) < Duration::from_secs(75) { break; }
+        if n == 0 && fim.saturating_duration_since(Instant::now()) < Duration::from_secs(75) {
+            break;
+        }
     }
     Err("O navegador nao gerou o PDF".into())
 }
 
 fn tipo(c: &str) -> &'static str {
     match c.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
-        "png" => "image/png", "jpg" | "jpeg" => "image/jpeg", "webp" => "image/webp", "gif" => "image/gif", "bmp" => "image/bmp", "svg" => "image/svg+xml",
-        "mp4" | "m4v" => "video/mp4", "webm" => "video/webm", "mov" => "video/quicktime",
-        "mp3" => "audio/mpeg", "wav" => "audio/wav", "m4a" => "audio/mp4", "ogg" => "audio/ogg", "flac" => "audio/flac",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        "bmp" => "image/bmp",
+        "svg" => "image/svg+xml",
+        "mp4" | "m4v" => "video/mp4",
+        "webm" => "video/webm",
+        "mov" => "video/quicktime",
+        "mp3" => "audio/mpeg",
+        "wav" => "audio/wav",
+        "m4a" => "audio/mp4",
+        "ogg" => "audio/ogg",
+        "flac" => "audio/flac",
         _ => "",
     }
 }
@@ -96,7 +154,13 @@ const PEDACO: u64 = 4 << 20;
 pub fn arquivo<Rt: Runtime>(ctx: UriSchemeContext<'_, Rt>, pedido: Request<Vec<u8>>, responde: UriSchemeResponder) {
     let app = ctx.app_handle().clone();
     std::thread::spawn(move || {
-        let r = serve(&app, &pedido).unwrap_or_else(|s| Response::builder().status(s).header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*").body(vec![]).unwrap_or_default());
+        let r = serve(&app, &pedido).unwrap_or_else(|s| {
+            Response::builder()
+                .status(s)
+                .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+                .body(vec![])
+                .unwrap_or_default()
+        });
         responde.respond(r);
     });
 }
@@ -104,30 +168,77 @@ fn serve<Rt: Runtime>(app: &AppHandle<Rt>, pedido: &Request<Vec<u8>>) -> Result<
     let inteiro = decifra(pedido.uri().path().trim_start_matches('/'));
     let (projeto, caminho) = inteiro.split_once('/').ok_or(StatusCode::NOT_FOUND)?;
     let t = tipo(caminho);
-    if t.is_empty() { return Err(StatusCode::FORBIDDEN); }
-    let lugar = app.state::<App>().estado.lock().unwrap().projetos.iter().find(|p| p.id == projeto).map(|p| p.lugar()).ok_or(StatusCode::NOT_FOUND)?;
+    if t.is_empty() {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    let lugar = app
+        .state::<App>()
+        .estado
+        .lock()
+        .unwrap()
+        .projetos
+        .iter()
+        .find(|p| p.id == projeto)
+        .map(|p| p.lugar())
+        .ok_or(StatusCode::NOT_FOUND)?;
     let faixa = pedido.headers().get(header::RANGE).and_then(|v| v.to_str().ok());
-    let base = Response::builder().header(header::CONTENT_TYPE, t).header(header::ACCEPT_RANGES, "bytes").header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*").header(header::ACCESS_CONTROL_EXPOSE_HEADERS, "content-range, content-length, accept-ranges").header(header::CACHE_CONTROL, "no-cache");
+    let base = Response::builder()
+        .header(header::CONTENT_TYPE, t)
+        .header(header::ACCEPT_RANGES, "bytes")
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(
+            header::ACCESS_CONTROL_EXPOSE_HEADERS,
+            "content-range, content-length, accept-ranges",
+        )
+        .header(header::CACHE_CONTROL, "no-cache");
     let ruim = |_| StatusCode::NOT_FOUND;
     if let Some(h) = faixa {
         let (_, total) = arquivos::pedaco(&lugar, caminho, 0, 0).map_err(ruim)?;
         let (de, n) = trecho(h, total).ok_or(StatusCode::RANGE_NOT_SATISFIABLE)?;
         let (b, _) = arquivos::pedaco(&lugar, caminho, de, n.min(PEDACO)).map_err(ruim)?;
-        return base.status(StatusCode::PARTIAL_CONTENT).header(header::CONTENT_RANGE, format!("bytes {de}-{}/{total}", de + b.len() as u64 - 1)).header(header::CONTENT_LENGTH, b.len()).body(b).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
+        return base
+            .status(StatusCode::PARTIAL_CONTENT)
+            .header(header::CONTENT_RANGE, format!("bytes {de}-{}/{total}", de + b.len() as u64 - 1))
+            .header(header::CONTENT_LENGTH, b.len())
+            .body(b)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR);
     }
     let b = arquivos::bytes(&lugar, caminho).map_err(ruim)?;
-    base.header(header::CONTENT_LENGTH, b.len()).body(b).map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+    base.header(header::CONTENT_LENGTH, b.len())
+        .body(b)
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test] fn le_o_trecho_pedido() { assert_eq!(trecho("bytes=0-9", 100), Some((0, 10))); assert_eq!(trecho("bytes=90-", 100), Some((90, 10))); assert_eq!(trecho("bytes=-5", 100), Some((95, 5))); assert_eq!(trecho("bytes=0-999", 100), Some((0, 100))); assert_eq!(trecho("bytes=100-", 100), None); assert_eq!(trecho("bytes=x", 100), None); }
-    #[test] fn decifra_o_caminho() { assert_eq!(decifra("p1%2Fmidia%2Fa%20b.png"), "p1/midia/a b.png"); assert_eq!(decifra("100%"), "100%"); assert_eq!(decifra("a%C3%A7%C3%A3o"), "ação"); }
-    #[test] fn gera_pdf_de_verdade() {
+    #[test]
+    fn le_o_trecho_pedido() {
+        assert_eq!(trecho("bytes=0-9", 100), Some((0, 10)));
+        assert_eq!(trecho("bytes=90-", 100), Some((90, 10)));
+        assert_eq!(trecho("bytes=-5", 100), Some((95, 5)));
+        assert_eq!(trecho("bytes=0-999", 100), Some((0, 100)));
+        assert_eq!(trecho("bytes=100-", 100), None);
+        assert_eq!(trecho("bytes=x", 100), None);
+    }
+    #[test]
+    fn decifra_o_caminho() {
+        assert_eq!(decifra("p1%2Fmidia%2Fa%20b.png"), "p1/midia/a b.png");
+        assert_eq!(decifra("100%"), "100%");
+        assert_eq!(decifra("a%C3%A7%C3%A3o"), "ação");
+    }
+    #[test]
+    fn gera_pdf_de_verdade() {
         let Some(p) = navegador::programa() else { return };
-        let d = std::env::temp_dir().join(format!("concat-pdf-{}", std::process::id())); std::fs::create_dir_all(&d).unwrap();
-        let b = imprime(&p, &d, "<meta charset=utf-8><style>@page{size:1280px 720px;margin:0}</style><h1>Olá, preço</h1>").unwrap();
-        assert!(b.starts_with(b"%PDF")); let _ = std::fs::remove_dir_all(&d);
+        let d = std::env::temp_dir().join(format!("concat-pdf-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let b = imprime(
+            &p,
+            &d,
+            "<meta charset=utf-8><style>@page{size:1280px 720px;margin:0}</style><h1>Olá, preço</h1>",
+        )
+        .unwrap();
+        assert!(b.starts_with(b"%PDF"));
+        let _ = std::fs::remove_dir_all(&d);
     }
 }

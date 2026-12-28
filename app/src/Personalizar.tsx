@@ -39,7 +39,9 @@ export default function Personalizar() {
         <h1>Personalizar</h1>
         <div class="acoes">
           <Botao onClick={() => abreTela('gatos')}>Gatos</Botao>
-          <Botao principal onClick={() => void guarda()}>Salvar tema</Botao>
+          <Botao principal onClick={() => void guarda()}>
+            Salvar tema
+          </Botao>
         </div>
       </div>
       <div class="quadros" role="group" aria-label="Tema">
@@ -85,7 +87,17 @@ export default function Personalizar() {
       <div class="painel linhas">
         <div class="linha">
           <span>Modo</span>
-          <Escolha nome="Modo" opcoes={[['Escuro', 'Escuro'], ['Claro', 'Claro']] as const} valor={tema().modo} muda={(modo) => muda({ modo })} />
+          <Escolha
+            nome="Modo"
+            opcoes={
+              [
+                ['Escuro', 'Escuro'],
+                ['Claro', 'Claro'],
+              ] as const
+            }
+            valor={tema().modo}
+            muda={(modo) => muda({ modo })}
+          />
         </div>
         <div class="linha">
           <span>Cor</span>
@@ -101,16 +113,44 @@ export default function Personalizar() {
         </div>
         <div class="linha">
           <span>Letra</span>
-          <Escolha nome="Letra" opcoes={[['Archivo', 'Archivo'], ['Geist', 'Geist'], ['IBM Plex Sans', 'Plex']] as const} valor={(tema().letra ?? 'Archivo') as 'Archivo'} muda={(letra) => muda({ letra })} />
+          <Escolha
+            nome="Letra"
+            opcoes={
+              [
+                ['Archivo', 'Archivo'],
+                ['Geist', 'Geist'],
+                ['IBM Plex Sans', 'Plex'],
+              ] as const
+            }
+            valor={(tema().letra ?? 'Archivo') as 'Archivo'}
+            muda={(letra) => muda({ letra })}
+          />
         </div>
         <div class="linha">
           <span>Gatos</span>
-          <Escolha nome="Gatos" opcoes={[['Cor', 'Em cor'], ['Cinza', 'Em cinza']] as const} valor={tema().gatos as 'Cor' | 'Cinza'} muda={(gatos) => muda({ gatos })} />
+          <Escolha
+            nome="Gatos"
+            opcoes={
+              [
+                ['Cor', 'Em cor'],
+                ['Cinza', 'Em cinza'],
+              ] as const
+            }
+            valor={tema().gatos as 'Cor' | 'Cinza'}
+            muda={(gatos) => muda({ gatos })}
+          />
         </div>
         <label class="linha">
           <span>Transparência</span>
           <span class="faixa-wrap">
-            <input type="range" min="0" max="100" step="5" value={tema().transp} onChange={(e) => muda({ transp: +e.currentTarget.value })} />
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={tema().transp}
+              onChange={(e) => muda({ transp: +e.currentTarget.value })}
+            />
             <span class="num">{tema().transp} %</span>
           </span>
         </label>
@@ -120,10 +160,20 @@ export default function Personalizar() {
         <Show when={meus().length}>
           <div class="linha">
             <span>Meus temas</span>
-            <Menu nome="Apagar tema" classe="comum compacto" itens={meus().map((t) => ({ nome: t.name, faz: () => void mudaGosto({ temas: meus().filter((x) => x.name !== t.name) }) }))}>Apagar</Menu>
+            <Menu
+              nome="Apagar tema"
+              classe="comum compacto"
+              itens={meus().map((t) => ({ nome: t.name, faz: () => void mudaGosto({ temas: meus().filter((x) => x.name !== t.name) }) }))}
+            >
+              Apagar
+            </Menu>
           </div>
         </Show>
-        <Interruptor texto="Avisar quando um agente terminar ou precisar de você" ligado={!gosto().semAviso} muda={(v) => void mudaGosto({ semAviso: !v })} />
+        <Interruptor
+          texto="Avisar quando um agente terminar ou precisar de você"
+          ligado={!gosto().semAviso}
+          muda={(v) => void mudaGosto({ semAviso: !v })}
+        />
         <label class="linha">
           <span>Atalho para anotar</span>
           <input
@@ -137,7 +187,11 @@ export default function Personalizar() {
               if (e.key === 'Backspace') return void mudaGosto({ atalho: '' });
               if (!(e.ctrlKey || e.altKey || e.metaKey)) return;
               const nome = e.code.replace(/^Key|^Digit/, '');
-              void mudaGosto({ atalho: [e.ctrlKey && 'Ctrl', e.metaKey && 'Super', e.altKey && 'Alt', e.shiftKey && 'Shift', nome].filter(Boolean).join('+') });
+              void mudaGosto({
+                atalho: [e.ctrlKey && 'Ctrl', e.metaKey && 'Super', e.altKey && 'Alt', e.shiftKey && 'Shift', nome]
+                  .filter(Boolean)
+                  .join('+'),
+              });
             }}
           />
         </label>
@@ -145,7 +199,9 @@ export default function Personalizar() {
           <span>Concat {versao()}</span>
           <span class="acoes">
             <span class="fraco sub">{loja.nova ? `Saiu a ${loja.nova.versao}` : vendo()}</span>
-            <Botao compacto onClick={() => void atualiza()}>Procurar atualização</Botao>
+            <Botao compacto onClick={() => void atualiza()}>
+              Procurar atualização
+            </Botao>
           </span>
         </div>
       </div>

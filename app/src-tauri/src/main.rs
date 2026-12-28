@@ -14,32 +14,94 @@ use concat_projeto::Lugar;
 use contas::{autenticar, casa, inspecionar};
 use estado::{Conta, Estado, Oficio, Projeto, Thread, anotar, conversa, levar_sessao};
 use serde_json::{Value, json};
-use std::{collections::HashMap, path::PathBuf, sync::Mutex, time::{SystemTime, UNIX_EPOCH}};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
+};
 use tauri::{AppHandle, Emitter, Manager, State};
 
 /// `vez` separa a sessao de agora da que foi trocada: evento de sessao velha e ignorado.
-struct Aberta { sessao: Sessao, vez: u64, conta: String }
-pub struct App { raiz: PathBuf, estado: Mutex<Estado>, abertas: Mutex<HashMap<String, Aberta>>, vez: Mutex<u64>, quadro: Mutex<quadro::Quadro> }
+struct Aberta {
+    sessao: Sessao,
+    vez: u64,
+    conta: String,
+}
+pub struct App {
+    raiz: PathBuf,
+    estado: Mutex<Estado>,
+    abertas: Mutex<HashMap<String, Aberta>>,
+    vez: Mutex<u64>,
+    quadro: Mutex<quadro::Quadro>,
+}
 pub type R<T> = Result<T, String>;
 
-fn agora() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
+fn agora() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
 /// Sempre cresce, mesmo com dois pedidos no mesmo instante.
-fn id() -> String { static ULTIMO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0); let n = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0); let u = ULTIMO.fetch_max(n, std::sync::atomic::Ordering::Relaxed); format!("{:x}", if u >= n { ULTIMO.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1 } else { n }) }
-
-impl App {
-    fn muda<T>(&self, f: impl FnOnce(&mut Estado) -> R<T>) -> R<T> { let mut e = self.estado.lock().unwrap(); let r = f(&mut e)?; e.guardar(&self.raiz)?; Ok(r) }
-    fn thread(&self, id: &str) -> R<Thread> { self.estado.lock().unwrap().threads.iter().find(|t| t.id == id).cloned().ok_or_else(|| "Essa thread nao existe mais".into()) }
+fn id() -> String {
+    static ULTIMO: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_nanos() as u64)
+        .unwrap_or(0);
+    let u = ULTIMO.fetch_max(n, std::sync::atomic::Ordering::Relaxed);
+    format!(
+        "{:x}",
+        if u >= n {
+            ULTIMO.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1
+        } else {
+            n
+        }
+    )
 }
 
-fn conta(app: &AppHandle, thread: &str, linha: Value) { anotar(&app.state::<App>().raiz, thread, &linha); let _ = app.emit("linha", json!({ "thread": thread, "linha": linha })); }
+impl App {
+    fn muda<T>(&self, f: impl FnOnce(&mut Estado) -> R<T>) -> R<T> {
+        let mut e = self.estado.lock().unwrap();
+        let r = f(&mut e)?;
+        e.guardar(&self.raiz)?;
+        Ok(r)
+    }
+    fn thread(&self, id: &str) -> R<Thread> {
+        self.estado
+            .lock()
+            .unwrap()
+            .threads
+            .iter()
+            .find(|t| t.id == id)
+            .cloned()
+            .ok_or_else(|| "Essa thread nao existe mais".into())
+    }
+}
+
+fn conta(app: &AppHandle, thread: &str, linha: Value) {
+    anotar(&app.state::<App>().raiz, thread, &linha);
+    let _ = app.emit("linha", json!({ "thread": thread, "linha": linha }));
+}
 
 fn aplica_perfil(c: &mut Conta, p: contas::Perfil) {
     c.conectada = p.conectada;
-    if p.email.is_some() { c.email = p.email; }
-    if p.organizacao.is_some() { c.organizacao = p.organizacao; }
-    if p.plano.is_some() { c.plano = p.plano; }
-    if p.usado.is_some() { c.usado = p.usado; }
-    if p.volta.is_some() { c.volta = p.volta; }
+    if p.email.is_some() {
+        c.email = p.email;
+    }
+    if p.organizacao.is_some() {
+        c.organizacao = p.organizacao;
+    }
+    if p.plano.is_some() {
+        c.plano = p.plano;
+    }
+    if p.usado.is_some() {
+        c.usado = p.usado;
+    }
+    if p.volta.is_some() {
+        c.volta = p.volta;
+    }
     if !c.padrao && (c.nome == "Conta do sistema" || c.nome == "Pessoal") {
         if let Some(e) = &c.email {
             c.nome = e.clone();
@@ -51,130 +113,388 @@ const ORQUESTRA: &str = "Voce e o Orquestrador deste projeto no Concat. A pessoa
 const TODOS: &str = "Voce trabalha dentro do Concat, que tem ferramentas proprias (servidor concat): perguntar a pessoa, ver o projeto e as tarefas, e um navegador que ela ve ao vivo. Para testar uma tela, use o navegador do Concat, com um balao curto em cada passo. Especificacoes ficam em .concat/specs/<nome>/ (requisitos.md, desenho.md, tarefas.md).";
 
 /// Marca de conversa viva na VPS: existe enquanto o agente roda la e guarda ate onde a tela leu.
-fn marca(raiz: &std::path::Path, thread: &str) -> PathBuf { raiz.join("conversas").join(format!("{thread}.vps")) }
+fn marca(raiz: &std::path::Path, thread: &str) -> PathBuf {
+    raiz.join("conversas").join(format!("{thread}.vps"))
+}
 fn remoto_de(raiz: &std::path::Path, p: &Projeto, thread: &str) -> Option<Remoto> {
     let Lugar::Ssh { maquina, pasta } = p.lugar() else { return None };
-    Some(Remoto { maquina, pasta, conversa: thread.into(), lidas: std::fs::read_to_string(marca(raiz, thread)).ok().and_then(|t| t.trim().parse().ok()).unwrap_or(0) })
+    Some(Remoto {
+        maquina,
+        pasta,
+        conversa: thread.into(),
+        lidas: std::fs::read_to_string(marca(raiz, thread))
+            .ok()
+            .and_then(|t| t.trim().parse().ok())
+            .unwrap_or(0),
+    })
 }
 
 fn ligar(app: &AppHandle, thread: &str) -> R<()> {
-    let s = app.state::<App>(); if s.abertas.lock().unwrap().contains_key(thread) { return Ok(()); }
+    let s = app.state::<App>();
+    if s.abertas.lock().unwrap().contains_key(thread) {
+        return Ok(());
+    }
     let t = s.thread(thread)?;
     let (p, c, o) = {
         let e = s.estado.lock().unwrap();
-        (e.projetos.iter().find(|p| p.id == t.projeto).cloned().ok_or("Esse projeto nao existe mais")?, e.conta(&t, agora()).cloned().ok_or("Nenhuma conta para este agente")?, e.oficios.iter().find(|o| o.id == t.oficio).cloned())
+        (
+            e.projetos
+                .iter()
+                .find(|p| p.id == t.projeto)
+                .cloned()
+                .ok_or("Esse projeto nao existe mais")?,
+            e.conta(&t, agora()).cloned().ok_or("Nenhuma conta para este agente")?,
+            e.oficios.iter().find(|o| o.id == t.oficio).cloned(),
+        )
     };
-    if p.maquina.is_none() && !p.pasta.is_dir() { return Err("A pasta do projeto nao existe mais".into()); }
-    let vez = { let mut v = s.vez.lock().unwrap(); *v += 1; *v };
-    let (a, th) = (app.clone(), thread.to_string()); let remoto = remoto_de(&s.raiz, &p, thread); let la = remoto.is_some();
-    let papel = o.map(|o| if o.orquestra { ORQUESTRA.to_string() } else { format!("Voce e {}. {}", o.nome, o.papel) }).unwrap_or_default();
+    if p.maquina.is_none() && !p.pasta.is_dir() {
+        return Err("A pasta do projeto nao existe mais".into());
+    }
+    let vez = {
+        let mut v = s.vez.lock().unwrap();
+        *v += 1;
+        *v
+    };
+    let (a, th) = (app.clone(), thread.to_string());
+    let remoto = remoto_de(&s.raiz, &p, thread);
+    let la = remoto.is_some();
+    let papel = o
+        .map(|o| {
+            if o.orquestra {
+                ORQUESTRA.to_string()
+            } else {
+                format!("Voce e {}. {}", o.nome, o.papel)
+            }
+        })
+        .unwrap_or_default();
     let papel = if la { papel } else { format!("{papel}\n\n{TODOS}") };
     let sessao = abrir(
-        Pedido { agente: t.agente, pasta: p.pasta.clone(), conta: c.pasta.clone(), modelo: t.modelo, retomar: t.sessao, papel: Some(papel), solto: t.solto, ferramentas: if la { None } else { ferramentas::para(app, thread, &s.raiz) }, remoto },
+        Pedido {
+            agente: t.agente,
+            pasta: p.pasta.clone(),
+            conta: c.pasta.clone(),
+            modelo: t.modelo,
+            retomar: t.sessao,
+            papel: Some(papel),
+            solto: t.solto,
+            ferramentas: if la { None } else { ferramentas::para(app, thread, &s.raiz) },
+            remoto,
+        },
         move |e| chegou(&a, &th, vez, e),
     )?;
-    if la { let _ = std::fs::write(marca(&s.raiz, thread), sessao.lidas().to_string()); }
-    s.abertas.lock().unwrap().insert(thread.into(), Aberta { sessao, vez, conta: c.id.clone() });
-    s.muda(|e| { if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread) { t.conta = Some(c.id); } Ok(()) })?;
+    if la {
+        let _ = std::fs::write(marca(&s.raiz, thread), sessao.lidas().to_string());
+    }
+    s.abertas.lock().unwrap().insert(
+        thread.into(),
+        Aberta {
+            sessao,
+            vez,
+            conta: c.id.clone(),
+        },
+    );
+    s.muda(|e| {
+        if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread) {
+            t.conta = Some(c.id);
+        }
+        Ok(())
+    })?;
     let _ = app.emit("estado", ());
     Ok(())
 }
 
 /// Tenta voltar para o agente que ficou na VPS, cada vez com mais calma, ate conseguir ou a pessoa fechar.
 fn religar(app: AppHandle, thread: String) {
-    std::thread::spawn(move || for espera in [0u64, 3, 8, 20, 45].into_iter().chain(std::iter::repeat_n(120, 60)) {
-        std::thread::sleep(std::time::Duration::from_secs(espera)); let s = app.state::<App>();
-        if s.abertas.lock().unwrap().contains_key(&thread) || !marca(&s.raiz, &thread).exists() { return; }
-        if ligar(&app, &thread).is_ok() { let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "perto" } })); return; }
-        let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "longe" } }));
+    std::thread::spawn(move || {
+        for espera in [0u64, 3, 8, 20, 45].into_iter().chain(std::iter::repeat_n(120, 60)) {
+            std::thread::sleep(std::time::Duration::from_secs(espera));
+            let s = app.state::<App>();
+            if s.abertas.lock().unwrap().contains_key(&thread) || !marca(&s.raiz, &thread).exists() {
+                return;
+            }
+            if ligar(&app, &thread).is_ok() {
+                let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "perto" } }));
+                return;
+            }
+            let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "longe" } }));
+        }
     });
 }
 
 /// Manda uma mensagem, da pessoa ou de outro agente. A primeira da nome a conversa.
 pub fn dizer_a(app: &AppHandle, thread: &str, texto: &str) -> R<()> {
-    let x = texto.trim(); if x.is_empty() { return Ok(()); } let s = app.state::<App>(); ligar(app, thread)?; conta(app, thread, json!({ "de": "voce", "texto": x }));
-    let _ = s.muda(|e| { if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread && !t.batizada) { t.nome = titulo(x); t.batizada = true; } Ok(()) }); let _ = app.emit("estado", ()); let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "comecou" } }));
-    s.abertas.lock().unwrap().get(thread).ok_or("A conversa fechou. Mande de novo.")?.sessao.dizer(x)
+    let x = texto.trim();
+    if x.is_empty() {
+        return Ok(());
+    }
+    let s = app.state::<App>();
+    ligar(app, thread)?;
+    conta(app, thread, json!({ "de": "voce", "texto": x }));
+    let _ = s.muda(|e| {
+        if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread && !t.batizada) {
+            t.nome = titulo(x);
+            t.batizada = true;
+        }
+        Ok(())
+    });
+    let _ = app.emit("estado", ());
+    let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "comecou" } }));
+    s.abertas
+        .lock()
+        .unwrap()
+        .get(thread)
+        .ok_or("A conversa fechou. Mande de novo.")?
+        .sessao
+        .dizer(x)
 }
-fn titulo(x: &str) -> String { let l = x.lines().next().unwrap_or("").trim(); if l.chars().count() <= 48 { return l.trim_end_matches(['.', ':']).into(); } let c: String = l.chars().take(48).collect(); format!("{}…", c.rsplit_once(' ').map_or(c.as_str(), |(a, _)| a)) }
+fn titulo(x: &str) -> String {
+    let l = x.lines().next().unwrap_or("").trim();
+    if l.chars().count() <= 48 {
+        return l.trim_end_matches(['.', ':']).into();
+    }
+    let c: String = l.chars().take(48).collect();
+    format!("{}…", c.rsplit_once(' ').map_or(c.as_str(), |(a, _)| a))
+}
 
-pub fn nova_conversa(s: &App, projeto: &str, oficio: Option<&str>, novo: Option<(&str, &str, usize, Agente)>, nome: Option<&str>, origem: Option<String>) -> R<Thread> {
+pub fn nova_conversa(
+    s: &App,
+    projeto: &str,
+    oficio: Option<&str>,
+    novo: Option<(&str, &str, usize, Agente)>,
+    nome: Option<&str>,
+    origem: Option<String>,
+) -> R<Thread> {
     s.muda(|e| {
-        if !e.projetos.iter().any(|p| p.id == projeto) { return Err("Esse projeto nao existe mais".into()); }
+        if !e.projetos.iter().any(|p| p.id == projeto) {
+            return Err("Esse projeto nao existe mais".into());
+        }
         let o = if let Some((n, papel, gato, agente)) = novo {
-            let n = n.trim(); if n.is_empty() { return Err("Escreva um nome".into()); }
-            if let Some(o) = e.oficios.iter().find(|o| o.projeto == projeto && !o.orquestra && o.nome.eq_ignore_ascii_case(n)) { o.clone() } else { let o = Oficio { id: id(), projeto: projeto.into(), nome: n.into(), agente, papel: papel.trim().into(), gato, orquestra: false }; e.oficios.push(o.clone()); o }
-        } else { e.oficios.iter().find(|o| o.projeto == projeto && Some(o.id.as_str()) == oficio).cloned().ok_or("Esse agente nao existe mais")? };
-        let t = Thread { id: id(), projeto: projeto.into(), agente: o.agente, nome: nome.map(str::trim).filter(|n| !n.is_empty()).unwrap_or("Nova conversa").into(), batizada: nome.is_some_and(|n| !n.trim().is_empty()), oficio: o.id, origem, ..Default::default() }; e.threads.push(t.clone()); Ok(t)
+            let n = n.trim();
+            if n.is_empty() {
+                return Err("Escreva um nome".into());
+            }
+            if let Some(o) = e
+                .oficios
+                .iter()
+                .find(|o| o.projeto == projeto && !o.orquestra && o.nome.eq_ignore_ascii_case(n))
+            {
+                o.clone()
+            } else {
+                let o = Oficio {
+                    id: id(),
+                    projeto: projeto.into(),
+                    nome: n.into(),
+                    agente,
+                    papel: papel.trim().into(),
+                    gato,
+                    orquestra: false,
+                };
+                e.oficios.push(o.clone());
+                o
+            }
+        } else {
+            e.oficios
+                .iter()
+                .find(|o| o.projeto == projeto && Some(o.id.as_str()) == oficio)
+                .cloned()
+                .ok_or("Esse agente nao existe mais")?
+        };
+        let t = Thread {
+            id: id(),
+            projeto: projeto.into(),
+            agente: o.agente,
+            nome: nome.map(str::trim).filter(|n| !n.is_empty()).unwrap_or("Nova conversa").into(),
+            batizada: nome.is_some_and(|n| !n.trim().is_empty()),
+            oficio: o.id,
+            origem,
+            ..Default::default()
+        };
+        e.threads.push(t.clone());
+        Ok(t)
     })
 }
 
 /// Aviso do sistema, so quando a pessoa esta olhando para outro programa.
 pub fn avisa(app: &AppHandle, thread: &str, texto: &str) {
     use tauri_plugin_notification::NotificationExt;
-    let olhando = app.get_webview_window("main").is_some_and(|j| j.is_focused().unwrap_or(false) && !j.is_minimized().unwrap_or(false));
+    let olhando = app
+        .get_webview_window("main")
+        .is_some_and(|j| j.is_focused().unwrap_or(false) && !j.is_minimized().unwrap_or(false));
     let s = app.state::<App>();
     let e = s.estado.lock().unwrap();
-    if olhando || e.gosto["semAviso"].as_bool().unwrap_or(false) { return; }
-    let Some(t) = e.threads.iter().find(|t| t.id == thread) else { return };
-    let nome = e.oficios.iter().find(|o| o.id == t.oficio).map_or("Concat", |o| if o.orquestra { "Orquestrador" } else { &o.nome });
+    if olhando || e.gosto["semAviso"].as_bool().unwrap_or(false) {
+        return;
+    }
+    let Some(t) = e.threads.iter().find(|t| t.id == thread) else {
+        return;
+    };
+    let nome = e
+        .oficios
+        .iter()
+        .find(|o| o.id == t.oficio)
+        .map_or("Concat", |o| if o.orquestra { "Orquestrador" } else { &o.nome });
     let _ = app.notification().builder().title(format!("{nome}: {}", t.nome)).body(texto).show();
 }
 
 fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
     let s = app.state::<App>();
     // A primeira linha pode chegar antes de a sessao entrar no mapa; so a de vez diferente e velha.
-    let conta_id = { let a = s.abertas.lock().unwrap(); match a.get(thread) { Some(x) if x.vez != vez => return, Some(x) => Some(x.conta.clone()), None => None } };
+    let conta_id = {
+        let a = s.abertas.lock().unwrap();
+        match a.get(thread) {
+            Some(x) if x.vez != vez => return,
+            Some(x) => Some(x.conta.clone()),
+            None => None,
+        }
+    };
     match &e {
-        Evento::Pronto { sessao } => { let _ = s.muda(|x| { if let Some(t) = x.threads.iter_mut().find(|t| t.id == thread) { t.sessao = Some(sessao.clone()); } Ok(()) }); }
+        Evento::Pronto { sessao } => {
+            let _ = s.muda(|x| {
+                if let Some(t) = x.threads.iter_mut().find(|t| t.id == thread) {
+                    t.sessao = Some(sessao.clone());
+                }
+                Ok(())
+            });
+        }
         Evento::Mensagem { texto, .. } => conta(app, thread, json!({ "de": "agente", "texto": texto })),
         // As ferramentas do Concat ja aparecem na tela de outro jeito: pergunta, proposta, ponteiro.
         Evento::Acao { nome, .. } if nome.starts_with("mcp__concat__") || nome == "concat" => {}
         Evento::Acao { nome, alvo, id } => {
             conta(app, thread, json!({ "de": "acao", "nome": nome, "texto": alvo, "id": id }));
-            if matches!(nome.as_str(), "Edit" | "Write" | "MultiEdit") { let _ = s.muda(|x| { let raiz = x.threads.iter().find(|t| t.id == thread).and_then(|t| x.projetos.iter().find(|p| p.id == t.projeto)).map(|p| p.lugar().raiz().replace('\\', "/")).unwrap_or_default(); let c = alvo.split(", ").next().unwrap_or("").replace('\\', "/"); let c = c.strip_prefix(&raiz).unwrap_or(&c).trim_start_matches('/').to_string(); if let Some(t) = x.threads.iter_mut().find(|t| t.id == thread) { t.arquivo = Some(c); } Ok(()) }); let _ = app.emit("estado", ()); }
+            if matches!(nome.as_str(), "Edit" | "Write" | "MultiEdit") {
+                let _ = s.muda(|x| {
+                    let raiz = x
+                        .threads
+                        .iter()
+                        .find(|t| t.id == thread)
+                        .and_then(|t| x.projetos.iter().find(|p| p.id == t.projeto))
+                        .map(|p| p.lugar().raiz().replace('\\', "/"))
+                        .unwrap_or_default();
+                    let c = alvo.split(", ").next().unwrap_or("").replace('\\', "/");
+                    let c = c.strip_prefix(&raiz).unwrap_or(&c).trim_start_matches('/').to_string();
+                    if let Some(t) = x.threads.iter_mut().find(|t| t.id == thread) {
+                        t.arquivo = Some(c);
+                    }
+                    Ok(())
+                });
+                let _ = app.emit("estado", ());
+            }
         }
-        Evento::Uso { usado, volta } => { let _ = s.muda(|x| { if let Some(c) = x.contas.iter_mut().find(|c| Some(&c.id) == conta_id.as_ref()) { c.usado = Some(*usado); if *usado < 100 { c.volta = None; } else { c.volta = *volta; } } Ok(()) }); let _ = app.emit("estado", ()); }
-        Evento::Limite { volta } => { let (a, t, v) = (app.clone(), thread.to_string(), *volta); std::thread::spawn(move || trocar(&a, &t, v)); }
+        Evento::Uso { usado, volta } => {
+            let _ = s.muda(|x| {
+                if let Some(c) = x.contas.iter_mut().find(|c| Some(&c.id) == conta_id.as_ref()) {
+                    c.usado = Some(*usado);
+                    if *usado < 100 {
+                        c.volta = None;
+                    } else {
+                        c.volta = *volta;
+                    }
+                }
+                Ok(())
+            });
+            let _ = app.emit("estado", ());
+        }
+        Evento::Limite { volta } => {
+            let (a, t, v) = (app.clone(), thread.to_string(), *volta);
+            std::thread::spawn(move || trocar(&a, &t, v));
+        }
         Evento::Fim { erro } => {
-            if let Some(m) = erro { conta(app, thread, json!({ "de": "aviso", "texto": m })); }
+            if let Some(m) = erro {
+                conta(app, thread, json!({ "de": "aviso", "texto": m }));
+            }
             avisa(app, thread, if erro.is_some() { "Parou com um erro" } else { "Terminou" });
         }
         Evento::Permissao { .. } => avisa(app, thread, "Espera a sua resposta"),
         Evento::Caiu { motivo, continua } => {
-            let tinha = s.abertas.lock().unwrap().remove(thread); ferramentas::soltar(app, thread);
-            if *continua { if let Some(a) = &tinha { let _ = std::fs::write(marca(&s.raiz, thread), a.sessao.lidas().to_string()); religar(app.clone(), thread.into()); } }
-            else { let _ = std::fs::remove_file(marca(&s.raiz, thread)); if tinha.is_some() && !motivo.is_empty() { conta(app, thread, json!({ "de": "aviso", "texto": motivo })); } }
+            let tinha = s.abertas.lock().unwrap().remove(thread);
+            ferramentas::soltar(app, thread);
+            if *continua {
+                if let Some(a) = &tinha {
+                    let _ = std::fs::write(marca(&s.raiz, thread), a.sessao.lidas().to_string());
+                    religar(app.clone(), thread.into());
+                }
+            } else {
+                let _ = std::fs::remove_file(marca(&s.raiz, thread));
+                if tinha.is_some() && !motivo.is_empty() {
+                    conta(app, thread, json!({ "de": "aviso", "texto": motivo }));
+                }
+            }
         }
         _ => {}
     }
-    if marca(&s.raiz, thread).exists() { if let Some(a) = s.abertas.lock().unwrap().get(thread) { let _ = std::fs::write(marca(&s.raiz, thread), a.sessao.lidas().to_string()); } }
+    if marca(&s.raiz, thread).exists() {
+        if let Some(a) = s.abertas.lock().unwrap().get(thread) {
+            let _ = std::fs::write(marca(&s.raiz, thread), a.sessao.lidas().to_string());
+        }
+    }
     let _ = app.emit("evento", json!({ "thread": thread, "evento": e }));
 }
 
 /// A conta acabou: marca a volta, passa a conversa para a proxima e continua.
 fn trocar(app: &AppHandle, thread: &str, volta: Option<i64>) {
-    let s = app.state::<App>(); let Some(velha) = s.abertas.lock().unwrap().remove(thread) else { return }; let atual = velha.conta.clone(); drop(velha);
+    let s = app.state::<App>();
+    let Some(velha) = s.abertas.lock().unwrap().remove(thread) else {
+        return;
+    };
+    let atual = velha.conta.clone();
+    drop(velha);
     let Ok(t) = s.thread(thread) else { return };
-    let prox = s.muda(|e| {
-        if let Some(c) = e.contas.iter_mut().find(|c| c.id == atual) { c.volta = Some(volta.unwrap_or(agora() + 3600)); c.usado = Some(100); }
-        let la = e.projetos.iter().any(|p| p.id == t.projeto && p.maquina.is_some()); // na VPS so existe o login de la
-        Ok(if e.trocar && !la { e.livre(t.agente, &atual, agora()).cloned() } else { None })
-    }).ok().flatten();
+    let prox = s
+        .muda(|e| {
+            if let Some(c) = e.contas.iter_mut().find(|c| c.id == atual) {
+                c.volta = Some(volta.unwrap_or(agora() + 3600));
+                c.usado = Some(100);
+            }
+            let la = e.projetos.iter().any(|p| p.id == t.projeto && p.maquina.is_some()); // na VPS so existe o login de la
+            Ok(if e.trocar && !la {
+                e.livre(t.agente, &atual, agora()).cloned()
+            } else {
+                None
+            })
+        })
+        .ok()
+        .flatten();
     let dir = |c: Option<&Conta>| c.and_then(|c| c.pasta.clone()).unwrap_or_else(|| casa(t.agente));
-    let Some(p) = prox else { conta(app, thread, json!({ "de": "limite", "volta": volta })); let _ = app.emit("estado", ()); let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "semConta" } })); return };
-    let de = { let e = s.estado.lock().unwrap(); dir(e.contas.iter().find(|c| c.id == atual)) };
+    let Some(p) = prox else {
+        conta(app, thread, json!({ "de": "limite", "volta": volta }));
+        let _ = app.emit("estado", ());
+        let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "semConta" } }));
+        return;
+    };
+    let de = {
+        let e = s.estado.lock().unwrap();
+        dir(e.contas.iter().find(|c| c.id == atual))
+    };
     let levou = t.sessao.as_deref().is_some_and(|x| levar_sessao(x, &de, &dir(Some(&p))));
-    let _ = s.muda(|e| { if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread) { t.conta = Some(p.id.clone()); if !levou { t.sessao = None; } } Ok(()) });
+    let _ = s.muda(|e| {
+        if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread) {
+            t.conta = Some(p.id.clone());
+            if !levou {
+                t.sessao = None;
+            }
+        }
+        Ok(())
+    });
     conta(app, thread, json!({ "de": "troca", "texto": p.nome }));
     // Sem a sessao na conta nova, o agente recebe a conversa em texto.
     let volta_a = if levou {
         "Continue de onde parou.".to_string()
     } else {
-        let l: Vec<String> = conversa(&s.raiz, thread).iter().filter(|l| l["de"] == "voce" || l["de"] == "agente").rev().take(20).map(|l| format!("{}: {}", l["de"].as_str().unwrap_or(""), l["texto"].as_str().unwrap_or(""))).collect();
-        format!("Continue esta conversa de onde parou.\n\n{}", l.into_iter().rev().collect::<Vec<_>>().join("\n\n"))
+        let l: Vec<String> = conversa(&s.raiz, thread)
+            .iter()
+            .filter(|l| l["de"] == "voce" || l["de"] == "agente")
+            .rev()
+            .take(20)
+            .map(|l| format!("{}: {}", l["de"].as_str().unwrap_or(""), l["texto"].as_str().unwrap_or("")))
+            .collect();
+        format!(
+            "Continue esta conversa de onde parou.\n\n{}",
+            l.into_iter().rev().collect::<Vec<_>>().join("\n\n")
+        )
     };
-    if let Err(m) = ligar(app, thread).and_then(|_| s.abertas.lock().unwrap().get(thread).ok_or("Fechou")?.sessao.dizer(&volta_a)) { conta(app, thread, json!({ "de": "aviso", "texto": m })); }
+    if let Err(m) = ligar(app, thread).and_then(|_| s.abertas.lock().unwrap().get(thread).ok_or("Fechou")?.sessao.dizer(&volta_a)) {
+        conta(app, thread, json!({ "de": "aviso", "texto": m }));
+    }
 }
 
 #[tauri::command]
@@ -211,52 +531,320 @@ fn sincronizar_contas(app: AppHandle, s: State<App>) -> R<()> {
     Ok(())
 }
 
-#[tauri::command] fn historico(s: State<App>, thread: String) -> R<Vec<Value>> { s.thread(&thread)?; Ok(conversa(&s.raiz, &thread)) }
-#[tauri::command(async)] fn abrir_projeto(app: AppHandle, s: State<App>, pasta: PathBuf, maquina: Option<String>) -> R<Projeto> {
-    let maquina = maquina.map(|m| m.trim().to_string()).filter(|m| !m.is_empty());
-    let pasta = if let Some(m) = &maquina { let p = pasta.to_string_lossy(); let r = concat_projeto::lugar::remoto(m, &format!("cd {} && pwd", if p.is_empty() || p == "~" { "\"$HOME\"".into() } else if let Some(r) = p.strip_prefix("~/") { format!("\"$HOME\"/{}", concat_projeto::lugar::aspas(r)) } else { concat_projeto::lugar::aspas(&p) }), b"")?.certa().map_err(|_| "Nao achei essa pasta na VPS")?; PathBuf::from(r.trim()) } else { if !pasta.is_dir() { return Err("Escolha uma pasta".into()); } pasta };
-    let p = s.muda(|e| { if let Some(p) = e.projetos.iter().find(|p| p.pasta == pasta && p.maquina == maquina) { return Ok(p.clone()); } let p = Projeto { id: id(), nome: pasta.file_name().map(|n| n.to_string_lossy().into()).unwrap_or_else(|| "Projeto".into()), pasta, maquina }; e.projetos.push(p.clone()); e.garantir_oficios(); Ok(p) })?; let _ = app.emit("estado", ()); Ok(p)
+#[tauri::command]
+fn historico(s: State<App>, thread: String) -> R<Vec<Value>> {
+    s.thread(&thread)?;
+    Ok(conversa(&s.raiz, &thread))
 }
-#[tauri::command] fn renomear_projeto(app: AppHandle, s: State<App>, projeto: String, nome: String) -> R<()> { let n = nome.trim().to_string(); if n.is_empty() { return Err("Escreva um nome".into()); } s.muda(|e| { if let Some(p) = e.projetos.iter_mut().find(|p| p.id == projeto) { p.nome = n; } Ok(()) })?; let _ = app.emit("estado", ()); Ok(()) }
+#[tauri::command(async)]
+fn abrir_projeto(app: AppHandle, s: State<App>, pasta: PathBuf, maquina: Option<String>) -> R<Projeto> {
+    let maquina = maquina.map(|m| m.trim().to_string()).filter(|m| !m.is_empty());
+    let pasta = if let Some(m) = &maquina {
+        let p = pasta.to_string_lossy();
+        let r = concat_projeto::lugar::remoto(
+            m,
+            &format!(
+                "cd {} && pwd",
+                if p.is_empty() || p == "~" {
+                    "\"$HOME\"".into()
+                } else if let Some(r) = p.strip_prefix("~/") {
+                    format!("\"$HOME\"/{}", concat_projeto::lugar::aspas(r))
+                } else {
+                    concat_projeto::lugar::aspas(&p)
+                }
+            ),
+            b"",
+        )?
+        .certa()
+        .map_err(|_| "Nao achei essa pasta na VPS")?;
+        PathBuf::from(r.trim())
+    } else {
+        if !pasta.is_dir() {
+            return Err("Escolha uma pasta".into());
+        }
+        pasta
+    };
+    let p = s.muda(|e| {
+        if let Some(p) = e.projetos.iter().find(|p| p.pasta == pasta && p.maquina == maquina) {
+            return Ok(p.clone());
+        }
+        let p = Projeto {
+            id: id(),
+            nome: pasta
+                .file_name()
+                .map(|n| n.to_string_lossy().into())
+                .unwrap_or_else(|| "Projeto".into()),
+            pasta,
+            maquina,
+        };
+        e.projetos.push(p.clone());
+        e.garantir_oficios();
+        Ok(p)
+    })?;
+    let _ = app.emit("estado", ());
+    Ok(p)
+}
+#[tauri::command]
+fn renomear_projeto(app: AppHandle, s: State<App>, projeto: String, nome: String) -> R<()> {
+    let n = nome.trim().to_string();
+    if n.is_empty() {
+        return Err("Escreva um nome".into());
+    }
+    s.muda(|e| {
+        if let Some(p) = e.projetos.iter_mut().find(|p| p.id == projeto) {
+            p.nome = n;
+        }
+        Ok(())
+    })?;
+    let _ = app.emit("estado", ());
+    Ok(())
+}
 /// Maquinas do `~/.ssh/config`, para escolher sem digitar.
-#[tauri::command] fn maquinas() -> Vec<String> { concat_projeto::lugar::maquinas(&std::fs::read_to_string(contas::home_usuario().join(".ssh").join("config")).unwrap_or_default()) }
+#[tauri::command]
+fn maquinas() -> Vec<String> {
+    concat_projeto::lugar::maquinas(&std::fs::read_to_string(contas::home_usuario().join(".ssh").join("config")).unwrap_or_default())
+}
 /// Pastas de uma maquina, para escolher onde o projeto mora.
-#[tauri::command(async)] fn pastas_da_maquina(maquina: String, dir: String) -> R<Value> {
-    let d = if dir.is_empty() { "\"$HOME\"".into() } else { concat_projeto::lugar::aspas(&dir) }; let t = concat_projeto::lugar::remoto(&maquina, &format!("cd {d} && pwd && ls -1pL"), b"")?.certa()?; let mut l = t.lines(); let aqui = l.next().unwrap_or("/").to_string();
+#[tauri::command(async)]
+fn pastas_da_maquina(maquina: String, dir: String) -> R<Value> {
+    let d = if dir.is_empty() {
+        "\"$HOME\"".into()
+    } else {
+        concat_projeto::lugar::aspas(&dir)
+    };
+    let t = concat_projeto::lugar::remoto(&maquina, &format!("cd {d} && pwd && ls -1pL"), b"")?.certa()?;
+    let mut l = t.lines();
+    let aqui = l.next().unwrap_or("/").to_string();
     Ok(json!({ "aqui": aqui, "pastas": l.filter_map(|x| x.strip_suffix('/')).collect::<Vec<_>>() }))
 }
 fn fecha_conversas(app: &AppHandle, s: &App, quais: &[String]) {
-    for t in quais { ferramentas::soltar(app, t); let r = { let e = s.estado.lock().unwrap(); e.threads.iter().find(|x| x.id == *t).and_then(|x| e.projetos.iter().find(|p| p.id == x.projeto)).and_then(|p| remoto_de(&s.raiz, p, t)) }; let viva = marca(&s.raiz, t).exists(); let _ = std::fs::remove_file(marca(&s.raiz, t)); s.abertas.lock().unwrap().remove(t); if let (Some(r), true) = (r, viva) { std::thread::spawn(move || { let _ = encerrar_remota(&r); }); } }
+    for t in quais {
+        ferramentas::soltar(app, t);
+        let r = {
+            let e = s.estado.lock().unwrap();
+            e.threads
+                .iter()
+                .find(|x| x.id == *t)
+                .and_then(|x| e.projetos.iter().find(|p| p.id == x.projeto))
+                .and_then(|p| remoto_de(&s.raiz, p, t))
+        };
+        let viva = marca(&s.raiz, t).exists();
+        let _ = std::fs::remove_file(marca(&s.raiz, t));
+        s.abertas.lock().unwrap().remove(t);
+        if let (Some(r), true) = (r, viva) {
+            std::thread::spawn(move || {
+                let _ = encerrar_remota(&r);
+            });
+        }
+    }
 }
-#[tauri::command] fn tirar_projeto(app: AppHandle, s: State<App>, projeto: String) -> R<()> { let ids: Vec<String> = s.estado.lock().unwrap().threads.iter().filter(|t| t.projeto == projeto).map(|t| t.id.clone()).collect(); fecha_conversas(&app, &s, &ids); s.muda(|e| { e.projetos.retain(|p| p.id != projeto); e.threads.retain(|t| t.projeto != projeto); e.oficios.retain(|o| o.projeto != projeto); Ok(()) })?; let _ = app.emit("estado", ()); Ok(()) }
-#[tauri::command] fn novo_oficio(app: AppHandle, s: State<App>, projeto: String, agente: Agente, nome: String, papel: String, gato: usize) -> R<Thread> { let t = nova_conversa(&s, &projeto, None, Some((&nome, &papel, gato, agente)), None, None)?; let _ = app.emit("estado", ()); Ok(t) }
-#[tauri::command] fn mudar_oficio(app: AppHandle, s: State<App>, oficio: Oficio) -> R<()> { if oficio.nome.trim().is_empty() { return Err("Escreva um nome".into()); } s.muda(|e| { let o = e.oficios.iter_mut().find(|o| o.id == oficio.id).ok_or("Esse agente nao existe mais")?; let (projeto, orquestra) = (o.projeto.clone(), o.orquestra); *o = Oficio { projeto, orquestra, ..oficio }; Ok(()) })?; let _ = app.emit("estado", ()); Ok(()) }
-#[tauri::command] fn tirar_oficio(app: AppHandle, s: State<App>, oficio: String) -> R<()> { if s.estado.lock().unwrap().oficios.iter().any(|o| o.id == oficio && o.orquestra) { return Err("O Orquestrador fica".into()); } let ids: Vec<String> = s.estado.lock().unwrap().threads.iter().filter(|t| t.oficio == oficio).map(|t| t.id.clone()).collect(); fecha_conversas(&app, &s, &ids); s.muda(|e| { e.threads.retain(|t| t.oficio != oficio); e.oficios.retain(|o| o.id != oficio); Ok(()) })?; let _ = app.emit("estado", ()); Ok(()) }
-#[tauri::command] fn nova_thread(app: AppHandle, s: State<App>, projeto: String, oficio: String) -> R<Thread> { let t = nova_conversa(&s, &projeto, Some(&oficio), None, None, None)?; let _ = app.emit("estado", ()); Ok(t) }
-#[tauri::command] fn mudar_thread(app: AppHandle, s: State<App>, thread: String, nome: Option<String>, solto: Option<bool>, modelo: Option<String>) -> R<()> {
-    s.muda(|e| { let t = e.threads.iter_mut().find(|t| t.id == thread).ok_or("Essa conversa nao existe mais")?; if let Some(n) = nome.as_deref().map(str::trim).filter(|n| !n.is_empty()) { t.nome = n.into(); t.batizada = true; } if let Some(x) = solto { t.solto = x; } if let Some(m) = &modelo { t.modelo = (!m.trim().is_empty()).then(|| m.trim().into()); } Ok(()) })?;
+#[tauri::command]
+fn tirar_projeto(app: AppHandle, s: State<App>, projeto: String) -> R<()> {
+    let ids: Vec<String> = s
+        .estado
+        .lock()
+        .unwrap()
+        .threads
+        .iter()
+        .filter(|t| t.projeto == projeto)
+        .map(|t| t.id.clone())
+        .collect();
+    fecha_conversas(&app, &s, &ids);
+    s.muda(|e| {
+        e.projetos.retain(|p| p.id != projeto);
+        e.threads.retain(|t| t.projeto != projeto);
+        e.oficios.retain(|o| o.projeto != projeto);
+        Ok(())
+    })?;
+    let _ = app.emit("estado", ());
+    Ok(())
+}
+#[tauri::command]
+fn novo_oficio(app: AppHandle, s: State<App>, projeto: String, agente: Agente, nome: String, papel: String, gato: usize) -> R<Thread> {
+    let t = nova_conversa(&s, &projeto, None, Some((&nome, &papel, gato, agente)), None, None)?;
+    let _ = app.emit("estado", ());
+    Ok(t)
+}
+#[tauri::command]
+fn mudar_oficio(app: AppHandle, s: State<App>, oficio: Oficio) -> R<()> {
+    if oficio.nome.trim().is_empty() {
+        return Err("Escreva um nome".into());
+    }
+    s.muda(|e| {
+        let o = e
+            .oficios
+            .iter_mut()
+            .find(|o| o.id == oficio.id)
+            .ok_or("Esse agente nao existe mais")?;
+        let (projeto, orquestra) = (o.projeto.clone(), o.orquestra);
+        *o = Oficio {
+            projeto,
+            orquestra,
+            ..oficio
+        };
+        Ok(())
+    })?;
+    let _ = app.emit("estado", ());
+    Ok(())
+}
+#[tauri::command]
+fn tirar_oficio(app: AppHandle, s: State<App>, oficio: String) -> R<()> {
+    if s.estado.lock().unwrap().oficios.iter().any(|o| o.id == oficio && o.orquestra) {
+        return Err("O Orquestrador fica".into());
+    }
+    let ids: Vec<String> = s
+        .estado
+        .lock()
+        .unwrap()
+        .threads
+        .iter()
+        .filter(|t| t.oficio == oficio)
+        .map(|t| t.id.clone())
+        .collect();
+    fecha_conversas(&app, &s, &ids);
+    s.muda(|e| {
+        e.threads.retain(|t| t.oficio != oficio);
+        e.oficios.retain(|o| o.id != oficio);
+        Ok(())
+    })?;
+    let _ = app.emit("estado", ());
+    Ok(())
+}
+#[tauri::command]
+fn nova_thread(app: AppHandle, s: State<App>, projeto: String, oficio: String) -> R<Thread> {
+    let t = nova_conversa(&s, &projeto, Some(&oficio), None, None, None)?;
+    let _ = app.emit("estado", ());
+    Ok(t)
+}
+#[tauri::command]
+fn mudar_thread(app: AppHandle, s: State<App>, thread: String, nome: Option<String>, solto: Option<bool>, modelo: Option<String>) -> R<()> {
+    s.muda(|e| {
+        let t = e
+            .threads
+            .iter_mut()
+            .find(|t| t.id == thread)
+            .ok_or("Essa conversa nao existe mais")?;
+        if let Some(n) = nome.as_deref().map(str::trim).filter(|n| !n.is_empty()) {
+            t.nome = n.into();
+            t.batizada = true;
+        }
+        if let Some(x) = solto {
+            t.solto = x;
+        }
+        if let Some(m) = &modelo {
+            t.modelo = (!m.trim().is_empty()).then(|| m.trim().into());
+        }
+        Ok(())
+    })?;
     // Modo e modelo entram na linha de comando: a conversa fecha e retoma do mesmo ponto na proxima mensagem.
-    if solto.is_some() || modelo.is_some() { fecha_conversas(&app, &s, std::slice::from_ref(&thread)); } let _ = app.emit("estado", ()); Ok(())
+    if solto.is_some() || modelo.is_some() {
+        fecha_conversas(&app, &s, std::slice::from_ref(&thread));
+    }
+    let _ = app.emit("estado", ());
+    Ok(())
 }
-#[tauri::command] fn tirar_thread(app: AppHandle, s: State<App>, thread: String) -> R<()> { fecha_conversas(&app, &s, std::slice::from_ref(&thread)); s.muda(|e| { e.threads.retain(|t| t.id != thread); Ok(()) })?; let _ = app.emit("estado", ()); Ok(()) }
-#[tauri::command(async)] fn dizer(app: AppHandle, thread: String, texto: String) -> R<()> { dizer_a(&app, &thread, &texto) }
-#[tauri::command] fn mudar_gosto(app: AppHandle, s: State<App>, gosto: Value) -> R<()> { s.muda(|e| { e.gosto = gosto; Ok(()) })?; atalhos(&app) }
-#[tauri::command] fn versao_do_app() -> &'static str { env!("CARGO_PKG_VERSION") }
+#[tauri::command]
+fn tirar_thread(app: AppHandle, s: State<App>, thread: String) -> R<()> {
+    fecha_conversas(&app, &s, std::slice::from_ref(&thread));
+    s.muda(|e| {
+        e.threads.retain(|t| t.id != thread);
+        Ok(())
+    })?;
+    let _ = app.emit("estado", ());
+    Ok(())
+}
+#[tauri::command(async)]
+fn dizer(app: AppHandle, thread: String, texto: String) -> R<()> {
+    dizer_a(&app, &thread, &texto)
+}
+#[tauri::command]
+fn mudar_gosto(app: AppHandle, s: State<App>, gosto: Value) -> R<()> {
+    s.muda(|e| {
+        e.gosto = gosto;
+        Ok(())
+    })?;
+    atalhos(&app)
+}
+#[tauri::command]
+fn versao_do_app() -> &'static str {
+    env!("CARGO_PKG_VERSION")
+}
 
 /// O atalho de anotar vale em qualquer programa. Combinacao tomada por outro app volta como erro para a tela.
 fn atalhos(app: &AppHandle) -> R<()> {
-    use tauri_plugin_global_shortcut::GlobalShortcutExt; let g = app.global_shortcut(); let _ = g.unregister_all(); let a = app.state::<App>().estado.lock().unwrap().gosto["atalho"].as_str().unwrap_or("Ctrl+Alt+Space").to_string(); if a.is_empty() { return Ok(()); }
-    g.on_shortcut(a.as_str(), |app, _, e| if e.state == tauri_plugin_global_shortcut::ShortcutState::Pressed { let _ = captura(app); }).map_err(|_| format!("Outro programa ja usa {a}"))
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let g = app.global_shortcut();
+    let _ = g.unregister_all();
+    let a = app.state::<App>().estado.lock().unwrap().gosto["atalho"]
+        .as_str()
+        .unwrap_or("Ctrl+Alt+Space")
+        .to_string();
+    if a.is_empty() {
+        return Ok(());
+    }
+    g.on_shortcut(a.as_str(), |app, _, e| {
+        if e.state == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+            let _ = captura(app);
+        }
+    })
+    .map_err(|_| format!("Outro programa ja usa {a}"))
 }
 /// A caixinha de anotar: uma janela pequena, por cima de tudo, que some depois.
 fn captura(app: &AppHandle) -> tauri::Result<()> {
-    if let Some(j) = app.get_webview_window("captura") { if j.is_visible()? { return j.hide(); } j.center()?; j.show()?; j.set_focus()?; return app.emit_to("captura", "captura", ()); }
-    tauri::WebviewWindowBuilder::new(app, "captura", tauri::WebviewUrl::App("index.html#captura".into())).title("Anotar").inner_size(620.0, 330.0).resizable(false).decorations(false).always_on_top(true).skip_taskbar(true).center().focused(true).build().map(|_| ())
+    if let Some(j) = app.get_webview_window("captura") {
+        if j.is_visible()? {
+            return j.hide();
+        }
+        j.center()?;
+        j.show()?;
+        j.set_focus()?;
+        return app.emit_to("captura", "captura", ());
+    }
+    tauri::WebviewWindowBuilder::new(app, "captura", tauri::WebviewUrl::App("index.html#captura".into()))
+        .title("Anotar")
+        .inner_size(620.0, 330.0)
+        .resizable(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .center()
+        .focused(true)
+        .build()
+        .map(|_| ())
 }
-#[tauri::command] fn responder(app: AppHandle, s: State<App>, thread: String, id: String, sim: bool, texto: String) -> R<()> { s.abertas.lock().unwrap().get(&thread).ok_or("A conversa fechou")?.sessao.responder(&id, sim)?; conta(&app, &thread, json!({ "de": "resposta", "sim": sim, "texto": texto })); Ok(()) }
-#[tauri::command] fn parar(s: State<App>, thread: String) -> R<()> { match s.abertas.lock().unwrap().get(&thread) { Some(a) => a.sessao.parar(), None => Ok(()) } }
-#[tauri::command] fn mudar_tema(s: State<App>, tema: Value) -> R<()> { s.muda(|e| { e.tema = tema; Ok(()) }) }
-#[tauri::command] fn mudar_troca(s: State<App>, trocar: bool) -> R<()> { s.muda(|e| { e.trocar = trocar; Ok(()) }) }
+#[tauri::command]
+fn responder(app: AppHandle, s: State<App>, thread: String, id: String, sim: bool, texto: String) -> R<()> {
+    s.abertas
+        .lock()
+        .unwrap()
+        .get(&thread)
+        .ok_or("A conversa fechou")?
+        .sessao
+        .responder(&id, sim)?;
+    conta(&app, &thread, json!({ "de": "resposta", "sim": sim, "texto": texto }));
+    Ok(())
+}
+#[tauri::command]
+fn parar(s: State<App>, thread: String) -> R<()> {
+    match s.abertas.lock().unwrap().get(&thread) {
+        Some(a) => a.sessao.parar(),
+        None => Ok(()),
+    }
+}
+#[tauri::command]
+fn mudar_tema(s: State<App>, tema: Value) -> R<()> {
+    s.muda(|e| {
+        e.tema = tema;
+        Ok(())
+    })
+}
+#[tauri::command]
+fn mudar_troca(s: State<App>, trocar: bool) -> R<()> {
+    s.muda(|e| {
+        e.trocar = trocar;
+        Ok(())
+    })
+}
 
 /// Troca a conta (e, se necessario, o proprio provedor) de uma conversa.
 #[tauri::command]
@@ -266,14 +854,22 @@ fn usar_conta(app: AppHandle, s: State<App>, thread: String, conta_id: String) -
         let e = s.estado.lock().unwrap();
         let d = |c: &Conta| c.pasta.clone().unwrap_or_else(|| casa(c.agente));
         let origem = e.contas.iter().find(|c| Some(&c.id) == t.conta.as_ref()).map(d);
-        let destino = e.contas.iter().find(|c| c.id == conta_id).cloned().ok_or("Essa conta nao existe mais")?;
+        let destino = e
+            .contas
+            .iter()
+            .find(|c| c.id == conta_id)
+            .cloned()
+            .ok_or("Essa conta nao existe mais")?;
         (origem, destino)
     };
     let para = alvo.pasta.clone().unwrap_or_else(|| casa(alvo.agente));
     let mesmo_agente = alvo.agente == t.agente;
     s.abertas.lock().unwrap().remove(&thread);
     let levou = if mesmo_agente {
-        match (&t.sessao, de) { (Some(x), Some(d)) if d != para => levar_sessao(x, &d, &para), _ => true }
+        match (&t.sessao, de) {
+            (Some(x), Some(d)) if d != para => levar_sessao(x, &d, &para),
+            _ => true,
+        }
     } else {
         false
     };
@@ -281,7 +877,9 @@ fn usar_conta(app: AppHandle, s: State<App>, thread: String, conta_id: String) -
         if let Some(th) = e.threads.iter_mut().find(|th| th.id == thread) {
             th.agente = alvo.agente;
             th.conta = Some(alvo.id.clone());
-            if !levou { th.sessao = None; }
+            if !levou {
+                th.sessao = None;
+            }
         }
         Ok(())
     })?;
@@ -353,7 +951,9 @@ fn conectar_conta(app: AppHandle, s: State<App>, conta_id: String) -> R<()> {
 #[tauri::command]
 fn renomear_conta(app: AppHandle, s: State<App>, conta_id: String, nome: String) -> R<()> {
     let limpo = nome.trim().to_string();
-    if limpo.is_empty() { return Err("Escreva um nome".into()); }
+    if limpo.is_empty() {
+        return Err("Escreva um nome".into());
+    }
     s.muda(|e| {
         let c = e.contas.iter_mut().find(|x| x.id == conta_id).ok_or("Conta nao encontrada")?;
         c.nome = limpo;
@@ -366,7 +966,12 @@ fn renomear_conta(app: AppHandle, s: State<App>, conta_id: String, nome: String)
 #[tauri::command]
 fn selecionar_conta_ativa(app: AppHandle, s: State<App>, conta_id: String) -> R<()> {
     s.muda(|e| {
-        let agente = e.contas.iter().find(|c| c.id == conta_id).map(|c| c.agente).ok_or("Conta nao encontrada")?;
+        let agente = e
+            .contas
+            .iter()
+            .find(|c| c.id == conta_id)
+            .map(|c| c.agente)
+            .ok_or("Conta nao encontrada")?;
         e.ativas.insert(agente, conta_id);
         Ok(())
     })?;
@@ -378,54 +983,159 @@ fn selecionar_conta_ativa(app: AppHandle, s: State<App>, conta_id: String) -> R<
 fn remover_conta(app: AppHandle, s: State<App>, conta_id: String) -> R<()> {
     let pasta = s.muda(|e| {
         let pos = e.contas.iter().position(|x| x.id == conta_id).ok_or("Conta nao encontrada")?;
-        if e.contas[pos].padrao { return Err("A conta padrao do sistema nao pode ser removida".into()); }
+        if e.contas[pos].padrao {
+            return Err("A conta padrao do sistema nao pode ser removida".into());
+        }
         let removida = e.contas.remove(pos);
         for t in &mut e.threads {
-            if t.conta.as_deref() == Some(&conta_id) { t.conta = None; }
+            if t.conta.as_deref() == Some(&conta_id) {
+                t.conta = None;
+            }
         }
         e.garantir_padroes();
         Ok(removida.pasta)
     })?;
-    if let Some(d) = pasta { let _ = std::fs::remove_dir_all(d); }
+    if let Some(d) = pasta {
+        let _ = std::fs::remove_dir_all(d);
+    }
     let _ = app.emit("estado", ());
     Ok(())
 }
 
 fn main() {
     // O agente abriu este programa so para falar com o app que ja esta aberto.
-    if std::env::args().any(|a| a == "--ferramentas") { if let Err(e) = ferramentas::ponte() { eprintln!("{e}"); std::process::exit(1); } return; }
+    if std::env::args().any(|a| a == "--ferramentas") {
+        if let Err(e) = ferramentas::ponte() {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        return;
+    }
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| { if let Some(j) = app.get_webview_window("main") { let _ = j.unminimize(); let _ = j.set_focus(); } }))
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(j) = app.get_webview_window("main") {
+                let _ = j.unminimize();
+                let _ = j.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("arquivo", saida::arquivo)
         .setup(|app| {
-            let raiz = std::env::var_os("CONCAT_DADOS").map(PathBuf::from).map_or_else(|| app.path().app_data_dir(), Ok)?;
+            let raiz = std::env::var_os("CONCAT_DADOS")
+                .map(PathBuf::from)
+                .map_or_else(|| app.path().app_data_dir(), Ok)?;
             std::fs::create_dir_all(raiz.join("conversas"))?;
-            let e = Estado::ler(&raiz); let vivas: Vec<String> = e.threads.iter().filter(|t| marca(&raiz, &t.id).exists()).map(|t| t.id.clone()).collect();
-            app.manage(App { estado: Mutex::new(e), quadro: Mutex::new(quadro::Quadro::ler(&raiz)), raiz, abertas: Mutex::default(), vez: Mutex::new(0) });
-            app.manage(terminal::Terminais::default()); app.manage(vigia::Vigia::default()); app.manage(quadro::Lembretes::default()); app.manage(navegador::Navegadores::default()); app.manage(ferramentas::Perguntas::default());
-            let h = app.handle(); ferramentas::atender(h)?; quadro::vigiar(h.clone()); if let Err(m) = atalhos(h) { eprintln!("{m}"); }
-            for t in vivas { religar(h.clone(), t); }
+            let e = Estado::ler(&raiz);
+            let vivas: Vec<String> = e
+                .threads
+                .iter()
+                .filter(|t| marca(&raiz, &t.id).exists())
+                .map(|t| t.id.clone())
+                .collect();
+            app.manage(App {
+                estado: Mutex::new(e),
+                quadro: Mutex::new(quadro::Quadro::ler(&raiz)),
+                raiz,
+                abertas: Mutex::default(),
+                vez: Mutex::new(0),
+            });
+            app.manage(terminal::Terminais::default());
+            app.manage(vigia::Vigia::default());
+            app.manage(quadro::Lembretes::default());
+            app.manage(navegador::Navegadores::default());
+            app.manage(ferramentas::Perguntas::default());
+            let h = app.handle();
+            ferramentas::atender(h)?;
+            quadro::vigiar(h.clone());
+            if let Err(m) = atalhos(h) {
+                eprintln!("{m}");
+            }
+            for t in vivas {
+                religar(h.clone(), t);
+            }
             Ok(())
         })
         .on_window_event(|j, e| {
             // Fechar a janela principal fecha o app, mesmo com a caixinha de anotar escondida.
-            if let tauri::WindowEvent::Destroyed = e { if j.label() == "main" { j.app_handle().exit(0); } }
-            if let tauri::WindowEvent::Focused(false) = e { if j.label() == "captura" { let _ = j.hide(); } }
+            if let tauri::WindowEvent::Destroyed = e {
+                if j.label() == "main" {
+                    j.app_handle().exit(0);
+                }
+            }
+            if let tauri::WindowEvent::Focused(false) = e {
+                if j.label() == "captura" {
+                    let _ = j.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
-            estado, sincronizar_contas, historico, abrir_projeto, renomear_projeto, tirar_projeto, maquinas, pastas_da_maquina,
-            novo_oficio, mudar_oficio, tirar_oficio, nova_thread, mudar_thread, tirar_thread, dizer, responder, parar,
-            mudar_tema, mudar_troca, mudar_gosto, versao_do_app, usar_conta, selecionar_conta_ativa, nova_conta, conectar_conta, renomear_conta, remover_conta,
-            projeto::projeto, vigia::vigiar, terminal::interpretadores, terminal::terminal_abrir, terminal::terminal_escrever, terminal::terminal_medir, terminal::terminal_fechar,
-            quadro::quadro, quadro::quadro_entender, quadro::quadro_anotar, quadro::quadro_mover, quadro::quadro_mudar, quadro::quadro_tirar, quadro::quadro_adiar, quadro::quadro_colunas,
-            banco::banco_consultar, banco::banco_tabelas, banco::banco_senha, ferramentas::responder_pergunta, ferramentas::decidir_proposta,
-            navegador::navegador_ver, navegador::navegador_largar, navegador::navegador_ir, navegador::navegador_mao, navegador::navegador_passos, navegador::navegador_teste, navegador::navegador_fechar,
-            saida::exportar, saida::fazer_pdf
+            estado,
+            sincronizar_contas,
+            historico,
+            abrir_projeto,
+            renomear_projeto,
+            tirar_projeto,
+            maquinas,
+            pastas_da_maquina,
+            novo_oficio,
+            mudar_oficio,
+            tirar_oficio,
+            nova_thread,
+            mudar_thread,
+            tirar_thread,
+            dizer,
+            responder,
+            parar,
+            mudar_tema,
+            mudar_troca,
+            mudar_gosto,
+            versao_do_app,
+            usar_conta,
+            selecionar_conta_ativa,
+            nova_conta,
+            conectar_conta,
+            renomear_conta,
+            remover_conta,
+            projeto::projeto,
+            vigia::vigiar,
+            terminal::interpretadores,
+            terminal::terminal_abrir,
+            terminal::terminal_escrever,
+            terminal::terminal_medir,
+            terminal::terminal_fechar,
+            quadro::quadro,
+            quadro::quadro_entender,
+            quadro::quadro_anotar,
+            quadro::quadro_mover,
+            quadro::quadro_mudar,
+            quadro::quadro_tirar,
+            quadro::quadro_adiar,
+            quadro::quadro_colunas,
+            banco::banco_consultar,
+            banco::banco_tabelas,
+            banco::banco_senha,
+            ferramentas::responder_pergunta,
+            ferramentas::decidir_proposta,
+            navegador::navegador_ver,
+            navegador::navegador_largar,
+            navegador::navegador_ir,
+            navegador::navegador_mao,
+            navegador::navegador_passos,
+            navegador::navegador_teste,
+            navegador::navegador_fechar,
+            saida::exportar,
+            saida::fazer_pdf
         ])
-        .build(tauri::generate_context!()).expect("o app nao abriu")
-        .run(|app, e| if let tauri::RunEvent::Exit = e { app.state::<App>().abertas.lock().unwrap().clear(); app.state::<terminal::Terminais>().fechar_tudo(); app.state::<navegador::Navegadores>().fechar_tudo(); });
+        .build(tauri::generate_context!())
+        .expect("o app nao abriu")
+        .run(|app, e| {
+            if let tauri::RunEvent::Exit = e {
+                app.state::<App>().abertas.lock().unwrap().clear();
+                app.state::<terminal::Terminais>().fechar_tudo();
+                app.state::<navegador::Navegadores>().fechar_tudo();
+            }
+        });
 }

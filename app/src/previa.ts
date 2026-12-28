@@ -1,11 +1,54 @@
 // Um projeto de mentira, para ver e fotografar o app no navegador comum. O app de verdade nunca carrega este arquivo.
-import { AGENTES, type Cartao, type Coluna, type Conta, type Estado, type Evento, type Linha, type Mudanca, type Oficio, type PedidoGh, type Spec, type Thread, type Versao } from './ponte';
+import {
+  AGENTES,
+  type Cartao,
+  type Coluna,
+  type Conta,
+  type Estado,
+  type Evento,
+  type Linha,
+  type Mudanca,
+  type Oficio,
+  type PedidoGh,
+  type Spec,
+  type Thread,
+  type Versao,
+} from './ponte';
 import { paleta, PRONTOS } from '../../tema/nucleo.js';
 import { trechos } from './codigo/diferenca';
 import { tipoMime } from './Miniatura';
 
-const agora = Math.floor(Date.now() / 1000), conta = (id: string, agente: Conta['agente'], email: string | null, usado: number | null, o: Partial<Conta> = {}): Conta => ({ id, agente, nome: email ?? 'Padrão do sistema', email, organizacao: null, plano: email ? 'Pro' : null, padrao: id === agente, conectada: !!email, volta: null, usado, ...o });
-const of = (id: string, nome: string, papel: string, gato: number, agente: Oficio['agente'] = 'claude'): Oficio => ({ id, projeto: 'p1', nome, papel, gato, agente, orquestra: id === 'orq' }), th = (id: string, oficio: string, nome: string, arquivo: string | null, agente: Thread['agente'] = 'claude', origem: string | null = 'torq'): Thread => ({ id, projeto: 'p1', oficio, nome, arquivo, agente, origem, conta: agente === 'claude' ? 'claude-2' : agente });
+const agora = Math.floor(Date.now() / 1000),
+  conta = (id: string, agente: Conta['agente'], email: string | null, usado: number | null, o: Partial<Conta> = {}): Conta => ({
+    id,
+    agente,
+    nome: email ?? 'Padrão do sistema',
+    email,
+    organizacao: null,
+    plano: email ? 'Pro' : null,
+    padrao: id === agente,
+    conectada: !!email,
+    volta: null,
+    usado,
+    ...o,
+  });
+const of = (id: string, nome: string, papel: string, gato: number, agente: Oficio['agente'] = 'claude'): Oficio => ({
+    id,
+    projeto: 'p1',
+    nome,
+    papel,
+    gato,
+    agente,
+    orquestra: id === 'orq',
+  }),
+  th = (
+    id: string,
+    oficio: string,
+    nome: string,
+    arquivo: string | null,
+    agente: Thread['agente'] = 'claude',
+    origem: string | null = 'torq',
+  ): Thread => ({ id, projeto: 'p1', oficio, nome, arquivo, agente, origem, conta: agente === 'claude' ? 'claude-2' : agente });
 const FRETE = `import type { Pedido, Regiao } from "./tipos";
 import { tabela } from "./tabela";
 
@@ -33,79 +76,844 @@ export async function calcularFrete(pedido: Pedido, regiao: Regiao) {
 }
 `;
 const arquivos: Record<string, string> = {
-  'src/frete/frete.ts': FRETE, 'src/frete/frete.test.ts': `import test from "node:test";\nimport assert from "node:assert/strict";\nimport { calcularFrete } from "./frete.ts";\n\nconst SP = { uf: "SP" };\n\ntest("libera no valor exato do limite", async () => {\n  const pedido = { subtotal: 19900, desconto: 0, peso: 1200 };\n  assert.equal(await calcularFrete(pedido, SP), 0);\n});\n`,
-  'src/frete/cupom.ts': `export const aplicarCupom = (subtotal: number, cupom?: { valor: number }) =>\n  Math.max(0, subtotal - (cupom?.valor ?? 0));\n`, 'src/frete/tabela.ts': `import type { Regiao } from "./tipos";\n\nexport const tabela = {\n  async buscar(regiao: Regiao, peso: number) {\n    return peso > 0 && regiao.uf ? { valor: 1900 } : null;\n  },\n};\n`, 'src/frete/tipos.ts': `export type Regiao = { uf: string };\nexport type Pedido = {\n  subtotal: number;\n  desconto: number;\n  peso: number;\n  retirada?: boolean;\n  status?: "aberto" | "cancelado";\n};\n`, 'src/index.ts': `export { calcularFrete } from "./frete/frete";\n`,
-  'package.json': JSON.stringify({ name: 'entregas-api', scripts: { build: 'tsc', test: 'node --test', deploy: 'node deploy.js' } }, null, 2), 'README.md': '# Entregas API\n\nCalcula o frete de cada pedido.\n', 'docs/notas.md': '# Notas da versão 2.4.1\n\nFrete grátis agora vale para quem chega **exatamente** no limite.\n\n- Cupom entra antes da conta\n- Pedido cancelado não cobra\n\n| Região | Prazo |\n|---|---|\n| Sudeste | 2 dias |\n| Norte | 6 dias |\n',
-  'dados/pedidos.csv': 'mes,regiao,pedidos,frete\nago,Sudeste,812,15230.50\nago,Sul,340,7120.00\nset,Sudeste,901,16880.10\nset,Sul,372,7704.90\nout,Sudeste,1043,18950.00\nout,Sul,418,8610.30\nnov,Sudeste,1310,22400.75\nnov,Sul,520,10220.00\n', 'dados/custos.csv': 'item,quantidade,valor,total\nCaixa pequena,1200,1.35,=B2*C2\nCaixa grande,430,2.80,=B3*C3\nFita,90,6.10,=B4*C4\nTotal,=SUM(B2:B4),,=SUM(D2:D4)\n', 'atendimento.csv': 'id,nome,assunto,mensagem\n101,Marina,Cobraram frete com 199 reais,"Oi! Meu pedido deu R$ 199,00 e cobrou frete. Não era grátis a partir desse valor?"\n102,Rafael,Prazo para o Norte,Quantos dias demora para chegar em Belém?\n103,Lúcia,Trocar endereço,Mudei de casa e o pedido já saiu. Dá para trocar?\n',
-  '.concat/painel.json': JSON.stringify({ blocos: [{ titulo: 'Pedidos desde agosto', tipo: 'numero', csv: 'dados/pedidos.csv', y: 'pedidos', conta: 'soma' }, { titulo: 'Frete cobrado', tipo: 'numero', csv: 'dados/pedidos.csv', y: 'frete', conta: 'soma' }, { titulo: 'Pedidos por mês', tipo: 'barras', csv: 'dados/pedidos.csv', x: 'mes', y: 'pedidos', conta: 'soma' }, { titulo: 'Frete por mês', tipo: 'linha', csv: 'dados/pedidos.csv', x: 'mes', y: 'frete', conta: 'soma' }] }),
+  'src/frete/frete.ts': FRETE,
+  'src/frete/frete.test.ts': `import test from "node:test";\nimport assert from "node:assert/strict";\nimport { calcularFrete } from "./frete.ts";\n\nconst SP = { uf: "SP" };\n\ntest("libera no valor exato do limite", async () => {\n  const pedido = { subtotal: 19900, desconto: 0, peso: 1200 };\n  assert.equal(await calcularFrete(pedido, SP), 0);\n});\n`,
+  'src/frete/cupom.ts': `export const aplicarCupom = (subtotal: number, cupom?: { valor: number }) =>\n  Math.max(0, subtotal - (cupom?.valor ?? 0));\n`,
+  'src/frete/tabela.ts': `import type { Regiao } from "./tipos";\n\nexport const tabela = {\n  async buscar(regiao: Regiao, peso: number) {\n    return peso > 0 && regiao.uf ? { valor: 1900 } : null;\n  },\n};\n`,
+  'src/frete/tipos.ts': `export type Regiao = { uf: string };\nexport type Pedido = {\n  subtotal: number;\n  desconto: number;\n  peso: number;\n  retirada?: boolean;\n  status?: "aberto" | "cancelado";\n};\n`,
+  'src/index.ts': `export { calcularFrete } from "./frete/frete";\n`,
+  'package.json': JSON.stringify(
+    { name: 'entregas-api', scripts: { build: 'tsc', test: 'node --test', deploy: 'node deploy.js' } },
+    null,
+    2,
+  ),
+  'README.md': '# Entregas API\n\nCalcula o frete de cada pedido.\n',
+  'docs/notas.md':
+    '# Notas da versão 2.4.1\n\nFrete grátis agora vale para quem chega **exatamente** no limite.\n\n- Cupom entra antes da conta\n- Pedido cancelado não cobra\n\n| Região | Prazo |\n|---|---|\n| Sudeste | 2 dias |\n| Norte | 6 dias |\n',
+  'dados/pedidos.csv':
+    'mes,regiao,pedidos,frete\nago,Sudeste,812,15230.50\nago,Sul,340,7120.00\nset,Sudeste,901,16880.10\nset,Sul,372,7704.90\nout,Sudeste,1043,18950.00\nout,Sul,418,8610.30\nnov,Sudeste,1310,22400.75\nnov,Sul,520,10220.00\n',
+  'dados/custos.csv':
+    'item,quantidade,valor,total\nCaixa pequena,1200,1.35,=B2*C2\nCaixa grande,430,2.80,=B3*C3\nFita,90,6.10,=B4*C4\nTotal,=SUM(B2:B4),,=SUM(D2:D4)\n',
+  'atendimento.csv':
+    'id,nome,assunto,mensagem\n101,Marina,Cobraram frete com 199 reais,"Oi! Meu pedido deu R$ 199,00 e cobrou frete. Não era grátis a partir desse valor?"\n102,Rafael,Prazo para o Norte,Quantos dias demora para chegar em Belém?\n103,Lúcia,Trocar endereço,Mudei de casa e o pedido já saiu. Dá para trocar?\n',
+  '.concat/painel.json': JSON.stringify({
+    blocos: [
+      { titulo: 'Pedidos desde agosto', tipo: 'numero', csv: 'dados/pedidos.csv', y: 'pedidos', conta: 'soma' },
+      { titulo: 'Frete cobrado', tipo: 'numero', csv: 'dados/pedidos.csv', y: 'frete', conta: 'soma' },
+      { titulo: 'Pedidos por mês', tipo: 'barras', csv: 'dados/pedidos.csv', x: 'mes', y: 'pedidos', conta: 'soma' },
+      { titulo: 'Frete por mês', tipo: 'linha', csv: 'dados/pedidos.csv', x: 'mes', y: 'frete', conta: 'soma' },
+    ],
+  }),
 };
 // As amostras usam as cores do Índigo, o tema de fábrica.
 const K: Record<string, string> = { ...(paleta(PRONTOS[0]) as unknown as Record<string, string>), cor: PRONTOS[0].cor, c2: PRONTOS[0].c2 };
-const T = (texto: string, x: number, y: number, w: number, h: number, tamanho: number, o: object = {}) => ({ tipo: 'texto', texto, x, y, w, h, tamanho, cor: K.tx, ...o }), F = (forma: string, x: number, y: number, w: number, h: number, fundo: string, o: object = {}) => ({ tipo: 'forma', forma, x, y, w, h, fundo, ...o });
-arquivos['midia/novidade.slides.json'] = JSON.stringify({ tipo: 'concat/slides', w: 1280, h: 720, fundo: K.bg, slides: [{ itens: [F('retangulo', 80, 232, 96, 12, K.cor), T('Frete grátis de verdade', 80, 272, 1040, 104, 88, { peso: 700, entrelinha: 1.05 }), T('O que muda na versão 2.4.1', 80, 392, 900, 42, 32, { cor: K.mu })], notas: 'Abrir com o caso do pedido de 199 reais.' }, { itens: [T('O que muda', 80, 72, 1120, 64, 52, { peso: 700 }), T('- Quem chega no limite não paga\n- Cupom entra antes da conta\n- Pedido cancelado não cobra', 80, 190, 1120, 260, 36, { entrelinha: 1.6 })] }, { itens: [T('+18%', 80, 180, 1120, 270, 240, { peso: 700, cor: K.c2, entrelinha: 1.05 }), T('pedidos fechados no mês de teste', 80, 480, 1000, 48, 38)] }] });
-arquivos['midia/post.imagem.json'] = JSON.stringify({ tipo: 'concat/imagem', w: 1080, h: 1080, fundo: K.cd, itens: [F('elipse', 560, -160, 760, 760, K.cor, { nome: 'Bola' }), F('elipse', 700, 640, 520, 520, K.c2, { nome: 'Bola laranja' }), T('Frete grátis\na partir de\nR$ 199', 90, 360, 860, 400, 124, { peso: 700, entrelinha: 1.05 }), F('retangulo', 90, 850, 330, 92, K.ac, { nome: 'Botão', raio: 8 }), T('Comprar', 90, 850, 330, 92, 42, { peso: 700, cor: K.ao, alinha: 'center', vertical: 'meio' })] });
-arquivos['midia/novidade.video.json'] = JSON.stringify({ tipo: 'concat/video', w: 1920, h: 1080, fps: 30, fundo: K.bg, trilhas: [{ clipes: [{ de: 0.4, dura: 3.6, entra: 'sobe', sai: 'aparece', item: T('Frete grátis agora vale no limite', 160, 430, 1500, 230, 120, { peso: 700, entrelinha: 1.05 }) }, { de: 4.2, dura: 3.8, entra: 'cresce', item: T('Compre a partir de R$ 199', 160, 480, 1600, 130, 110, { peso: 700 }) }] }, { clipes: [{ de: 0, dura: 4.1, entra: 'desliza', item: F('elipse', 1180, 200, 900, 900, K.cor) }, { de: 4.1, dura: 3.9, item: F('elipse', 1300, -200, 900, 900, K.c2) }] }] });
+const T = (texto: string, x: number, y: number, w: number, h: number, tamanho: number, o: object = {}) => ({
+    tipo: 'texto',
+    texto,
+    x,
+    y,
+    w,
+    h,
+    tamanho,
+    cor: K.tx,
+    ...o,
+  }),
+  F = (forma: string, x: number, y: number, w: number, h: number, fundo: string, o: object = {}) => ({
+    tipo: 'forma',
+    forma,
+    x,
+    y,
+    w,
+    h,
+    fundo,
+    ...o,
+  });
+arquivos['midia/novidade.slides.json'] = JSON.stringify({
+  tipo: 'concat/slides',
+  w: 1280,
+  h: 720,
+  fundo: K.bg,
+  slides: [
+    {
+      itens: [
+        F('retangulo', 80, 232, 96, 12, K.cor),
+        T('Frete grátis de verdade', 80, 272, 1040, 104, 88, { peso: 700, entrelinha: 1.05 }),
+        T('O que muda na versão 2.4.1', 80, 392, 900, 42, 32, { cor: K.mu }),
+      ],
+      notas: 'Abrir com o caso do pedido de 199 reais.',
+    },
+    {
+      itens: [
+        T('O que muda', 80, 72, 1120, 64, 52, { peso: 700 }),
+        T('- Quem chega no limite não paga\n- Cupom entra antes da conta\n- Pedido cancelado não cobra', 80, 190, 1120, 260, 36, {
+          entrelinha: 1.6,
+        }),
+      ],
+    },
+    {
+      itens: [
+        T('+18%', 80, 180, 1120, 270, 240, { peso: 700, cor: K.c2, entrelinha: 1.05 }),
+        T('pedidos fechados no mês de teste', 80, 480, 1000, 48, 38),
+      ],
+    },
+  ],
+});
+arquivos['midia/post.imagem.json'] = JSON.stringify({
+  tipo: 'concat/imagem',
+  w: 1080,
+  h: 1080,
+  fundo: K.cd,
+  itens: [
+    F('elipse', 560, -160, 760, 760, K.cor, { nome: 'Bola' }),
+    F('elipse', 700, 640, 520, 520, K.c2, { nome: 'Bola laranja' }),
+    T('Frete grátis\na partir de\nR$ 199', 90, 360, 860, 400, 124, { peso: 700, entrelinha: 1.05 }),
+    F('retangulo', 90, 850, 330, 92, K.ac, { nome: 'Botão', raio: 8 }),
+    T('Comprar', 90, 850, 330, 92, 42, { peso: 700, cor: K.ao, alinha: 'center', vertical: 'meio' }),
+  ],
+});
+arquivos['midia/novidade.video.json'] = JSON.stringify({
+  tipo: 'concat/video',
+  w: 1920,
+  h: 1080,
+  fps: 30,
+  fundo: K.bg,
+  trilhas: [
+    {
+      clipes: [
+        {
+          de: 0.4,
+          dura: 3.6,
+          entra: 'sobe',
+          sai: 'aparece',
+          item: T('Frete grátis agora vale no limite', 160, 430, 1500, 230, 120, { peso: 700, entrelinha: 1.05 }),
+        },
+        { de: 4.2, dura: 3.8, entra: 'cresce', item: T('Compre a partir de R$ 199', 160, 480, 1600, 130, 110, { peso: 700 }) },
+      ],
+    },
+    {
+      clipes: [
+        { de: 0, dura: 4.1, entra: 'desliza', item: F('elipse', 1180, 200, 900, 900, K.cor) },
+        { de: 4.1, dura: 3.9, item: F('elipse', 1300, -200, 900, 900, K.c2) },
+      ],
+    },
+  ],
+});
 const base: Record<string, string> = { ...arquivos, 'src/frete/cupom.ts': arquivos['src/frete/cupom.ts'].replace('Math.max(0, ', '(') };
 const estado: Estado = {
-  projetos: [{ id: 'p1', nome: 'Entregas API', pasta: 'entregas-api' }, { id: 'p2', nome: 'Central de ajuda', pasta: '/srv/ajuda', maquina: 'deploy@vps.exemplo.com' }],
-  oficios: [of('orq', 'Orquestrador', '', 0), of('back', 'Back-end', 'Cuida das regras e da API', 3), of('teste', 'Testes', 'Escreve testes e testa telas', 12, 'codex'), of('doc', 'Documentação', 'Escreve as notas da versão', 8, 'gemini'), { ...of('orq2', 'Orquestrador', '', 0), projeto: 'p2', orquestra: true }],
-  threads: [th('torq', 'orq', 'Orquestrador', null, 'claude', null), th('t1', 'back', 'Frete grátis não aplica', 'src/frete/frete.ts'), th('t2', 'teste', 'Testes do frete', 'src/frete/frete.test.ts', 'codex'), th('t3', 'doc', 'Notas da 2.4.1', 'docs/notas.md', 'gemini')],
-  contas: [conta('claude', 'claude', 'pessoa@exemplo.com', 100, { organizacao: 'Equipe Principal', volta: agora + 780 }), conta('claude-2', 'claude', 'trabalho@exemplo.com', 17, { organizacao: 'Estúdio Exemplo' }), conta('claude-3', 'claude', 'reserva@exemplo.com', null, { plano: null }), conta('codex', 'codex', 'pessoa@exemplo.com', 41), conta('antigravity', 'antigravity', 'pessoa@exemplo.com', 5), conta('gemini', 'gemini', 'pessoa@exemplo.com', 28), conta('opencode', 'opencode', null, null)],
-  ativas: { claude: 'claude-2', codex: 'codex', antigravity: 'antigravity', gemini: 'gemini', opencode: 'opencode' }, tema: null, trocar: true, tem: { claude: true, codex: true, gemini: true, antigravity: true, opencode: false },
-  gosto: { bancos: { p1: [{ id: 'b1', nome: 'Homologação', tipo: 'postgres', onde: 'leitura@banco.exemplo:5432/entregas', escreve: false }] }, atalho: 'Ctrl+Alt+Space' },
+  projetos: [
+    { id: 'p1', nome: 'Entregas API', pasta: 'entregas-api' },
+    { id: 'p2', nome: 'Central de ajuda', pasta: '/srv/ajuda', maquina: 'deploy@vps.exemplo.com' },
+  ],
+  oficios: [
+    of('orq', 'Orquestrador', '', 0),
+    of('back', 'Back-end', 'Cuida das regras e da API', 3),
+    of('teste', 'Testes', 'Escreve testes e testa telas', 12, 'codex'),
+    of('doc', 'Documentação', 'Escreve as notas da versão', 8, 'gemini'),
+    { ...of('orq2', 'Orquestrador', '', 0), projeto: 'p2', orquestra: true },
+  ],
+  threads: [
+    th('torq', 'orq', 'Orquestrador', null, 'claude', null),
+    th('t1', 'back', 'Frete grátis não aplica', 'src/frete/frete.ts'),
+    th('t2', 'teste', 'Testes do frete', 'src/frete/frete.test.ts', 'codex'),
+    th('t3', 'doc', 'Notas da 2.4.1', 'docs/notas.md', 'gemini'),
+  ],
+  contas: [
+    conta('claude', 'claude', 'pessoa@exemplo.com', 100, { organizacao: 'Equipe Principal', volta: agora + 780 }),
+    conta('claude-2', 'claude', 'trabalho@exemplo.com', 17, { organizacao: 'Estúdio Exemplo' }),
+    conta('claude-3', 'claude', 'reserva@exemplo.com', null, { plano: null }),
+    conta('codex', 'codex', 'pessoa@exemplo.com', 41),
+    conta('antigravity', 'antigravity', 'pessoa@exemplo.com', 5),
+    conta('gemini', 'gemini', 'pessoa@exemplo.com', 28),
+    conta('opencode', 'opencode', null, null),
+  ],
+  ativas: { claude: 'claude-2', codex: 'codex', antigravity: 'antigravity', gemini: 'gemini', opencode: 'opencode' },
+  tema: null,
+  trocar: true,
+  tem: { claude: true, codex: true, gemini: true, antigravity: true, opencode: false },
+  gosto: {
+    bancos: { p1: [{ id: 'b1', nome: 'Homologação', tipo: 'postgres', onde: 'leitura@banco.exemplo:5432/entregas', escreve: false }] },
+    atalho: 'Ctrl+Alt+Space',
+  },
 };
 const linhas: Record<string, Linha[]> = {
-  torq: [{ de: 'voce', texto: 'Corrige o frete grátis e prepara a versão.' }, { de: 'agente', texto: 'O Back-end achou a causa e espera o seu aceite. Depois dele os testes passam e a versão pode subir.' }, { de: 'proposta', id: 'x1', proposta: { nome: 'Infra', papel: 'Cuida de publicar e dos servidores', titulo: 'Publicar a 2.4.1', pedido: 'Publique' } }],
-  t1: [{ de: 'voce', texto: 'Pedido de R$ 199 está pagando frete.' }, { de: 'acao', nome: 'Read', texto: 'src/frete/frete.ts' }, { de: 'acao', nome: 'Read', texto: 'src/frete/cupom.ts' }, { de: 'agente', texto: 'A regra deixava de fora quem bate exatamente o limite e ignorava o cupom. Mudei uma linha.' }],
-  t2: [{ de: 'voce', texto: 'Cobre o limite, o cupom e o cancelado.' }, { de: 'acao', nome: 'Write', texto: 'src/frete/frete.test.ts' }, { de: 'agente', texto: 'Seis testes escritos. Dois falham até a correção entrar.' }], t3: [],
+  torq: [
+    { de: 'voce', texto: 'Corrige o frete grátis e prepara a versão.' },
+    { de: 'agente', texto: 'O Back-end achou a causa e espera o seu aceite. Depois dele os testes passam e a versão pode subir.' },
+    {
+      de: 'proposta',
+      id: 'x1',
+      proposta: { nome: 'Infra', papel: 'Cuida de publicar e dos servidores', titulo: 'Publicar a 2.4.1', pedido: 'Publique' },
+    },
+  ],
+  t1: [
+    { de: 'voce', texto: 'Pedido de R$ 199 está pagando frete.' },
+    { de: 'acao', nome: 'Read', texto: 'src/frete/frete.ts' },
+    { de: 'acao', nome: 'Read', texto: 'src/frete/cupom.ts' },
+    { de: 'agente', texto: 'A regra deixava de fora quem bate exatamente o limite e ignorava o cupom. Mudei uma linha.' },
+  ],
+  t2: [
+    { de: 'voce', texto: 'Cobre o limite, o cupom e o cancelado.' },
+    { de: 'acao', nome: 'Write', texto: 'src/frete/frete.test.ts' },
+    { de: 'agente', texto: 'Seis testes escritos. Dois falham até a correção entrar.' },
+  ],
+  t3: [],
 };
-const pedidoMudar: Evento = { tipo: 'permissao', id: 'perm1', nome: 'Edit', alvo: 'src/frete/frete.ts', motivo: '', mudancas: [{ arquivo: 'src/frete/frete.ts', inteiro: null, remendo: null, trocas: [['  if (pedido.subtotal > LIMITE_FRETE_GRATIS) {', '  if (total >= LIMITE_FRETE_GRATIS) {']] }] };
-let versoes: Versao[] = [['c5', ['c4', 'b2'], 'Junta a correção do cupom', 'HEAD -> corrige-frete'], ['b2', ['b1'], 'Cupom entra antes do frete', 'cupom'], ['c4', ['c3'], 'Tabela de frete por peso', ''], ['b1', ['c3'], 'Testa cupom maior que o pedido', ''], ['c3', ['c2'], 'Publica a 2.4.0', 'tag: 2.4.0, main, origin/main'], ['c2', ['c1'], 'Retirada na loja não cobra', ''], ['c1', [], 'Primeira versão', '']].map(([id, pais, titulo, m], i) => ({ id: `${id}${'0'.repeat(38)}` as string, pais: (pais as string[]).map((p) => p + '0'.repeat(38)), autor: ['Marina', 'Rafael'][i % 2], quando: agora - 3600 * (i * 9 + 1), titulo: titulo as string, corpo: '', marcas: m ? (m as string).split(', ') : [] }));
-let escolhidos = new Set<string>(); const mudancas = (): Mudanca[] => { const r: Mudanca[] = []; for (const c of new Set([...Object.keys(arquivos), ...Object.keys(base)])) { if (arquivos[c] === base[c]) continue; r.push({ caminho: c, de: null, tipo: base[c] === undefined ? (escolhidos.has(c) ? 'A' : '?') : arquivos[c] === undefined ? 'D' : 'M', escolhido: escolhidos.has(c) }); } return r; };
-let quadro: { colunas: Coluna[]; cartoes: Cartao[] }; { const c = (id: string, titulo: string, coluna: string, o: Partial<Cartao> = {}): Cartao => ({ id, titulo, coluna, ordem: id, prazo: null, hora: null, estimativa: null, etiquetas: [], nota: '', thread: null, avisar: null, ...o }), d = (n: number) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10); quadro = { colunas: [{ id: 'a', nome: 'A fazer', tipo: 'a_fazer' }, { id: 'f', nome: 'Fazendo', tipo: 'fazendo' }, { id: 'e', nome: 'Esperando', tipo: 'outra' }, { id: 'p', nome: 'Feito', tipo: 'feito' }], cartoes: [c('1', 'Ir no dentista', 'a'), c('2', 'Responder o fornecedor do frete', 'a', { prazo: d(0), hora: '18:00:00' }), c('3', 'Fechar o relatório da semana', 'a', { prazo: d(1), hora: '09:00:00', estimativa: 60 }), c('4', 'Revisar a correção do frete', 'f', { prazo: d(0), thread: 't1' }), c('5', 'Publicar a 2.4.1', 'e', { prazo: d(0), etiquetas: ['versão'] }), c('6', 'Contar pedidos cobrados a mais', 'p', { thread: 't2' })] }; }
-const spec = (): Spec => ({ nome: 'frete-gratis', requisitos: '# Frete grátis no limite\n\nHoje quem compra exatamente o valor do limite paga frete.\n\n## 1. Cálculo\n- 1.1 Quando o total com desconto chega a R$ 199, o sistema deve cobrar frete zero.\n- 1.2 Quando o total fica abaixo de R$ 199, o sistema deve cobrar a tabela da região.\n\n## 2. Exceções\n- 2.1 Quando o pedido é cancelado, o sistema deve cobrar frete zero.\n- 2.2 Quando não há faixa para a região, o sistema deve avisar e não fechar o pedido.\n', desenho: '## O que muda\n\nA conta usa o total com desconto, não o subtotal.\n\n- `frete.ts`: compara o total com o limite\n- `cupom.ts`: desconto nunca passa do subtotal\n\n## Como testar\n\nUm teste por critério, com o número dele no nome.\n', tarefasMd: 'x', criterios: [{ id: '1.1', quando: 'o total com desconto chega a R$ 199', deve: 'cobrar frete zero' }, { id: '1.2', quando: 'o total fica abaixo de R$ 199', deve: 'cobrar a tabela da região' }, { id: '2.1', quando: 'o pedido é cancelado', deve: 'cobrar frete zero' }, { id: '2.2', quando: 'não há faixa para a região', deve: 'avisar e não fechar o pedido' }], tarefas: [{ id: '1', texto: 'Usar o total com desconto na conta', feita: true, opcional: false, cobre: ['1.1', '1.2'], depende: [], arquivos: ['src/frete/frete.ts'], agente: 'Back-end' }, { id: '2', texto: 'Limitar o cupom ao valor do pedido', feita: false, opcional: false, cobre: ['1.1'], depende: ['1'], arquivos: ['src/frete/cupom.ts'], agente: 'Back-end' }, { id: '3', texto: 'Testar os quatro critérios', feita: false, opcional: false, cobre: ['1.1', '1.2', '2.1', '2.2'], depende: ['1'], arquivos: ['src/frete/frete.test.ts'], agente: 'Testes' }, { id: '4', texto: 'Escrever as notas da versão', feita: false, opcional: true, cobre: [], depende: ['2', '3'], arquivos: ['docs/notas.md'], agente: 'Documentação' }], ondas: [['2', '3'], ['4']], problemas: [], estado: { titulo: 'Frete grátis no limite', modo: 'direto', thread: 'torq' } });
-const passou = (n: string) => ({ name: n, status: 'COMPLETED', conclusion: 'SUCCESS' }), pr = (number: number, title: string, headRefName: string, o: Partial<PedidoGh> = {}): PedidoGh => ({ number, title, headRefName, baseRefName: 'main', author: { login: 'marina' }, updatedAt: new Date(Date.now() - 36e5).toISOString(), isDraft: false, reviewDecision: '', mergeable: 'MERGEABLE', statusCheckRollup: [passou('testes'), passou('tipos'), passou('build')], labels: [], state: 'OPEN', url: 'https://github.com/exemplo/entregas-api/pull/' + number, mergeStateStatus: 'CLEAN', body: 'Quem chega exatamente no limite não paga mais frete.\n\n- Compara o total com desconto\n- Cupom não passa do subtotal', additions: 14, deletions: 3, files: [{ path: 'src/frete/frete.ts', additions: 1, deletions: 1 }], comments: [{ author: { login: 'rafael' }, body: 'Testei com cupom e passou.', createdAt: new Date(Date.now() - 18e5).toISOString() }], reviews: [], ...o });
+const pedidoMudar: Evento = {
+  tipo: 'permissao',
+  id: 'perm1',
+  nome: 'Edit',
+  alvo: 'src/frete/frete.ts',
+  motivo: '',
+  mudancas: [
+    {
+      arquivo: 'src/frete/frete.ts',
+      inteiro: null,
+      remendo: null,
+      trocas: [['  if (pedido.subtotal > LIMITE_FRETE_GRATIS) {', '  if (total >= LIMITE_FRETE_GRATIS) {']],
+    },
+  ],
+};
+let versoes: Versao[] = [
+  ['c5', ['c4', 'b2'], 'Junta a correção do cupom', 'HEAD -> corrige-frete'],
+  ['b2', ['b1'], 'Cupom entra antes do frete', 'cupom'],
+  ['c4', ['c3'], 'Tabela de frete por peso', ''],
+  ['b1', ['c3'], 'Testa cupom maior que o pedido', ''],
+  ['c3', ['c2'], 'Publica a 2.4.0', 'tag: 2.4.0, main, origin/main'],
+  ['c2', ['c1'], 'Retirada na loja não cobra', ''],
+  ['c1', [], 'Primeira versão', ''],
+].map(([id, pais, titulo, m], i) => ({
+  id: `${id}${'0'.repeat(38)}` as string,
+  pais: (pais as string[]).map((p) => p + '0'.repeat(38)),
+  autor: ['Marina', 'Rafael'][i % 2],
+  quando: agora - 3600 * (i * 9 + 1),
+  titulo: titulo as string,
+  corpo: '',
+  marcas: m ? (m as string).split(', ') : [],
+}));
+let escolhidos = new Set<string>();
+const mudancas = (): Mudanca[] => {
+  const r: Mudanca[] = [];
+  for (const c of new Set([...Object.keys(arquivos), ...Object.keys(base)])) {
+    if (arquivos[c] === base[c]) continue;
+    r.push({
+      caminho: c,
+      de: null,
+      tipo: base[c] === undefined ? (escolhidos.has(c) ? 'A' : '?') : arquivos[c] === undefined ? 'D' : 'M',
+      escolhido: escolhidos.has(c),
+    });
+  }
+  return r;
+};
+let quadro: { colunas: Coluna[]; cartoes: Cartao[] };
+{
+  const c = (id: string, titulo: string, coluna: string, o: Partial<Cartao> = {}): Cartao => ({
+      id,
+      titulo,
+      coluna,
+      ordem: id,
+      prazo: null,
+      hora: null,
+      estimativa: null,
+      etiquetas: [],
+      nota: '',
+      thread: null,
+      avisar: null,
+      ...o,
+    }),
+    d = (n: number) => new Date(Date.now() + n * 864e5 - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  quadro = {
+    colunas: [
+      { id: 'a', nome: 'A fazer', tipo: 'a_fazer' },
+      { id: 'f', nome: 'Fazendo', tipo: 'fazendo' },
+      { id: 'e', nome: 'Esperando', tipo: 'outra' },
+      { id: 'p', nome: 'Feito', tipo: 'feito' },
+    ],
+    cartoes: [
+      c('1', 'Ir no dentista', 'a'),
+      c('2', 'Responder o fornecedor do frete', 'a', { prazo: d(0), hora: '18:00:00' }),
+      c('3', 'Fechar o relatório da semana', 'a', { prazo: d(1), hora: '09:00:00', estimativa: 60 }),
+      c('4', 'Revisar a correção do frete', 'f', { prazo: d(0), thread: 't1' }),
+      c('5', 'Publicar a 2.4.1', 'e', { prazo: d(0), etiquetas: ['versão'] }),
+      c('6', 'Contar pedidos cobrados a mais', 'p', { thread: 't2' }),
+    ],
+  };
+}
+const spec = (): Spec => ({
+  nome: 'frete-gratis',
+  requisitos:
+    '# Frete grátis no limite\n\nHoje quem compra exatamente o valor do limite paga frete.\n\n## 1. Cálculo\n- 1.1 Quando o total com desconto chega a R$ 199, o sistema deve cobrar frete zero.\n- 1.2 Quando o total fica abaixo de R$ 199, o sistema deve cobrar a tabela da região.\n\n## 2. Exceções\n- 2.1 Quando o pedido é cancelado, o sistema deve cobrar frete zero.\n- 2.2 Quando não há faixa para a região, o sistema deve avisar e não fechar o pedido.\n',
+  desenho:
+    '## O que muda\n\nA conta usa o total com desconto, não o subtotal.\n\n- `frete.ts`: compara o total com o limite\n- `cupom.ts`: desconto nunca passa do subtotal\n\n## Como testar\n\nUm teste por critério, com o número dele no nome.\n',
+  tarefasMd: 'x',
+  criterios: [
+    { id: '1.1', quando: 'o total com desconto chega a R$ 199', deve: 'cobrar frete zero' },
+    { id: '1.2', quando: 'o total fica abaixo de R$ 199', deve: 'cobrar a tabela da região' },
+    { id: '2.1', quando: 'o pedido é cancelado', deve: 'cobrar frete zero' },
+    { id: '2.2', quando: 'não há faixa para a região', deve: 'avisar e não fechar o pedido' },
+  ],
+  tarefas: [
+    {
+      id: '1',
+      texto: 'Usar o total com desconto na conta',
+      feita: true,
+      opcional: false,
+      cobre: ['1.1', '1.2'],
+      depende: [],
+      arquivos: ['src/frete/frete.ts'],
+      agente: 'Back-end',
+    },
+    {
+      id: '2',
+      texto: 'Limitar o cupom ao valor do pedido',
+      feita: false,
+      opcional: false,
+      cobre: ['1.1'],
+      depende: ['1'],
+      arquivos: ['src/frete/cupom.ts'],
+      agente: 'Back-end',
+    },
+    {
+      id: '3',
+      texto: 'Testar os quatro critérios',
+      feita: false,
+      opcional: false,
+      cobre: ['1.1', '1.2', '2.1', '2.2'],
+      depende: ['1'],
+      arquivos: ['src/frete/frete.test.ts'],
+      agente: 'Testes',
+    },
+    {
+      id: '4',
+      texto: 'Escrever as notas da versão',
+      feita: false,
+      opcional: true,
+      cobre: [],
+      depende: ['2', '3'],
+      arquivos: ['docs/notas.md'],
+      agente: 'Documentação',
+    },
+  ],
+  ondas: [['2', '3'], ['4']],
+  problemas: [],
+  estado: { titulo: 'Frete grátis no limite', modo: 'direto', thread: 'torq' },
+});
+const passou = (n: string) => ({ name: n, status: 'COMPLETED', conclusion: 'SUCCESS' }),
+  pr = (number: number, title: string, headRefName: string, o: Partial<PedidoGh> = {}): PedidoGh => ({
+    number,
+    title,
+    headRefName,
+    baseRefName: 'main',
+    author: { login: 'marina' },
+    updatedAt: new Date(Date.now() - 36e5).toISOString(),
+    isDraft: false,
+    reviewDecision: '',
+    mergeable: 'MERGEABLE',
+    statusCheckRollup: [passou('testes'), passou('tipos'), passou('build')],
+    labels: [],
+    state: 'OPEN',
+    url: 'https://github.com/exemplo/entregas-api/pull/' + number,
+    mergeStateStatus: 'CLEAN',
+    body: 'Quem chega exatamente no limite não paga mais frete.\n\n- Compara o total com desconto\n- Cupom não passa do subtotal',
+    additions: 14,
+    deletions: 3,
+    files: [{ path: 'src/frete/frete.ts', additions: 1, deletions: 1 }],
+    comments: [{ author: { login: 'rafael' }, body: 'Testei com cupom e passou.', createdAt: new Date(Date.now() - 18e5).toISOString() }],
+    reviews: [],
+    ...o,
+  });
 const DIF = `diff --git a/src/frete/frete.ts b/src/frete/frete.ts\n--- a/src/frete/frete.ts\n+++ b/src/frete/frete.ts\n@@ -12,7 +12,7 @@ export async function calcularFrete\n   const total = pedido.subtotal - pedido.desconto;\n \n   // frete gratis para quem chega no limite\n-  if (pedido.subtotal > LIMITE_FRETE_GRATIS) {\n+  if (total >= LIMITE_FRETE_GRATIS) {\n     return 0;\n   }\n`;
 
-const ouvintes: Record<string, ((x: unknown) => void)[]> = {}; export const ouve = (n: string, f: (x: unknown) => void) => { (ouvintes[n] ??= []).push(f); return () => { ouvintes[n] = ouvintes[n].filter((x) => x !== f); }; }; const emite = (n: string, x: unknown = null) => queueMicrotask(() => ouvintes[n]?.forEach((f) => f(x))); const copia = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
-const ev = (thread: string, evento: Evento) => emite('evento', { thread, evento }), linha = (thread: string, l: Linha) => { (linhas[thread] ??= []).push(l); emite('linha', { thread, linha: l }); }, nova = (o: Oficio, nome: string): Thread => { const t = th(`t${Date.now()}`, o.id, nome, null, o.agente, null); t.projeto = o.projeto; estado.threads.push(t); linhas[t.id] = []; emite('estado'); return t; };
-setTimeout(() => ev('t1', pedidoMudar), 30); const binarios: Record<string, string> = {};
-export const urlDe = (c: string) => { const t = tipoMime(c), b = binarios[c] ? Uint8Array.from(atob(binarios[c]), (x) => x.charCodeAt(0)) : new TextEncoder().encode(arquivos[c] ?? ''); return URL.createObjectURL(new Blob([b], { type: t })); };
+const ouvintes: Record<string, ((x: unknown) => void)[]> = {};
+export const ouve = (n: string, f: (x: unknown) => void) => {
+  (ouvintes[n] ??= []).push(f);
+  return () => {
+    ouvintes[n] = ouvintes[n].filter((x) => x !== f);
+  };
+};
+const emite = (n: string, x: unknown = null) => queueMicrotask(() => ouvintes[n]?.forEach((f) => f(x)));
+const copia = <T>(x: T): T => JSON.parse(JSON.stringify(x));
+const ev = (thread: string, evento: Evento) => emite('evento', { thread, evento }),
+  linha = (thread: string, l: Linha) => {
+    (linhas[thread] ??= []).push(l);
+    emite('linha', { thread, linha: l });
+  },
+  nova = (o: Oficio, nome: string): Thread => {
+    const t = th(`t${Date.now()}`, o.id, nome, null, o.agente, null);
+    t.projeto = o.projeto;
+    estado.threads.push(t);
+    linhas[t.id] = [];
+    emite('estado');
+    return t;
+  };
+setTimeout(() => ev('t1', pedidoMudar), 30);
+const binarios: Record<string, string> = {};
+export const urlDe = (c: string) => {
+  const t = tipoMime(c),
+    b = binarios[c] ? Uint8Array.from(atob(binarios[c]), (x) => x.charCodeAt(0)) : new TextEncoder().encode(arquivos[c] ?? '');
+  return URL.createObjectURL(new Blob([b], { type: t }));
+};
 const mexeu = (c: string, git = false) => emite('arquivos', { projeto: 'p1', caminhos: [c], git });
-const TELA_FALSA = async () => { const c = new OffscreenCanvas(1280, 800), g = c.getContext('2d')!; g.fillStyle = 'white'; g.fillRect(0, 0, 1280, 800); g.fillStyle = 'black'; g.font = '600 44px sans-serif'; g.fillText('Finalizar compra', 90, 130); g.font = '24px sans-serif'; g.fillText('Total: R$ 199,00', 90, 210); g.fillText('Frete: grátis', 90, 256); g.strokeRect(90, 310, 460, 58); g.fillText('PRIMEIRA', 110, 347); g.fillRect(90, 410, 220, 60); g.fillStyle = 'white'; g.fillText('Pagar', 165, 448); return (await c.convertToBlob({ type: 'image/jpeg' })).arrayBuffer(); };
+const TELA_FALSA = async () => {
+  const c = new OffscreenCanvas(1280, 800),
+    g = c.getContext('2d')!;
+  g.fillStyle = 'white';
+  g.fillRect(0, 0, 1280, 800);
+  g.fillStyle = 'black';
+  g.font = '600 44px sans-serif';
+  g.fillText('Finalizar compra', 90, 130);
+  g.font = '24px sans-serif';
+  g.fillText('Total: R$ 199,00', 90, 210);
+  g.fillText('Frete: grátis', 90, 256);
+  g.strokeRect(90, 310, 460, 58);
+  g.fillText('PRIMEIRA', 110, 347);
+  g.fillRect(90, 410, 220, 60);
+  g.fillStyle = 'white';
+  g.fillText('Pagar', 165, 448);
+  return (await c.convertToBlob({ type: 'image/jpeg' })).arrayBuffer();
+};
 
 const noProjeto = (p: Record<string, unknown>): unknown => {
   const c = p.caminho as string;
   switch (p.faz) {
-    case 'listar': { const d = (p.dir as string) ? `${p.dir}/` : '', m = new Map<string, boolean>(); for (const f of [...Object.keys(arquivos), ...Object.keys(binarios)]) if (f.startsWith(d)) { const r = f.slice(d.length).split('/'); m.set(r[0], r.length > 1); } if (d === '.concat/specs/') m.set('frete-gratis', true); return [...m].map(([nome, pasta]) => ({ nome, caminho: d + nome, pasta })).sort((a, b) => Number(b.pasta) - Number(a.pasta) || a.nome.localeCompare(b.nome)); }
-    case 'todos': return Object.keys(arquivos).filter((x) => !x.startsWith('.concat')).sort(); case 'ler': if (arquivos[c] === undefined) { if (binarios[c]) return { texto: null, versao: '1', tamanho: 9 }; throw `Nao achei ${c}`; } return { texto: arquivos[c], versao: String(arquivos[c].length), tamanho: arquivos[c].length }; case 'bytes': if (binarios[c]) return binarios[c]; if (arquivos[c] === undefined) throw `Nao achei ${c}`; return btoa(unescape(encodeURIComponent(arquivos[c])));
-    case 'gravar': arquivos[c] = p.texto as string; mexeu(c); return String((p.texto as string).length); case 'gravarBytes': binarios[c] = p.dados as string; mexeu(c); return '1'; case 'criar': if (!p.pasta) arquivos[c] = ''; mexeu(c); return null; case 'renomear': arquivos[p.para as string] = arquivos[p.de as string]; delete arquivos[p.de as string]; mexeu(p.para as string); return null; case 'apagar': delete arquivos[c]; mexeu(c); return null;
-    case 'buscar': { const q = (p.texto as string).toLowerCase(); return Object.entries(arquivos).flatMap(([f, t]) => t.split('\n').flatMap((l, i) => { const k = l.toLowerCase().indexOf(q); return k < 0 || !f.includes(p.so as string) ? [] : [{ caminho: f, linha: i + 1, coluna: k + 1, texto: l }]; })); }
-    case 'situacao': return { tem: true, branch: 'corrige-frete', solta: false, remota: 'origin/corrige-frete', naFrente: 2, atras: 0, mudancas: mudancas(), noMeio: null, origem: 'https://github.com/exemplo/entregas-api.git' };
-    case 'escolher': for (const x of p.caminhos as string[]) escolhidos.add(x); mexeu('', true); return null; case 'soltar': for (const x of p.caminhos as string[]) escolhidos.delete(x); mexeu('', true); return null; case 'descartar': for (const x of p.caminhos as string[]) { if (base[x] === undefined) delete arquivos[x]; else arquivos[x] = base[x]; mexeu(x, true); } return null;
-    case 'salvar': for (const x of escolhidos) { if (arquivos[x] === undefined) delete base[x]; else base[x] = arquivos[x]; } escolhidos = new Set(); versoes = [{ ...versoes[0], id: `d${Date.now()}`, pais: [versoes[0].id], titulo: p.mensagem as string, quando: agora }, ...versoes.map((v) => ({ ...v, marcas: v.marcas.filter((m) => !m.startsWith('HEAD')) }))]; mexeu('', true); return null; case 'quem': return { nome: 'Marina', email: 'marina@exemplo.com' };
-    case 'lados': return { antes: base[c] ?? null, depois: arquivos[c] ?? null }; case 'conflito': return [null, null, null]; case 'historico': return versoes; case 'arquivosDa': return [{ caminho: 'src/frete/cupom.ts', de: null, tipo: 'M', escolhido: true }]; case 'ramos': return ['corrige-frete', 'main', 'cupom', 'origin/tabela-nova'].map((nome, i) => ({ nome, atual: !i, remoto: nome.startsWith('origin/'), quando: agora, titulo: '' })); case 'guardados': return [];
-    case 'autoria': return (arquivos[c] ?? '').split('\n').map((_, i) => ({ linha: i + 1, id: 'c2', autor: 'Rafael', quando: agora - 9e5, titulo: 'Tabela de frete por peso' })); case 'ghConta': return 'marina'; case 'ghQuestoes': return [[41, 'Cobraram frete com 199 reais', 'lucia', 'Fiz um pedido de R$ 199 e o frete veio cobrado. O site diz que é grátis a partir desse valor.'], [40, 'Prazo para Manaus', 'caio', 'Quantos dias leva para chegar em Manaus?'], [38, 'Cupom não entra no pedido', 'bia', 'O cupom PRIMEIRA diz que é inválido.']].map(([number, title, login, body]) => ({ number, title, body, author: { login }, updatedAt: new Date(Date.now() - 5e6).toISOString(), labels: [], comments: [], url: '' })); case 'ghPedidos': return p.estado === 'open' ? [pr(318, 'Frete grátis no limite', 'corrige-frete'), pr(317, 'Tabela nova do Norte', 'tabela-nova', { author: { login: 'rafael' }, statusCheckRollup: [passou('tipos'), { name: 'testes', status: 'COMPLETED', conclusion: 'FAILURE' }] })] : []; case 'ghPedido': return p.numero === 318 ? pr(318, 'Frete grátis no limite', 'corrige-frete') : pr(317, 'Tabela nova do Norte', 'tabela-nova', { statusCheckRollup: [passou('tipos'), { name: 'testes', status: 'COMPLETED', conclusion: 'FAILURE' }] }); case 'ghDaBranch': return pr(318, 'Frete grátis no limite', 'corrige-frete'); case 'ghDiferenca': return DIF; case 'ghLinhas': return [{ id: 1, path: 'src/frete/frete.ts', line: 15, original_line: 15, body: 'Boa, agora o cupom conta.', user: { login: 'rafael' }, created_at: new Date().toISOString() }]; case 'ghExecucoes': return [{ databaseId: 1, name: 'testes', displayTitle: 'Frete grátis no limite', status: 'completed', conclusion: 'success', headBranch: 'corrige-frete', createdAt: new Date(Date.now() - 36e5).toISOString(), url: 'https://github.com' }]; case 'ghQuestoes': return []; case 'ghRegistro': return 'AssertionError: esperado 0, recebido 1900';
-    case 'provas': return [{ id: 'node', nome: 'Node', comando: 'node --test' }]; case 'rodarProvas': return { codigo: 1, ms: 840, saida: '', provas: [['cobra frete abaixo do limite', 1], ['libera no valor exato do limite', 0], ['cupom entra antes da conta', 0], ['retirada não cobra', 1], ['cancelado não cobra', 1], ['avisa região sem faixa', 1]].map(([nome, ok], i) => ({ nome, passou: !!ok, pulou: false, ms: 3 + i, erro: ok ? '' : 'Esperado 0, recebido 1900\n    at src/frete/frete.test.ts:9:10', arquivo: 'src/frete/frete.test.ts:9' })) }; case 'rodar': return { codigo: 0, saida: 'Pronto.\n', ms: 2100 };
-    case 'especificacoes': return [spec()]; case 'especificacao': return spec(); default: return null;
+    case 'listar': {
+      const d = (p.dir as string) ? `${p.dir}/` : '',
+        m = new Map<string, boolean>();
+      for (const f of [...Object.keys(arquivos), ...Object.keys(binarios)])
+        if (f.startsWith(d)) {
+          const r = f.slice(d.length).split('/');
+          m.set(r[0], r.length > 1);
+        }
+      if (d === '.concat/specs/') m.set('frete-gratis', true);
+      return [...m]
+        .map(([nome, pasta]) => ({ nome, caminho: d + nome, pasta }))
+        .sort((a, b) => Number(b.pasta) - Number(a.pasta) || a.nome.localeCompare(b.nome));
+    }
+    case 'todos':
+      return Object.keys(arquivos)
+        .filter((x) => !x.startsWith('.concat'))
+        .sort();
+    case 'ler':
+      if (arquivos[c] === undefined) {
+        if (binarios[c]) return { texto: null, versao: '1', tamanho: 9 };
+        throw `Nao achei ${c}`;
+      }
+      return { texto: arquivos[c], versao: String(arquivos[c].length), tamanho: arquivos[c].length };
+    case 'bytes':
+      if (binarios[c]) return binarios[c];
+      if (arquivos[c] === undefined) throw `Nao achei ${c}`;
+      return btoa(unescape(encodeURIComponent(arquivos[c])));
+    case 'gravar':
+      arquivos[c] = p.texto as string;
+      mexeu(c);
+      return String((p.texto as string).length);
+    case 'gravarBytes':
+      binarios[c] = p.dados as string;
+      mexeu(c);
+      return '1';
+    case 'criar':
+      if (!p.pasta) arquivos[c] = '';
+      mexeu(c);
+      return null;
+    case 'renomear':
+      arquivos[p.para as string] = arquivos[p.de as string];
+      delete arquivos[p.de as string];
+      mexeu(p.para as string);
+      return null;
+    case 'apagar':
+      delete arquivos[c];
+      mexeu(c);
+      return null;
+    case 'buscar': {
+      const q = (p.texto as string).toLowerCase();
+      return Object.entries(arquivos).flatMap(([f, t]) =>
+        t.split('\n').flatMap((l, i) => {
+          const k = l.toLowerCase().indexOf(q);
+          return k < 0 || !f.includes(p.so as string) ? [] : [{ caminho: f, linha: i + 1, coluna: k + 1, texto: l }];
+        }),
+      );
+    }
+    case 'situacao':
+      return {
+        tem: true,
+        branch: 'corrige-frete',
+        solta: false,
+        remota: 'origin/corrige-frete',
+        naFrente: 2,
+        atras: 0,
+        mudancas: mudancas(),
+        noMeio: null,
+        origem: 'https://github.com/exemplo/entregas-api.git',
+      };
+    case 'escolher':
+      for (const x of p.caminhos as string[]) escolhidos.add(x);
+      mexeu('', true);
+      return null;
+    case 'soltar':
+      for (const x of p.caminhos as string[]) escolhidos.delete(x);
+      mexeu('', true);
+      return null;
+    case 'descartar':
+      for (const x of p.caminhos as string[]) {
+        if (base[x] === undefined) delete arquivos[x];
+        else arquivos[x] = base[x];
+        mexeu(x, true);
+      }
+      return null;
+    case 'salvar':
+      for (const x of escolhidos) {
+        if (arquivos[x] === undefined) delete base[x];
+        else base[x] = arquivos[x];
+      }
+      escolhidos = new Set();
+      versoes = [
+        { ...versoes[0], id: `d${Date.now()}`, pais: [versoes[0].id], titulo: p.mensagem as string, quando: agora },
+        ...versoes.map((v) => ({ ...v, marcas: v.marcas.filter((m) => !m.startsWith('HEAD')) })),
+      ];
+      mexeu('', true);
+      return null;
+    case 'quem':
+      return { nome: 'Marina', email: 'marina@exemplo.com' };
+    case 'lados':
+      return { antes: base[c] ?? null, depois: arquivos[c] ?? null };
+    case 'conflito':
+      return [null, null, null];
+    case 'historico':
+      return versoes;
+    case 'arquivosDa':
+      return [{ caminho: 'src/frete/cupom.ts', de: null, tipo: 'M', escolhido: true }];
+    case 'ramos':
+      return ['corrige-frete', 'main', 'cupom', 'origin/tabela-nova'].map((nome, i) => ({
+        nome,
+        atual: !i,
+        remoto: nome.startsWith('origin/'),
+        quando: agora,
+        titulo: '',
+      }));
+    case 'guardados':
+      return [];
+    case 'autoria':
+      return (arquivos[c] ?? '')
+        .split('\n')
+        .map((_, i) => ({ linha: i + 1, id: 'c2', autor: 'Rafael', quando: agora - 9e5, titulo: 'Tabela de frete por peso' }));
+    case 'ghConta':
+      return 'marina';
+    case 'ghQuestoes':
+      return [
+        [
+          41,
+          'Cobraram frete com 199 reais',
+          'lucia',
+          'Fiz um pedido de R$ 199 e o frete veio cobrado. O site diz que é grátis a partir desse valor.',
+        ],
+        [40, 'Prazo para Manaus', 'caio', 'Quantos dias leva para chegar em Manaus?'],
+        [38, 'Cupom não entra no pedido', 'bia', 'O cupom PRIMEIRA diz que é inválido.'],
+      ].map(([number, title, login, body]) => ({
+        number,
+        title,
+        body,
+        author: { login },
+        updatedAt: new Date(Date.now() - 5e6).toISOString(),
+        labels: [],
+        comments: [],
+        url: '',
+      }));
+    case 'ghPedidos':
+      return p.estado === 'open'
+        ? [
+            pr(318, 'Frete grátis no limite', 'corrige-frete'),
+            pr(317, 'Tabela nova do Norte', 'tabela-nova', {
+              author: { login: 'rafael' },
+              statusCheckRollup: [passou('tipos'), { name: 'testes', status: 'COMPLETED', conclusion: 'FAILURE' }],
+            }),
+          ]
+        : [];
+    case 'ghPedido':
+      return p.numero === 318
+        ? pr(318, 'Frete grátis no limite', 'corrige-frete')
+        : pr(317, 'Tabela nova do Norte', 'tabela-nova', {
+            statusCheckRollup: [passou('tipos'), { name: 'testes', status: 'COMPLETED', conclusion: 'FAILURE' }],
+          });
+    case 'ghDaBranch':
+      return pr(318, 'Frete grátis no limite', 'corrige-frete');
+    case 'ghDiferenca':
+      return DIF;
+    case 'ghLinhas':
+      return [
+        {
+          id: 1,
+          path: 'src/frete/frete.ts',
+          line: 15,
+          original_line: 15,
+          body: 'Boa, agora o cupom conta.',
+          user: { login: 'rafael' },
+          created_at: new Date().toISOString(),
+        },
+      ];
+    case 'ghExecucoes':
+      return [
+        {
+          databaseId: 1,
+          name: 'testes',
+          displayTitle: 'Frete grátis no limite',
+          status: 'completed',
+          conclusion: 'success',
+          headBranch: 'corrige-frete',
+          createdAt: new Date(Date.now() - 36e5).toISOString(),
+          url: 'https://github.com',
+        },
+      ];
+    case 'ghQuestoes':
+      return [];
+    case 'ghRegistro':
+      return 'AssertionError: esperado 0, recebido 1900';
+    case 'provas':
+      return [{ id: 'node', nome: 'Node', comando: 'node --test' }];
+    case 'rodarProvas':
+      return {
+        codigo: 1,
+        ms: 840,
+        saida: '',
+        provas: [
+          ['cobra frete abaixo do limite', 1],
+          ['libera no valor exato do limite', 0],
+          ['cupom entra antes da conta', 0],
+          ['retirada não cobra', 1],
+          ['cancelado não cobra', 1],
+          ['avisa região sem faixa', 1],
+        ].map(([nome, ok], i) => ({
+          nome,
+          passou: !!ok,
+          pulou: false,
+          ms: 3 + i,
+          erro: ok ? '' : 'Esperado 0, recebido 1900\n    at src/frete/frete.test.ts:9:10',
+          arquivo: 'src/frete/frete.test.ts:9',
+        })),
+      };
+    case 'rodar':
+      return { codigo: 0, saida: 'Pronto.\n', ms: 2100 };
+    case 'especificacoes':
+      return [spec()];
+    case 'especificacao':
+      return spec();
+    default:
+      return null;
   }
 };
 export const atende = async (comando: string, a: Record<string, unknown>): Promise<unknown> => {
   const t = a.thread as string;
   switch (comando) {
-    case 'projeto': return copia(noProjeto(a.pedido as Record<string, unknown>)); case 'estado': return copia(estado); case 'historico': return copia(linhas[t] ?? []); case 'quadro': return copia(quadro); case 'interpretadores': return [['PowerShell', 'pwsh'], ['Git Bash', 'bash']]; case 'maquinas': return ['vps', 'casa']; case 'pastas_da_maquina': return { aqui: (a.dir as string) || '/home', pastas: ['apps', 'site', 'dados'] };
-    case 'versao_do_app': return '0.1.0'; case 'mudar_tema': estado.tema = a.tema as Estado['tema']; return null; case 'mudar_gosto': estado.gosto = a.gosto as Estado['gosto']; return null; case 'mudar_troca': estado.trocar = a.trocar as boolean; emite('estado'); return null;
-    case 'nova_thread': return copia(nova(estado.oficios.find((o) => o.id === a.oficio)!, 'Nova conversa')); case 'novo_oficio': { const o: Oficio = { id: `o${Date.now()}`, projeto: a.projeto as string, nome: a.nome as string, papel: a.papel as string, gato: a.gato as number, agente: a.agente as Oficio['agente'], orquestra: false }; estado.oficios.push(o); return copia(nova(o, 'Nova conversa')); } case 'mudar_oficio': estado.oficios = estado.oficios.map((o) => (o.id === (a.oficio as Oficio).id ? (a.oficio as Oficio) : o)); emite('estado'); return null; case 'mudar_thread': { const x = estado.threads.find((y) => y.id === t); if (x) { if (a.nome) x.nome = a.nome as string; if (a.solto !== null) x.solto = a.solto as boolean; } emite('estado'); return null; } case 'tirar_thread': estado.threads = estado.threads.filter((x) => x.id !== t); return null;
-    case 'dizer': linha(t, { de: 'voce', texto: a.texto as string }); ev(t, { tipo: 'comecou' }); setTimeout(() => { linha(t, { de: 'agente', texto: 'Este é o projeto de exemplo. No app de verdade, o agente responde aqui.' }); ev(t, { tipo: 'fim', erro: null }); }, 700); return null;
-    case 'responder': linha(t, { de: 'resposta', sim: a.sim as boolean, texto: a.texto as string }); if (a.sim && a.id === 'perm1') { arquivos['src/frete/frete.ts'] = FRETE.replace(pedidoMudar.mudancas![0].trocas[0][0], pedidoMudar.mudancas![0].trocas[0][1]); mexeu('src/frete/frete.ts', true); } ev(t, { tipo: 'fim', erro: null }); return null;
-    case 'decidir_proposta': { linha(t, { de: 'propostaFim', id: a.id as string, sim: a.sim as boolean, conversa: null }); return null; }
-    case 'usar_conta': { const c = estado.contas.find((x) => x.id === a.contaId), x = estado.threads.find((y) => y.id === t); if (c && x) { x.agente = c.agente; x.conta = c.id; } emite('estado'); return null; } case 'selecionar_conta_ativa': { const c = estado.contas.find((x) => x.id === a.contaId); if (c) estado.ativas[c.agente] = c.id; emite('estado'); return null; }
-    case 'nova_conta': { const n = conta(`c${Date.now()}`, a.agente as Conta['agente'], `conta${estado.contas.length}@exemplo.com`, 0); estado.contas.push(n); emite('estado'); return copia(n); } case 'conectar_conta': { const c = estado.contas.find((x) => x.id === a.contaId); if (c) c.conectada = true; emite('estado'); return null; } case 'renomear_conta': { const c = estado.contas.find((x) => x.id === a.contaId); if (c) c.nome = a.nome as string; emite('estado'); return null; } case 'remover_conta': estado.contas = estado.contas.filter((x) => x.id !== a.contaId); emite('estado'); return null;
-    case 'quadro_entender': { const x = a.texto as string, h = x.match(/às (\d+)h/), e = x.match(/~(\d+)(h|min)/); return [{ titulo: x.replace(/ (hoje|amanhã|sexta|segunda|às \d+h|~\d+\w+)/g, ''), etiquetas: [], prazo: /hoje|amanhã|sexta|segunda/.test(x) ? quadro.cartoes[2].prazo : null, hora: h ? `${h[1].padStart(2, '0')}:00:00` : null, estimativa: e ? +e[1] * (e[2] === 'h' ? 60 : 1) : null, coluna: null }]; } case 'quadro_anotar': quadro.cartoes.push({ ...quadro.cartoes[0], id: String(Date.now()), titulo: a.texto as string, coluna: (a.coluna as string) ?? 'a' }); emite('quadro'); return []; case 'quadro_mover': { const c = quadro.cartoes.find((x) => x.id === a.cartao); if (c) c.coluna = a.coluna as string; emite('quadro'); return null; } case 'quadro_mudar': quadro.cartoes = quadro.cartoes.map((c) => (c.id === (a.cartao as Cartao).id ? (a.cartao as Cartao) : c)); emite('quadro'); return null; case 'quadro_tirar': quadro.cartoes = quadro.cartoes.filter((c) => c.id !== a.cartao); emite('quadro'); return null; case 'quadro_colunas': quadro.colunas = a.colunas as Coluna[]; emite('quadro'); return null;
-    case 'banco_tabelas': return { colunas: [], linhas: [['pedidos', 'id', 'integer'], ['pedidos', 'numero', 'integer'], ['pedidos', 'total', 'numeric'], ['pedidos', 'frete', 'numeric'], ['clientes', 'id', 'integer'], ['clientes', 'nome', 'text']], ms: 3 }; case 'banco_consultar': return { colunas: ['numero', 'cliente', 'total', 'frete'], linhas: Array.from({ length: 38 }, (_, i) => [84213 - i * 7, ['Marina A.', 'Rafael C.', 'Lúcia P.'][i % 3], 199, 19]), ms: 42, mudou: 38 };
-    case 'terminal_abrir': { const f = a.saida as (b: ArrayBuffer) => void; setTimeout(() => f(new TextEncoder().encode('\x1b[1mPS entregas-api>\x1b[0m npm test\r\n\r\n\x1b[32m✔\x1b[0m cobra frete abaixo do limite\r\n\x1b[31m✖\x1b[0m libera no valor exato do limite\r\n  esperado \x1b[32m0\x1b[0m, recebido \x1b[31m1900\x1b[0m\r\n\r\n4 passaram, 2 falharam\r\n\x1b[1mPS entregas-api>\x1b[0m ').buffer as ArrayBuffer), 60); return null; }
-    case 'navegador_ver': { const f = a.tela as (b: ArrayBuffer) => void; setTimeout(async () => { f(await TELA_FALSA()); emite('navegador', { projeto: 'p1', tipo: 'foi', url: 'http://localhost:3000/compra' }); emite('navegador', { projeto: 'p1', tipo: 'ponteiro', quem: 'teste', x: 320, y: 340, diz: 'Pondo o cupom PRIMEIRA', clica: true }); }, 80); return true; } case 'navegador_passos': return [{ faz: 'abrir', papel: '', nome: '', valor: 'http://localhost:3000/compra', diz: 'Abrindo a compra' }, { faz: 'escrever', papel: 'textbox', nome: 'Cupom', valor: 'PRIMEIRA', diz: 'Pondo o cupom PRIMEIRA' }]; case 'navegador_teste': return '// teste\n';
-    default: return null;
+    case 'projeto':
+      return copia(noProjeto(a.pedido as Record<string, unknown>));
+    case 'estado':
+      return copia(estado);
+    case 'historico':
+      return copia(linhas[t] ?? []);
+    case 'quadro':
+      return copia(quadro);
+    case 'interpretadores':
+      return [
+        ['PowerShell', 'pwsh'],
+        ['Git Bash', 'bash'],
+      ];
+    case 'maquinas':
+      return ['vps', 'casa'];
+    case 'pastas_da_maquina':
+      return { aqui: (a.dir as string) || '/home', pastas: ['apps', 'site', 'dados'] };
+    case 'versao_do_app':
+      return '0.1.0';
+    case 'mudar_tema':
+      estado.tema = a.tema as Estado['tema'];
+      return null;
+    case 'mudar_gosto':
+      estado.gosto = a.gosto as Estado['gosto'];
+      return null;
+    case 'mudar_troca':
+      estado.trocar = a.trocar as boolean;
+      emite('estado');
+      return null;
+    case 'nova_thread':
+      return copia(
+        nova(
+          estado.oficios.find((o) => o.id === a.oficio)!,
+          'Nova conversa',
+        ),
+      );
+    case 'novo_oficio': {
+      const o: Oficio = {
+        id: `o${Date.now()}`,
+        projeto: a.projeto as string,
+        nome: a.nome as string,
+        papel: a.papel as string,
+        gato: a.gato as number,
+        agente: a.agente as Oficio['agente'],
+        orquestra: false,
+      };
+      estado.oficios.push(o);
+      return copia(nova(o, 'Nova conversa'));
+    }
+    case 'mudar_oficio':
+      estado.oficios = estado.oficios.map((o) => (o.id === (a.oficio as Oficio).id ? (a.oficio as Oficio) : o));
+      emite('estado');
+      return null;
+    case 'mudar_thread': {
+      const x = estado.threads.find((y) => y.id === t);
+      if (x) {
+        if (a.nome) x.nome = a.nome as string;
+        if (a.solto !== null) x.solto = a.solto as boolean;
+      }
+      emite('estado');
+      return null;
+    }
+    case 'tirar_thread':
+      estado.threads = estado.threads.filter((x) => x.id !== t);
+      return null;
+    case 'dizer':
+      linha(t, { de: 'voce', texto: a.texto as string });
+      ev(t, { tipo: 'comecou' });
+      setTimeout(() => {
+        linha(t, { de: 'agente', texto: 'Este é o projeto de exemplo. No app de verdade, o agente responde aqui.' });
+        ev(t, { tipo: 'fim', erro: null });
+      }, 700);
+      return null;
+    case 'responder':
+      linha(t, { de: 'resposta', sim: a.sim as boolean, texto: a.texto as string });
+      if (a.sim && a.id === 'perm1') {
+        arquivos['src/frete/frete.ts'] = FRETE.replace(pedidoMudar.mudancas![0].trocas[0][0], pedidoMudar.mudancas![0].trocas[0][1]);
+        mexeu('src/frete/frete.ts', true);
+      }
+      ev(t, { tipo: 'fim', erro: null });
+      return null;
+    case 'decidir_proposta': {
+      linha(t, { de: 'propostaFim', id: a.id as string, sim: a.sim as boolean, conversa: null });
+      return null;
+    }
+    case 'usar_conta': {
+      const c = estado.contas.find((x) => x.id === a.contaId),
+        x = estado.threads.find((y) => y.id === t);
+      if (c && x) {
+        x.agente = c.agente;
+        x.conta = c.id;
+      }
+      emite('estado');
+      return null;
+    }
+    case 'selecionar_conta_ativa': {
+      const c = estado.contas.find((x) => x.id === a.contaId);
+      if (c) estado.ativas[c.agente] = c.id;
+      emite('estado');
+      return null;
+    }
+    case 'nova_conta': {
+      const n = conta(`c${Date.now()}`, a.agente as Conta['agente'], `conta${estado.contas.length}@exemplo.com`, 0);
+      estado.contas.push(n);
+      emite('estado');
+      return copia(n);
+    }
+    case 'conectar_conta': {
+      const c = estado.contas.find((x) => x.id === a.contaId);
+      if (c) c.conectada = true;
+      emite('estado');
+      return null;
+    }
+    case 'renomear_conta': {
+      const c = estado.contas.find((x) => x.id === a.contaId);
+      if (c) c.nome = a.nome as string;
+      emite('estado');
+      return null;
+    }
+    case 'remover_conta':
+      estado.contas = estado.contas.filter((x) => x.id !== a.contaId);
+      emite('estado');
+      return null;
+    case 'quadro_entender': {
+      const x = a.texto as string,
+        h = x.match(/às (\d+)h/),
+        e = x.match(/~(\d+)(h|min)/);
+      return [
+        {
+          titulo: x.replace(/ (hoje|amanhã|sexta|segunda|às \d+h|~\d+\w+)/g, ''),
+          etiquetas: [],
+          prazo: /hoje|amanhã|sexta|segunda/.test(x) ? quadro.cartoes[2].prazo : null,
+          hora: h ? `${h[1].padStart(2, '0')}:00:00` : null,
+          estimativa: e ? +e[1] * (e[2] === 'h' ? 60 : 1) : null,
+          coluna: null,
+        },
+      ];
+    }
+    case 'quadro_anotar':
+      quadro.cartoes.push({ ...quadro.cartoes[0], id: String(Date.now()), titulo: a.texto as string, coluna: (a.coluna as string) ?? 'a' });
+      emite('quadro');
+      return [];
+    case 'quadro_mover': {
+      const c = quadro.cartoes.find((x) => x.id === a.cartao);
+      if (c) c.coluna = a.coluna as string;
+      emite('quadro');
+      return null;
+    }
+    case 'quadro_mudar':
+      quadro.cartoes = quadro.cartoes.map((c) => (c.id === (a.cartao as Cartao).id ? (a.cartao as Cartao) : c));
+      emite('quadro');
+      return null;
+    case 'quadro_tirar':
+      quadro.cartoes = quadro.cartoes.filter((c) => c.id !== a.cartao);
+      emite('quadro');
+      return null;
+    case 'quadro_colunas':
+      quadro.colunas = a.colunas as Coluna[];
+      emite('quadro');
+      return null;
+    case 'banco_tabelas':
+      return {
+        colunas: [],
+        linhas: [
+          ['pedidos', 'id', 'integer'],
+          ['pedidos', 'numero', 'integer'],
+          ['pedidos', 'total', 'numeric'],
+          ['pedidos', 'frete', 'numeric'],
+          ['clientes', 'id', 'integer'],
+          ['clientes', 'nome', 'text'],
+        ],
+        ms: 3,
+      };
+    case 'banco_consultar':
+      return {
+        colunas: ['numero', 'cliente', 'total', 'frete'],
+        linhas: Array.from({ length: 38 }, (_, i) => [84213 - i * 7, ['Marina A.', 'Rafael C.', 'Lúcia P.'][i % 3], 199, 19]),
+        ms: 42,
+        mudou: 38,
+      };
+    case 'terminal_abrir': {
+      const f = a.saida as (b: ArrayBuffer) => void;
+      setTimeout(
+        () =>
+          f(
+            new TextEncoder().encode(
+              '\x1b[1mPS entregas-api>\x1b[0m npm test\r\n\r\n\x1b[32m✔\x1b[0m cobra frete abaixo do limite\r\n\x1b[31m✖\x1b[0m libera no valor exato do limite\r\n  esperado \x1b[32m0\x1b[0m, recebido \x1b[31m1900\x1b[0m\r\n\r\n4 passaram, 2 falharam\r\n\x1b[1mPS entregas-api>\x1b[0m ',
+            ).buffer as ArrayBuffer,
+          ),
+        60,
+      );
+      return null;
+    }
+    case 'navegador_ver': {
+      const f = a.tela as (b: ArrayBuffer) => void;
+      setTimeout(async () => {
+        f(await TELA_FALSA());
+        emite('navegador', { projeto: 'p1', tipo: 'foi', url: 'http://localhost:3000/compra' });
+        emite('navegador', { projeto: 'p1', tipo: 'ponteiro', quem: 'teste', x: 320, y: 340, diz: 'Pondo o cupom PRIMEIRA', clica: true });
+      }, 80);
+      return true;
+    }
+    case 'navegador_passos':
+      return [
+        { faz: 'abrir', papel: '', nome: '', valor: 'http://localhost:3000/compra', diz: 'Abrindo a compra' },
+        { faz: 'escrever', papel: 'textbox', nome: 'Cupom', valor: 'PRIMEIRA', diz: 'Pondo o cupom PRIMEIRA' },
+      ];
+    case 'navegador_teste':
+      return '// teste\n';
+    default:
+      return null;
   }
 };
-void AGENTES; void trechos;
+void AGENTES;
+void trechos;

@@ -9,17 +9,25 @@
 
 As letras (Archivo, Geist, IBM Plex Sans, JetBrains Mono) vêm do Google Fonts, todas com licença OFL.
 
-## Previsto para o app
+## No app
+
+Vêm do npm e do crates.io, com versão presa no arquivo de trava. Nenhum código foi copiado para cá.
 
 | Parte | Projeto | Licença |
 |---|---|---|
-| Agentes | Claude Code e Codex, instalados pela pessoa. O Orca (MIT) serviu de referência do protocolo | dos seus donos |
-| Código | Monaco ou CodeMirror | MIT |
-| Terminal | xterm.js | MIT |
-| Git | gitoxide | MIT ou Apache 2.0 |
-| Imagem | miniPaint | MIT |
-| Vídeo | OpenCut, versão clássica | MIT |
-| Planilha | Univer | Apache 2.0 |
+| Janela | Tauri e seus plugins | MIT ou Apache 2.0 |
+| Telas | SolidJS | MIT |
+| Código | Monaco | MIT |
+| Terminal | xterm.js, portable-pty | MIT |
 | Documento | Tiptap | MIT |
+| Word | docx (gravar), mammoth (ler) | MIT, BSD de 2 cláusulas |
+| Excel e PowerPoint | fflate, para o zip | MIT |
+| Vídeo | Mediabunny | MPL 2.0, usado sem mudança |
+| Banco | rusqlite, rust-postgres | MIT |
+| Navegador do agente | tungstenite | MIT ou Apache 2.0 |
+| Senha do banco | keyring | MIT ou Apache 2.0 |
+| Agentes | Claude Code, Codex, Gemini CLI, Antigravity e OpenCode, instalados pela pessoa | dos seus donos |
+
+O Orca (MIT) serviu de referência do protocolo dos agentes e da troca de contas.
 
 Antes de trazer algo novo, confira a licença no repositório de origem e acrescente a linha aqui. GPL e "Commons Clause" não entram: as duas mudariam o que outras pessoas podem fazer com o Concat.

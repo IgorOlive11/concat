@@ -2,7 +2,11 @@
 //! O Concat nunca pede senha, token ou chave de API: tudo acontece no fluxo oficial do programa.
 use concat_motor::{Agente, achar};
 use serde_json::Value;
-use std::{fs, path::{Path, PathBuf}, process::{Command, Stdio}};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::{Command, Stdio},
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Perfil {
@@ -27,7 +31,10 @@ pub fn casa(agente: Agente) -> PathBuf {
         Agente::Antigravity => h.join(".gemini"),
         Agente::Opencode => {
             // O OpenCode segue o padrao XDG em todo sistema, inclusive no Windows.
-            std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).unwrap_or_else(|| h.join(".local").join("share")).join("opencode")
+            std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| h.join(".local").join("share"))
+                .join("opencode")
         }
     }
 }
@@ -62,7 +69,9 @@ fn limpa_chaves(c: &mut Command) {
 
 fn capitaliza_plano(s: &str) -> Option<String> {
     let limpo = s.trim();
-    if limpo.is_empty() { return None; }
+    if limpo.is_empty() {
+        return None;
+    }
     let formatado = match limpo.to_lowercase().as_str() {
         "pro" => "Pro".into(),
         "max" => "Max".into(),
@@ -122,7 +131,9 @@ fn inspeciona_claude(pasta: Option<&Path>) -> Perfil {
         let mut c = Command::new(bin);
         limpa_chaves(&mut c);
         c.args(["auth", "status", "--json"]);
-        if let Some(d) = pasta { c.env("CLAUDE_CONFIG_DIR", d); }
+        if let Some(d) = pasta {
+            c.env("CLAUDE_CONFIG_DIR", d);
+        }
         sem_janela(&mut c);
         if let Ok(out) = c.stdin(Stdio::null()).output() {
             if let Ok(v) = serde_json::from_slice::<Value>(&out.stdout) {
@@ -130,7 +141,14 @@ fn inspeciona_claude(pasta: Option<&Path>) -> Perfil {
                 let email = v["email"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from);
                 let organizacao = v["orgName"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from);
                 let plano = v["subscriptionType"].as_str().and_then(capitaliza_plano);
-                return Perfil { conectada, email, organizacao, plano, usado: None, volta: None };
+                return Perfil {
+                    conectada,
+                    email,
+                    organizacao,
+                    plano,
+                    usado: None,
+                    volta: None,
+                };
             }
         }
     }
@@ -143,22 +161,45 @@ fn inspeciona_claude_arquivos(pasta: Option<&Path>) -> Perfil {
     for arq in candidatos.iter().take(if pasta.is_some() { 1 } else { 2 }) {
         if let Some(v) = le_json(arq) {
             if let Some(conta) = v.get("oauthAccount") {
-                let email = conta["emailAddress"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from);
-                let organizacao = conta["organizationName"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from);
-                let plano = conta["billingType"].as_str().or_else(|| conta["organizationRole"].as_str()).and_then(capitaliza_plano);
+                let email = conta["emailAddress"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(String::from);
+                let organizacao = conta["organizationName"]
+                    .as_str()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(String::from);
+                let plano = conta["billingType"]
+                    .as_str()
+                    .or_else(|| conta["organizationRole"].as_str())
+                    .and_then(capitaliza_plano);
                 if email.is_some() {
-                    return Perfil { conectada: true, email, organizacao, plano, usado: None, volta: None };
+                    return Perfil {
+                        conectada: true,
+                        email,
+                        organizacao,
+                        plano,
+                        usado: None,
+                        volta: None,
+                    };
                 }
             }
         }
     }
     let cred = base.join(".credentials.json").is_file();
-    Perfil { conectada: cred, ..Default::default() }
+    Perfil {
+        conectada: cred,
+        ..Default::default()
+    }
 }
 
 fn inspeciona_codex(pasta: Option<&Path>) -> Perfil {
     let base = pasta.map(PathBuf::from).unwrap_or_else(|| casa(Agente::Codex));
-    let Some(v) = le_json(&base.join("auth.json")) else { return Perfil::default() };
+    let Some(v) = le_json(&base.join("auth.json")) else {
+        return Perfil::default();
+    };
     let id_token = v.pointer("/tokens/id_token").and_then(Value::as_str);
     let access_token = v.pointer("/tokens/access_token").and_then(Value::as_str);
     let conectada = id_token.is_some() || access_token.is_some();
@@ -167,12 +208,20 @@ fn inspeciona_codex(pasta: Option<&Path>) -> Perfil {
     if let Some(tok) = id_token {
         if let Some(p) = jwt_payload(tok) {
             email = p["email"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from);
-            plano = p.pointer("/https:~1~1api.openai.com~1auth/chatgpt_plan_type")
+            plano = p
+                .pointer("/https:~1~1api.openai.com~1auth/chatgpt_plan_type")
                 .and_then(Value::as_str)
                 .and_then(capitaliza_plano);
         }
     }
-    Perfil { conectada, email, organizacao: None, plano, usado: None, volta: None }
+    Perfil {
+        conectada,
+        email,
+        organizacao: None,
+        plano,
+        usado: None,
+        volta: None,
+    }
 }
 
 fn inspeciona_gemini(pasta: Option<&Path>) -> Perfil {
@@ -185,7 +234,14 @@ fn inspeciona_gemini(pasta: Option<&Path>) -> Perfil {
         email = v["active"].as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from);
     }
     let cred = base.join("oauth_creds.json").is_file() || email.is_some();
-    Perfil { conectada: cred, email, organizacao: None, plano: None, usado: None, volta: None }
+    Perfil {
+        conectada: cred,
+        email,
+        organizacao: None,
+        plano: None,
+        usado: None,
+        volta: None,
+    }
 }
 
 fn inspeciona_antigravity(pasta: Option<&Path>) -> Perfil {
@@ -202,9 +258,15 @@ fn inspeciona_antigravity(pasta: Option<&Path>) -> Perfil {
                         perfil.conectada = true;
                         if let Some(e) = v["email"].as_str().or_else(|| v.pointer("/account/email").and_then(Value::as_str)) {
                             let e = e.trim();
-                            if !e.is_empty() { perfil.email = Some(e.into()); }
+                            if !e.is_empty() {
+                                perfil.email = Some(e.into());
+                            }
                         }
-                        if let Some(p) = v["plan"].as_str().or_else(|| v["tier"].as_str()).or_else(|| v.pointer("/account/plan").and_then(Value::as_str)) {
+                        if let Some(p) = v["plan"]
+                            .as_str()
+                            .or_else(|| v["tier"].as_str())
+                            .or_else(|| v.pointer("/account/plan").and_then(Value::as_str))
+                        {
                             perfil.plano = capitaliza_plano(p);
                         }
                         if let Some(u) = v["usedPercent"].as_f64().or_else(|| v["used_percent"].as_f64()) {
@@ -225,7 +287,9 @@ fn inspeciona_opencode(pasta: Option<&Path>) -> Perfil {
     };
     let Some(v) = le_json(&auth) else { return Perfil::default() };
     let Some(obj) = v.as_object() else { return Perfil::default() };
-    if obj.is_empty() { return Perfil::default(); }
+    if obj.is_empty() {
+        return Perfil::default();
+    }
     let provedores: Vec<&str> = obj.keys().map(String::as_str).take(2).collect();
     Perfil {
         conectada: true,
@@ -249,19 +313,47 @@ pub fn inspecionar(agente: Agente, pasta: Option<&Path>) -> Perfil {
 
 /// O comando de login de cada agente, para rodar num terminal.
 pub fn comando_de_login(a: Agente) -> &'static [&'static str] {
-    match a { Agente::Claude => &["claude", "auth", "login", "--claudeai"], Agente::Codex => &["codex", "login"], Agente::Gemini => &["gemini"], Agente::Antigravity => &["agy", "acp", "--login"], Agente::Opencode => &["opencode", "auth", "login"] }
+    match a {
+        Agente::Claude => &["claude", "auth", "login", "--claudeai"],
+        Agente::Codex => &["codex", "login"],
+        Agente::Gemini => &["gemini"],
+        Agente::Antigravity => &["agy", "acp", "--login"],
+        Agente::Opencode => &["opencode", "auth", "login"],
+    }
 }
 
 /// O login dentro de um terminal do Concat, para os agentes que fazem perguntas antes de abrir o navegador.
 pub fn login_no_terminal(a: Agente, pasta: Option<&Path>) -> Result<portable_pty::CommandBuilder, String> {
     let bin = achar(a).ok_or_else(|| format!("Instale o {} nesta maquina antes de conectar uma conta.", a.nome()))?;
-    let mut c = portable_pty::CommandBuilder::new(bin); c.args(&comando_de_login(a)[1..]);
-    for v in ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "OPENAI_API_KEY", "CODEX_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY"] { c.env_remove(v); }
-    if let Some(d) = pasta { match a {
-        Agente::Claude => c.env("CLAUDE_CONFIG_DIR", d), Agente::Codex => c.env("CODEX_HOME", d), Agente::Gemini => c.env("GEMINI_CLI_HOME", d),
-        Agente::Antigravity => { c.arg("--app-data-dir"); c.arg(d); c.arg("--gemini-dir"); c.arg(d.join(".gemini")); }
-        Agente::Opencode => { c.env("XDG_CONFIG_HOME", d.join("config")); c.env("XDG_DATA_HOME", d.join("data")); }
-    } }
+    let mut c = portable_pty::CommandBuilder::new(bin);
+    c.args(&comando_de_login(a)[1..]);
+    for v in [
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "OPENAI_API_KEY",
+        "CODEX_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+    ] {
+        c.env_remove(v);
+    }
+    if let Some(d) = pasta {
+        match a {
+            Agente::Claude => c.env("CLAUDE_CONFIG_DIR", d),
+            Agente::Codex => c.env("CODEX_HOME", d),
+            Agente::Gemini => c.env("GEMINI_CLI_HOME", d),
+            Agente::Antigravity => {
+                c.arg("--app-data-dir");
+                c.arg(d);
+                c.arg("--gemini-dir");
+                c.arg(d.join(".gemini"));
+            }
+            Agente::Opencode => {
+                c.env("XDG_CONFIG_HOME", d.join("config"));
+                c.env("XDG_DATA_HOME", d.join("data"));
+            }
+        }
+    }
     Ok(c)
 }
 
@@ -283,15 +375,21 @@ pub fn autenticar(agente: Agente, pasta: Option<&Path>) -> Result<(), String> {
     match agente {
         Agente::Claude => {
             c.args(["auth", "login", "--claudeai"]);
-            if let Some(d) = pasta { c.env("CLAUDE_CONFIG_DIR", d); }
+            if let Some(d) = pasta {
+                c.env("CLAUDE_CONFIG_DIR", d);
+            }
         }
         Agente::Codex => {
             c.arg("login");
-            if let Some(d) = pasta { c.env("CODEX_HOME", d); }
+            if let Some(d) = pasta {
+                c.env("CODEX_HOME", d);
+            }
         }
         Agente::Gemini => {
             c.args(["-p", "Responda apenas: ok", "--output-format", "json"]);
-            if let Some(d) = pasta { c.env("GEMINI_CLI_HOME", d); }
+            if let Some(d) = pasta {
+                c.env("GEMINI_CLI_HOME", d);
+            }
         }
         Agente::Antigravity => {
             c.args(["acp", "--login"]);
@@ -310,7 +408,11 @@ pub fn autenticar(agente: Agente, pasta: Option<&Path>) -> Result<(), String> {
     let out = c.stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
-        let linha = err.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("O login nao foi concluido");
+        let linha = err
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("O login nao foi concluido");
         return Err(linha.chars().take(240).collect());
     }
     Ok(())
@@ -331,7 +433,8 @@ mod testes {
     fn le_email_e_plano_do_codex() {
         let d = temp("codex");
         // payload: {"email":"pessoa@exemplo.com","https://api.openai.com/auth":{"chatgpt_plan_type":"plus"}}
-        let payload = "eyJlbWFpbCI6InBlc3NvYUBleGVtcGxvLmNvbSIsImh0dHBzOi8vYXBpLm9wZW5haS5jb20vYXV0aCI6eyJjaGF0Z3B0X3BsYW5fdHlwZSI6InBsdXMifX0";
+        let payload =
+            "eyJlbWFpbCI6InBlc3NvYUBleGVtcGxvLmNvbSIsImh0dHBzOi8vYXBpLm9wZW5haS5jb20vYXV0aCI6eyJjaGF0Z3B0X3BsYW5fdHlwZSI6InBsdXMifX0";
         let auth = serde_json::json!({ "tokens": { "id_token": format!("a.{payload}.c") } });
         fs::write(d.join("auth.json"), auth.to_string()).unwrap();
         let p = inspeciona_codex(Some(&d));
@@ -355,7 +458,11 @@ mod testes {
     #[test]
     fn le_fallback_do_claude() {
         let d = temp("claude");
-        fs::write(d.join(".claude.json"), r#"{"oauthAccount":{"emailAddress":"dev@exemplo.com","billingType":"pro"}}"#).unwrap();
+        fs::write(
+            d.join(".claude.json"),
+            r#"{"oauthAccount":{"emailAddress":"dev@exemplo.com","billingType":"pro"}}"#,
+        )
+        .unwrap();
         let p = inspeciona_claude_arquivos(Some(&d));
         assert!(p.conectada);
         assert_eq!(p.email.as_deref(), Some("dev@exemplo.com"));

@@ -14,5 +14,7 @@ Um bug entra aqui quando podia ter sido evitado. A última coluna é a que impor
 | 008 | Tela demorava a abrir | Fundo montado junto com ela | `desempenho` abrir |
 | 009 | "Testado", mas não estava | O teste só via erro no console | Textos obrigatórios em `telas.json` |
 | 010 | Doze botões iguais para escolher algo que se vê | Toda escolha virava botão de contorno | `telas` fileira |
+| 011 | Todo código parava de abrir, com "NLS MISSING" | A palavra `constructor` achou o construtor do objeto que servia de dicionário | `monaco-ptbr.test`: dicionário de texto de fora se consulta com `Object.hasOwn` |
+| 012 | 0,125 virava 125 na planilha | "0.125" parecia um número com ponto de milhar | `formula.test`, números escritos dos dois jeitos |
 
 Vieram de projetos anteriores e já nascem barrados por regra: conta refeita a cada leitura (11 s para abrir), imagem com sorteio na geração que nunca ficava guardada, imagem baixada duas vezes, componente desmontado a cada clique e arquivo de nome fixo com um ano de cache.

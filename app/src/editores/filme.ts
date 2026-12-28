@@ -1,5 +1,18 @@
 // O documento de video, o que aparece em cada instante e a gravacao em MP4.
-import { ALL_FORMATS, AudioBufferSource, BufferTarget, CanvasSink, CanvasSource, getFirstEncodableAudioCodec, getFirstEncodableVideoCodec, Input, Mp4OutputFormat, Output, QUALITY_HIGH, UrlSource } from 'mediabunny';
+import {
+  ALL_FORMATS,
+  AudioBufferSource,
+  BufferTarget,
+  CanvasSink,
+  CanvasSource,
+  getFirstEncodableAudioCodec,
+  getFirstEncodableVideoCodec,
+  Input,
+  Mp4OutputFormat,
+  Output,
+  QUALITY_HIGH,
+  UrlSource,
+} from 'mediabunny';
 import { arrumaItem, carregaTudo, cores, endereco, novoId, pintaItem, type Item, type Quadros } from './cena';
 
 export type Efeito = 'aparece' | 'sobe' | 'desliza' | 'cresce';
@@ -20,7 +33,16 @@ export type Trilha = { id: string; clipes: Clipe[] };
 export type Filme = { tipo: 'concat/video'; w: number; h: number; fps: number; fundo: string; trilhas: Trilha[] };
 export const abreFilme = (t: string): Filme => {
   const x = t.trim() ? (JSON.parse(t) as Partial<Filme>) : {};
-  const trilhas = (x.trilhas ?? []).map((r) => ({ id: r.id ?? novoId(), clipes: (r.clipes ?? []).map((c) => ({ ...c, id: c.id ?? novoId(), de: Math.max(0, +c.de || 0), dura: Math.max(0.1, +c.dura || 3), item: c.item && arrumaItem(c.item) })) }));
+  const trilhas = (x.trilhas ?? []).map((r) => ({
+    id: r.id ?? novoId(),
+    clipes: (r.clipes ?? []).map((c) => ({
+      ...c,
+      id: c.id ?? novoId(),
+      de: Math.max(0, +c.de || 0),
+      dura: Math.max(0.1, +c.dura || 3),
+      item: c.item && arrumaItem(c.item),
+    })),
+  }));
   return { tipo: 'concat/video', w: x.w ?? 1920, h: x.h ?? 1080, fps: x.fps ?? 30, fundo: x.fundo ?? cores().fundo, trilhas };
 };
 export const duracao = (f: Filme) => Math.max(0, ...f.trilhas.flatMap((t) => t.clipes.map((c) => c.de + c.dura)));
@@ -54,11 +76,21 @@ export const nesteInstante = (c: Clipe, t: number, w: number, h: number): Item =
   return i;
 };
 /** A primeira trilha da lista fica na frente, como se ve na linha do tempo. */
-export const pintaFilme = (c: CanvasRenderingContext2D, f: Filme, t: number, projeto: string, escala: number, quadros: (c: Clipe) => ReturnType<Quadros>, fora?: string) => {
+export const pintaFilme = (
+  c: CanvasRenderingContext2D,
+  f: Filme,
+  t: number,
+  projeto: string,
+  escala: number,
+  quadros: (c: Clipe) => ReturnType<Quadros>,
+  fora?: string,
+) => {
   c.setTransform(escala, 0, 0, escala, 0, 0);
   c.fillStyle = f.fundo || 'black';
   c.fillRect(0, 0, f.w, f.h);
-  for (const r of [...f.trilhas].reverse()) for (const x of r.clipes) if (x.item && noAr(x, t) && x.item.id !== fora) pintaItem(c, nesteInstante(x, t - x.de, f.w, f.h), projeto, () => quadros(x));
+  for (const r of [...f.trilhas].reverse())
+    for (const x of r.clipes)
+      if (x.item && noAr(x, t) && x.item.id !== fora) pintaItem(c, nesteInstante(x, t - x.de, f.w, f.h), projeto, () => quadros(x));
 };
 const fonteDe = (c: Clipe) => c.som ?? (c.item?.tipo === 'video' ? c.item.src : undefined);
 const misturaSom = async (f: Filme, projeto: string) => {
@@ -66,7 +98,20 @@ const misturaSom = async (f: Filme, projeto: string) => {
   if (!clipes.length) return null;
   const mesa = new OfflineAudioContext(2, Math.max(1, Math.ceil(duracao(f) * 48000)), 48000);
   const lidos = new Map<string, Promise<AudioBuffer | null>>();
-  const le = (s: string) => { let p = lidos.get(s); if (!p) { p = (async () => { try { return await mesa.decodeAudioData(await (await fetch(await endereco(projeto, s))).arrayBuffer()); } catch { return null; } })(); lidos.set(s, p); } return p; };
+  const le = (s: string) => {
+    let p = lidos.get(s);
+    if (!p) {
+      p = (async () => {
+        try {
+          return await mesa.decodeAudioData(await (await fetch(await endereco(projeto, s))).arrayBuffer());
+        } catch {
+          return null;
+        }
+      })();
+      lidos.set(s, p);
+    }
+    return p;
+  };
   let algum = false;
   for (const c of clipes) {
     const b = await le(fonteDe(c)!);
@@ -89,7 +134,10 @@ const misturaSom = async (f: Filme, projeto: string) => {
 export const gravaFilme = async (f: Filme, projeto: string, anda: (parte: number) => void, parou: () => boolean): Promise<Uint8Array> => {
   const fim = duracao(f);
   if (!fim) throw new Error('O vídeo está vazio');
-  await carregaTudo(projeto, f.trilhas.flatMap((t) => t.clipes.flatMap((c) => c.item ?? [])));
+  await carregaTudo(
+    projeto,
+    f.trilhas.flatMap((t) => t.clipes.flatMap((c) => c.item ?? [])),
+  );
   const [w, h] = [f.w & ~1, f.h & ~1];
   const codec = await getFirstEncodableVideoCodec(['avc', 'hevc', 'vp9', 'av1'], { width: w, height: h });
   if (!codec) throw new Error('Este computador não consegue gravar vídeo');
@@ -104,12 +152,21 @@ export const gravaFilme = async (f: Filme, projeto: string, anda: (parte: number
   if (audio) saida.addAudioTrack(audio);
   await saida.start();
   const total = Math.max(1, Math.round(fim * f.fps));
-  const leitores = new Map<string, { vem: AsyncGenerator<{ canvas: HTMLCanvasElement | OffscreenCanvas } | null>; ultimo: { fonte: CanvasImageSource; w: number; h: number } | null; entrada: Input }>();
+  const leitores = new Map<
+    string,
+    {
+      vem: AsyncGenerator<{ canvas: HTMLCanvasElement | OffscreenCanvas } | null>;
+      ultimo: { fonte: CanvasImageSource; w: number; h: number } | null;
+      entrada: Input;
+    }
+  >();
   const leitor = async (x: Clipe) => {
     const entrada = new Input({ source: new UrlSource(await endereco(projeto, x.item!.src!)), formats: ALL_FORMATS });
     const trilha = await entrada.getPrimaryVideoTrack();
     if (!trilha) throw new Error(`Não consigo ler ${x.item!.src}`);
-    const tempos = function* () { for (let n = 0; n < total; n++) if (noAr(x, n / f.fps)) yield (x.corta ?? 0) + n / f.fps - x.de; };
+    const tempos = function* () {
+      for (let n = 0; n < total; n++) if (noAr(x, n / f.fps)) yield (x.corta ?? 0) + n / f.fps - x.de;
+    };
     return { vem: new CanvasSink(trilha, { poolSize: 2 }).canvasesAtTimestamps(tempos()), ultimo: null, entrada };
   };
   try {
@@ -119,7 +176,15 @@ export const gravaFilme = async (f: Filme, projeto: string, anda: (parte: number
       const t = n / f.fps;
       for (const x of f.trilhas.flatMap((r) => r.clipes)) {
         if (x.item?.tipo !== 'video' || !x.item.src) continue;
-        if (!noAr(x, t)) { const l = leitores.get(x.id); if (l) { await l.vem.return(undefined); l.entrada.dispose(); leitores.delete(x.id); } continue; }
+        if (!noAr(x, t)) {
+          const l = leitores.get(x.id);
+          if (l) {
+            await l.vem.return(undefined);
+            l.entrada.dispose();
+            leitores.delete(x.id);
+          }
+          continue;
+        }
         const l = leitores.get(x.id) ?? (await leitor(x));
         leitores.set(x.id, l);
         const q = (await l.vem.next()).value;
@@ -127,7 +192,10 @@ export const gravaFilme = async (f: Filme, projeto: string, anda: (parte: number
       }
       pintaFilme(c, { ...f, w, h }, t, projeto, 1, (x) => leitores.get(x.id)?.ultimo);
       await video.add(t, 1 / f.fps);
-      if (n % 10 === 0) { anda(n / total); await new Promise((ok) => setTimeout(ok)); }
+      if (n % 10 === 0) {
+        anda(n / total);
+        await new Promise((ok) => setTimeout(ok));
+      }
     }
     await saida.finalize();
   } catch (e) {

@@ -13,5 +13,6 @@ Um bug entra aqui quando podia ter sido evitado. A última coluna é a que impor
 | 007 | Título ilegível sobre o fundo | Véu desenhado embaixo do fundo | Olho. Falta teste: o contraste não enxerga o que o canvas pinta |
 | 008 | Tela demorava a abrir | Fundo montado junto com ela | `desempenho` abrir |
 | 009 | "Testado", mas não estava | O teste só via erro no console | Textos obrigatórios em `telas.json` |
+| 010 | Doze botões iguais para escolher algo que se vê | Toda escolha virava botão de contorno | `telas` fileira |
 
 Vieram de projetos anteriores e já nascem barrados por regra: conta refeita a cada leitura (11 s para abrir), imagem com sorteio na geração que nunca ficava guardada, imagem baixada duas vezes, componente desmontado a cada clique e arquivo de nome fixo com um ano de cache.

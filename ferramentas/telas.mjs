@@ -38,8 +38,15 @@ function examina({ escuro, textos }) {
   if (document.documentElement.scrollWidth > innerWidth + 1) achados.push({ regra: 'pagina-larga', onde: 'html', detalhe: `${document.documentElement.scrollWidth} px em ${innerWidth}` });
   const lido = document.body.innerText + [...document.querySelectorAll('input,textarea')].map((e) => '\n' + e.value).join('');
   for (const t of textos) if (!lido.includes(t)) achados.push({ regra: 'conteudo-sumiu', onde: 'tela', detalhe: `falta "${t}"` });
+  // fileira: botoes de texto iguais, so com contorno, um ao lado do outro
+  const contorno = new Map(); for (const el of document.querySelectorAll('button,a,label')) {
+    if (!visivel(el) || el.querySelector('img,svg,canvas')) continue; const s = getComputedStyle(el), r = el.getBoundingClientRect(); if (r.height > 72 || !['Top', 'Right', 'Bottom', 'Left'].every((l) => parseFloat(s[`border${l}Width`]) && s[`border${l}Style`] !== 'none')) continue;
+    contorno.set(el.parentElement, [...(contorno.get(el.parentElement) ?? []), el]);
+  }
+  for (const [pai, l] of contorno) if (l.length > 2) diz('fileira', l[0], `${l.length} botoes de contorno iguais em seguida`);
+  for (const g of document.querySelectorAll('[role=group]')) { const l = [...g.querySelectorAll('button')].filter(visivel); const linha = l.filter((b) => Math.abs(b.getBoundingClientRect().top - l[0]?.getBoundingClientRect().top) < 4).length; if (l.length > 5 && linha > 2 && l.every((b) => b.textContent.trim() && !b.querySelector('img,svg,canvas'))) diz('fileira', l[0], `${l.length} opcoes so em texto`); }
   for (const el of document.querySelectorAll('body *')) {
-    if (!visivel(el)) continue; const s = getComputedStyle(el), r = el.getBoundingClientRect(), fixo = el.closest('[data-documento],.p');
+    if (!visivel(el)) continue; const s = getComputedStyle(el), r = el.getBoundingClientRect(), fixo = el.closest('[data-documento],.p,.am');
     const texto = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim()) || (/^(input|textarea)$/.test(el.localName) && el.value && !/^(range|color|checkbox|file)$/.test(el.type));
     if (texto && !el.closest(':disabled,[aria-hidden=true]')) {
       let opaco = 1; for (let e = el; e; e = e.parentElement) opaco *= +getComputedStyle(e).opacity;
@@ -69,6 +76,12 @@ for (const tam of tamanhos) {
     erros = []; await pag.goto('about:blank'); await pag.goto(`${base}#${tela}~${encodeURIComponent(tema.nome)}`); await pag.waitForTimeout(conf.espera ?? 250); await pag.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch {} })); vistas++;
     const a = await pag.evaluate(examina, { escuro: tema.escuro, textos: conf.telas[tela] }); for (const e of erros) a.push({ regra: 'erro-no-console', onde: 'pagina', detalhe: e });
     for (const x of a) tudo.push({ tela, tema: tema.nome, tamanho: tam.join('x'), ...x });
+  }
+  // paginas inteiras, fora do app: o tema troca pelo proprio seletor
+  if (!arg('tela')) for (const [pagina, textos] of Object.entries(conf.paginas ?? {})) for (const tema of temas) {
+    erros = []; await pag.goto(base.replace(conf.pagina, pagina)); await pag.locator('#pal button', { hasText: tema.nome }).click(); await pag.waitForTimeout(500); vistas++;
+    const a = await pag.evaluate(examina, { escuro: tema.escuro, textos }); for (const e of erros) a.push({ regra: 'erro-no-console', onde: 'pagina', detalhe: e });
+    for (const x of a) tudo.push({ tela: pagina, tema: tema.nome, tamanho: tam.join('x'), ...x });
   }
   await pag.close();
 }

@@ -11,11 +11,10 @@
     "imagens": "node ferramentas/imagens.mjs",
     "fundo": "sh tema/monta.sh",
     "codigo": "node ferramentas/codigo.mjs",
-    "specs": "node ferramentas/specs.mjs",
     "test": "node --test ferramentas/*.test.mjs",
     "telas": "node ferramentas/telas.mjs",
     "desempenho": "node ferramentas/desempenho.mjs",
-    "conferir": "npm run codigo && npm run specs && npm test && npm run telas -- --rapido && npm run desempenho"
+    "conferir": "npm run codigo && npm test && npm run telas -- --rapido && npm run desempenho"
   },
   "devDependencies": {
     "@paper-design/shaders": "0.0.84",

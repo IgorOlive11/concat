@@ -1,17 +1,31 @@
 # Arquitetura
 
-Estado: proposta. Só o protótipo existe.
+| Parte | Com o quê |
+|---|---|
+| Janela | Tauri 2, com o WebView2 que o Windows já tem |
+| Telas | SolidJS, TypeScript e Vite |
+| Núcleo | Rust |
+| Agentes | Claude Code e Codex oficiais, instalados na máquina da pessoa |
+| Dados | SQLite, um arquivo na máquina |
+| Terminal | xterm.js na tela, portable-pty no núcleo |
+| Git e GitHub | git e gh da pessoa |
+| Editores | Monaco, Tiptap, Univer, miniPaint, OpenCut |
+| Fundos | Paper Shaders |
+
+## Como as partes se falam
 
 ```
-janela (Tauri 2) ── SolidJS: telas, tema, gatos
-      │ comandos com tipo
-núcleo (Rust) ───── tarefas e lembretes (SQLite), git (gitoxide), cofre do sistema
-      │ RPC local
-motor de agentes ── `orca serve`, versão fixa, sem janela
+telas (SolidJS) ── comandos e eventos do Tauri ── núcleo (Rust)
+                                                   ├─ motor ── claude (stream-json) · codex (app-server)
+                                                   ├─ spec      requisitos, desenho, tarefas em ondas
+                                                   └─ tarefas   quadro, prazo escrito como se fala
 ```
 
-- **Orca como motor, não como fork.** Usamos sessões de agente, terminais e contas dele por RPC. As telas dele ficam de fora. Risco: o RPC é interno e pode mudar, por isso a versão é fixa e só um módulo do Rust fala com ele.
-- **Custo conhecido:** `orca serve` ainda carrega o Electron. É a parte mais pesada, e a especificação 0001 mede isso antes de qualquer outra tela.
+## Decisões
+
+- **Sem o Orca por baixo.** Ele carrega o Electron, e por dentro fala direto com os programas oficiais. O núcleo faz o mesmo em Rust. O Orca (MIT) serve de referência do protocolo.
+- **Cada conta é uma pasta.** `CLAUDE_CONFIG_DIR` e `CODEX_HOME` separam os logins. O Concat nunca vê a senha nem o token.
+- **Sem chave de API.** O núcleo tira do ambiente as variáveis que fariam o Claude cobrar por uso.
 - **A tela não guarda verdade.** Ela mostra o que o núcleo diz. Fechar e abrir volta ao mesmo lugar.
-- **Editor é módulo carregado ao abrir.** Monaco, Tiptap, Univer e os outros nunca entram na abertura do app.
-- **Segredo fica no cofre do sistema.** A tela nunca recebe chave.
+- **Editor carrega só quando abre.**
+- **Todo agente trabalha com permissão.** O que ele quer fazer aparece na tela e espera, menos o que a pessoa já liberou.

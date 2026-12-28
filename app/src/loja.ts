@@ -32,8 +32,8 @@ export const [loja, muda] = createStore({
   erro: '',
   /** Recado curto do que acabou de acontecer, como o lugar onde um arquivo foi salvo. */
   aviso: '',
-  /** Endereco da versao nova, quando existe uma. */
-  nova: null as { versao: string; url: string } | null,
+  /** A versao nova: ja baixada ou nao, quanto falta (-1 parado). */
+  nova: null as { versao: string; pronta: boolean; baixando: number } | null,
   projeto: '',
   thread: '',
   tela: 'projeto' as Tela,
@@ -117,6 +117,8 @@ const ACENTO: [RegExp, string][] = [
   [/\bnumeros\b/g, 'números'],
   [/\bhifen\b/g, 'hífen'],
   [/\bacao\b/g, 'ação'],
+  [/\bcopia\b/g, 'cópia'],
+  [/\bconferencia\b/g, 'conferência'],
 ];
 export const acentua = (t: string) => ACENTO.reduce((x, [r, n]) => x.replace(r, n), t);
 export const falha = (e: unknown) => muda('erro', acentua(e instanceof Error ? e.message : String(e)));

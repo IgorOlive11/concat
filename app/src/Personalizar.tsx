@@ -1,9 +1,9 @@
 import { createEffect, createResource, createSignal, For, Show } from 'solid-js';
 import { coresFundo, CORES, paleta, PRONTOS } from '../../tema/nucleo.js';
 import { FUNDOS, vesteAmostras } from '../../tema/fundo.js';
-import { abreTela, gosto, loja, mudaGosto, tema, veste } from './loja';
-import { procura } from './novidade';
-import { pede, type Tema } from './ponte';
+import { abreTela, acentua, gosto, loja, mudaGosto, tema, veste } from './loja';
+import { modo, passo, procura } from './novidade';
+import { abreFora, pede, type Tema } from './ponte';
 import { Botao, calmo, Escolha, Interruptor, Menu, pergunta } from './partes';
 
 declare module 'solid-js' {
@@ -27,8 +27,11 @@ export default function Personalizar() {
   };
   const atualiza = async () => {
     ve('Procurando');
-    const n = await procura().catch(() => undefined);
-    ve(n === undefined ? 'Sem conexão' : n ? '' : 'Tudo em dia');
+    try {
+      ve((await procura()) ? '' : 'Tudo em dia');
+    } catch (e) {
+      ve(acentua(String(e)));
+    }
   };
   const muda = (o: Partial<Tema>) => veste({ ...tema(), name: '', ...o });
   createEffect(() => vesteAmostras(coresFundo(tema(), 0.9), !calmo));
@@ -196,12 +199,51 @@ export default function Personalizar() {
           />
         </label>
         <div class="linha">
+          <span>Atualizações</span>
+          <Escolha
+            nome="Atualizações"
+            opcoes={
+              [
+                ['sozinho', 'Automáticas'],
+                ['avisa', 'Só avisar'],
+                ['nunca', 'Desligadas'],
+              ] as const
+            }
+            valor={modo()}
+            muda={(m) => void mudaGosto({ atualiza: m })}
+          />
+        </div>
+        <div class="linha">
           <span>Concat {versao()}</span>
           <span class="acoes">
-            <span class="fraco sub">{loja.nova ? `Saiu a ${loja.nova.versao}` : vendo()}</span>
-            <Botao compacto onClick={() => void atualiza()}>
-              Procurar atualização
-            </Botao>
+            <span class="fraco sub" role="status">
+              {vendo()}
+            </span>
+            <Show when={loja.nova}>
+              {(n) => (
+                <button
+                  type="button"
+                  class="leve"
+                  onClick={() => void abreFora(`https://github.com/IgorOlive11/concat/releases/tag/v${n().versao}`)}
+                >
+                  O que mudou na {n().versao}
+                </button>
+              )}
+            </Show>
+            <Show
+              when={passo()}
+              fallback={
+                <Botao compacto disabled={vendo() === 'Procurando'} onClick={() => void atualiza()}>
+                  Procurar atualização
+                </Botao>
+              }
+            >
+              {(p) => (
+                <Botao compacto disabled={!p().faz} onClick={() => p().faz?.()}>
+                  {p().nome}
+                </Botao>
+              )}
+            </Show>
           </span>
         </div>
       </div>

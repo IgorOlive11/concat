@@ -230,6 +230,9 @@ pre {
   transition: background-color 160ms;
 }
 
+.leve.nova {
+  color: var(--lk);
+}
 .leve:hover,
 .leve[aria-pressed='true'],
 .leve[aria-expanded='true'] {
@@ -1241,6 +1244,11 @@ input[type='range'] {
   outline-offset: 2px;
 }
 
+@media (max-width: 1240px) {
+  .leve.nova span {
+    display: none;
+  }
+}
 @media (max-width: 960px) {
   .uso-pop {
     flex-direction: column;
@@ -4034,11 +4042,6 @@ input[type='range']::-webkit-slider-thumb {
   background: var(--cd);
   color: var(--tx);
   font-size: 14px;
-}
-.aviso-solto.novidade {
-  left: auto;
-  right: 18px;
-  translate: none;
 }
 /* ---- Planilha ---- */
 .conta-ed {

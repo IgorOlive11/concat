@@ -20,5 +20,6 @@
   {"nome": "Gatos", "vista": "gatos"},
   {"nome": "Contas", "vista": "contas"},
   {"nome": "Personalizar", "vista": "tema"},
+  {"nome": "Versão nova", "vista": "nova", "espera": 2500},
   {"nome": "Abrir na VPS", "vista": "vps"}
 ]

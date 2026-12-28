@@ -1,29 +1,83 @@
+# Tudo que precisa passar antes de entrar no main. So o "pronto" e obrigatorio no GitHub; ele depende dos outros.
 name: conferir
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # o release.yml chama para o pull request de versao
 permissions:
   contents: read
 concurrency:
   group: conferir-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  conferir:
+  codigo:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+        with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
       - run: npm run codigo
       - run: npm run specs
       - run: npm test
+  telas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        temas: ["Órbita,Papel", "Grafite,Névoa", "Petróleo,Brasa"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
-      - run: npm run telas
+      - run: npm run telas -- --tema "$TEMAS"
+        env:
+          TEMAS: ${{ matrix.temas }}
+  desempenho:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
       - run: npm run desempenho
+  workflows: # permissao demais, action sem versao fixa, texto de fora dentro de comando
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: pipx run zizmor==1.33.1 --offline --min-severity medium .github
+  dependencias: # falha conhecida ou licenca que nao combina com o projeto
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          deny-licenses: GPL-2.0-only, GPL-2.0-or-later, GPL-3.0-only, GPL-3.0-or-later, AGPL-3.0-only, AGPL-3.0-or-later
+  pronto:
+    if: always()
+    needs: [codigo, telas, desempenho, workflows, dependencias]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - env:
+          TUDO: ${{ toJSON(needs) }}
+          EVENTO: ${{ github.event_name }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$TUDO"
+          jq -e --arg e "$EVENTO" 'to_entries | all(.value.result == "success" or (.key == "dependencias" and .value.result == "skipped" and $e != "pull_request"))' <<< "$TUDO" > /dev/null

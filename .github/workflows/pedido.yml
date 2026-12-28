@@ -1,0 +1,35 @@
+# Confere titulo e trava afrouxada. Usa pull_request_target para rodar a versao do main:
+# assim o pull request nao consegue mudar a propria regra. Nenhum codigo do pull request e executado, so lido pelo git.
+name: pedido
+on:
+  pull_request_target: # zizmor: ignore[dangerous-triggers]
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+  workflow_dispatch: # o release.yml chama para o pull request de versao
+    inputs:
+      titulo: { type: string, required: true }
+permissions:
+  contents: read
+concurrency:
+  group: pedido-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  pedido:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, fetch-depth: 0, persist-credentials: false }
+      - name: Trazer o pull request, sem executar nada dele
+        env:
+          NUMERO: ${{ github.event.pull_request.number }}
+          RAMO: ${{ github.ref }}
+        run: |
+          if [ -n "$NUMERO" ]; then ORIGEM="refs/pull/$NUMERO/head"; else ORIGEM="$RAMO"; fi
+          git fetch --no-tags origin "$ORIGEM:refs/pedido"
+      - env:
+          BASE: origin/main
+          CABECA: refs/pedido
+          TITULO_PR: ${{ github.event.pull_request.title || inputs.titulo }}
+          AUTOR: ${{ github.event.pull_request.user.login }}
+          ETIQUETAS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+        run: node ferramentas/pedido.mjs

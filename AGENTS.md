@@ -25,5 +25,6 @@ Rode `npm run conferir` e conte o resultado real. Mexeu em tela: rode também `n
 
 - Segredo, dado de pessoa real, nome de cliente ou caminho do seu computador, nem em teste ou exemplo.
 - `push`, pull request, merge ou publicação sem a pessoa mandar.
+- Pôr a etiqueta `libera-trava` ou mudar as proteções do repositório. Isso é da pessoa.
 - Copiar código sem conferir a licença e registrar em `TERCEIROS.md`.
 - Dizer que testou o que não testou.

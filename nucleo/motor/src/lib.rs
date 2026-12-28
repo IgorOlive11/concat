@@ -1,5 +1,6 @@
-//! Conversa com os agentes oficiais (Claude Code e Codex) instalados na maquina da pessoa.
-//! Cada agente fala um protocolo; aqui os dois viram os mesmos [`Evento`]s.
+//! Conversa com os agentes oficiais instalados na maquina da pessoa.
+//! Cada agente fala um protocolo; aqui todos viram os mesmos [`Evento`]s.
+pub mod acp;
 pub mod claude;
 pub mod codex;
 mod sessao;
@@ -10,7 +11,43 @@ use serde_json::Value;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Agente { Claude, Codex }
+pub enum Agente {
+    Claude,
+    Codex,
+    Gemini,
+    Antigravity,
+    Opencode,
+}
+
+impl Agente {
+    pub const TODOS: [Agente; 5] = [
+        Agente::Claude,
+        Agente::Codex,
+        Agente::Gemini,
+        Agente::Antigravity,
+        Agente::Opencode,
+    ];
+
+    pub const fn chave(self) -> &'static str {
+        match self {
+            Agente::Claude => "claude",
+            Agente::Codex => "codex",
+            Agente::Gemini => "gemini",
+            Agente::Antigravity => "antigravity",
+            Agente::Opencode => "opencode",
+        }
+    }
+
+    pub const fn nome(self) -> &'static str {
+        match self {
+            Agente::Claude => "Claude",
+            Agente::Codex => "Codex",
+            Agente::Gemini => "Gemini",
+            Agente::Antigravity => "Antigravity",
+            Agente::Opencode => "OpenCode",
+        }
+    }
+}
 
 /// O que aconteceu na conversa. A tela so conhece isto.
 #[derive(Clone, Debug, PartialEq, Serialize)]

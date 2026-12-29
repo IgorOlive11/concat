@@ -10,12 +10,12 @@ Uma vez só, no PowerShell, dentro de `app/`, depois do `npm ci`:
 
 ```powershell
 npx tauri signer generate -w "$HOME\.tauri\concat.key"
-Get-Content "$HOME\.tauri\concat.key" -Raw | gh secret set TAURI_SIGNING_PRIVATE_KEY
+cmd /c "gh secret set TAURI_SIGNING_PRIVATE_KEY < %USERPROFILE%\.tauri\concat.key"
 gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD
-Get-Content "$HOME\.tauri\concat.key.pub" -Raw | gh variable set TAURI_CHAVE_PUBLICA
+cmd /c "gh variable set TAURI_CHAVE_PUBLICA < %USERPROFILE%\.tauri\concat.key.pub"
 ```
 
-A senha pedida no terceiro comando é a mesma do primeiro.
+Um de cada vez. A senha pedida no terceiro comando é a mesma do primeiro, e não aparece enquanto se digita. O `cmd` manda o arquivo como está: o PowerShell junta uma quebra de linha no fim, e com ela a assinatura falha.
 
 Guarde a chave e a senha num gerenciador de senhas. Se elas se perderem, quem já instalou para de receber versões e precisa baixar de novo. Se vazarem, outra pessoa consegue assinar por você: troque as duas e avise.
 

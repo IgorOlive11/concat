@@ -178,6 +178,14 @@ export function Icone(p: { n: NomeIcone; t?: number }) {
   );
 }
 /** Botao so de desenho. O nome aparece ao pousar e para quem usa leitor de tela. */
+/** Fileira que rola de lado: a roda do mouse anda nela, e o que esta aberto fica a vista. */
+export const rodaDeLado = (e: WheelEvent & { currentTarget: HTMLElement }) => {
+  if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY;
+};
+export const mostraSe = (ligado: () => boolean) => (e: HTMLElement) =>
+  createEffect(() => {
+    if (ligado()) queueMicrotask(() => e.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+  });
 export function BotaoIcone(p: { n: NomeIcone; nome: string } & JSX.ButtonHTMLAttributes<HTMLButtonElement>) {
   const [, r] = splitProps(p, ['n', 'nome', 'class']);
   return (

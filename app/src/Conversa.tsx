@@ -27,7 +27,7 @@ import {
 import { FaixaDoLugar } from './Levar';
 import { Marcado } from './Marcado';
 import { nucleo, pj, type Linha } from './ponte';
-import { BotaoIcone, Divisa, estadoTexto, Gato, Icone, Menu } from './partes';
+import { BotaoIcone, Divisa, estadoTexto, Gato, Icone, Menu, rodaDeLado } from './partes';
 
 const MAX_ABERTAS = 8;
 const duracao = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`);
@@ -237,7 +237,7 @@ export default function Conversa() {
       <Divisa nome="Largura da conversa" guarda="l-conversa" padrao={400} min={320} max={760} inverte />
       <header>
         <BotaoIcone n="lista" nome="Conversas" aria-expanded={lista()} onClick={() => abreLista(!lista())} />
-        <div class="fios" role="tablist" aria-label="Conversas abertas" ref={fios}>
+        <div class="fios" role="tablist" aria-label="Conversas abertas" ref={fios} onWheel={rodaDeLado}>
           <For each={abertas()}>
             {(x) => (
               <button

@@ -64,7 +64,9 @@ import {
   IconeAgente,
   Itens,
   Menu,
+  mostraSe,
   pergunta,
+  rodaDeLado,
   type ItemMenu,
   type NomeIcone,
 } from './partes';
@@ -113,7 +115,7 @@ function Abas(p: { lado?: () => void; ladoAberto: boolean; conversa?: () => void
     },
   ];
   return (
-    <div class="abas" role="tablist" aria-label="Abertos">
+    <div class="abas" role="tablist" aria-label="Abertos" onWheel={rodaDeLado}>
       <Show when={p.lado}>
         {(f) => <BotaoIcone n="lateral" class="abre-lado" nome="Agentes e arquivos" aria-expanded={p.ladoAberto} onClick={() => f()()} />}
       </Show>
@@ -126,11 +128,7 @@ function Abas(p: { lado?: () => void; ladoAberto: boolean; conversa?: () => void
               e.preventDefault();
               abreMenu({ a, x: e.clientX, y: e.clientY });
             }}
-            ref={(e) =>
-              createEffect(() => {
-                if (abaAtual()?.id === a.id) queueMicrotask(() => e.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
-              })
-            }
+            ref={mostraSe(() => abaAtual()?.id === a.id)}
           >
             <button
               type="button"
@@ -370,7 +368,7 @@ function App() {
         <Fundo anda={!noProjeto() || loja.tela === 'tema'} />
         <header class="topo">
           <span class="marca" innerHTML={marca} />
-          <nav aria-label="Projetos">
+          <nav aria-label="Projetos" onWheel={rodaDeLado}>
             <button type="button" aria-pressed={noGeral() && loja.tela === 'projeto'} onClick={() => abreProjeto(geral()!.id)}>
               <Icone n="quadro" />
               Geral
@@ -382,6 +380,7 @@ function App() {
               {(p) => (
                 <button
                   type="button"
+                  ref={mostraSe(() => p.id === loja.projeto)}
                   aria-pressed={p.id === loja.projeto && loja.tela === 'projeto'}
                   title={p.pasta}
                   onClick={() => abreProjeto(p.id)}

@@ -5339,6 +5339,10 @@ form.vps-campo,
   border-radius: 8px;
   background: var(--cd);
 }
+p.sugere {
+  margin: 0;
+  padding: 10px 14px;
+}
 .sugere button {
   width: 100%;
   min-height: 34px;

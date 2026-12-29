@@ -195,6 +195,35 @@ fn lista() -> Value {
             false
         ),
         f(
+            "video_ler",
+            "Le um corte de video do projeto (nome.video.json, ou o proprio mp4): trilhas, clipes, midias, legendas. Tempos em quadros. Com `clipe`, traz os efeitos e os parametros dele.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "clipe": { "type": "integer" }, "quadro": { "type": "integer" } }),
+            &["arquivo"],
+            true
+        ),
+        f(
+            "video_ver",
+            "Mostra um quadro do video pronto, como imagem. Use para conferir o que voce fez antes de dizer que terminou.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "quadro": { "type": "integer" } }),
+            &["arquivo", "quadro"],
+            true
+        ),
+        f(
+            "video_comandos",
+            "Procura os comandos do editor de video e o que cada um recebe: cortar, mover, aparar, texto, legenda, efeito, transicao, cor, velocidade, mascara e rastreio, som. Busque em ingles. Ex.: razor, place, newText, setParam, transition, captions, speed, track.",
+            json!({ "busca": t("Uma palavra em ingles") }),
+            &["busca"],
+            true
+        ),
+        f("video_efeitos", "Lista os efeitos e as transicoes que o editor de video tem.", json!({}), &[], true),
+        f(
+            "video_fazer",
+            "Monta ou muda um video do projeto, em passos, com um desfazer so. Arquivo que nao existe nasce em pe, 1080 x 1920. Tempo: { q: 45 } e o quadro 45, { s: 1.5 } e o segundo 1,5. '$0.items.0' usa a resposta do passo 0. Midia vem pelo caminho no projeto. Ex.: { comando: 'file.import', params: { paths: ['midia/cena.mp4'] } }, { comando: 'timeline.place', params: { item: '$0.items.0', track: 'V1', time: { s: 0 } } }, { comando: 'graphics.newText', params: { text: 'Hoje, 20h', size: 120, position: [540, 400], seconds: 3, time: { s: 0 }, newClip: true } }. Confira com video_ver.",
+            json!({ "arquivo": t("nome.video.json, dentro do projeto"), "passos": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "type": "object", "required": ["comando"], "properties": { "comando": t("O id, de video_comandos"), "params": { "type": "object" } } } } }),
+            &["arquivo", "passos"],
+            false
+        ),
+        f(
             "ver_projetos",
             "Lista todos os projetos do Concat, com a pasta, a branch, quantas mudancas ainda nao foram salvas e as ultimas conversas.",
             json!({}),
@@ -375,7 +404,7 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
             .unwrap_or_default();
         if faz == "abrir" {
             let u = txt("url");
-            if navegador::precisa_licenca(app, &t.projeto, &u) {
+            if navegador::precisa_licenca(app, &t.onde(), &u) {
                 let m = navegador::maquina(&u);
                 if pergunta(
                     app,
@@ -386,15 +415,18 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
                 {
                     return Err(format!("A pessoa nao deixou abrir {m}"));
                 }
-                navegador::liberar(app, &t.projeto, &u)?;
+                navegador::liberar(app, &t.onde(), &u)?;
             }
         }
-        let r = navegador::agente(app, &t.projeto, &quem, faz, p);
+        let r = navegador::agente(app, &t.onde(), &quem, faz, p);
         // Um clique pode levar para outro site: la a licenca e pedida de novo na proxima abertura.
         return r;
     }
+    if let Some(faz) = nome.strip_prefix("video_") {
+        return crate::filme::agente(app, &t.onde(), t.modo, faz, p);
+    }
     if let Some(faz) = nome.strip_prefix("planilha_") {
-        return crate::planilha::agente(app, &t.projeto, t.modo, faz, p);
+        return crate::planilha::agente(app, &t.onde(), t.modo, faz, p);
     }
     match nome {
         "perguntar" => {

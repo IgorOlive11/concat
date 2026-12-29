@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { abreArquivo } from '../abas';
-import { falha, loja } from '../loja';
+import { aqui, falha } from '../loja';
 import { pj, type Achado } from '../ponte';
 import { Botao, pergunta } from '../partes';
 
@@ -20,7 +20,7 @@ export default function Busca() {
     if (!texto()) return poeAchados(null);
     vai(true);
     try {
-      const r = await pj(loja.projeto, 'buscar', { texto: texto(), expressao: exp(), caixa: caixa(), so: so() });
+      const r = await pj(aqui(), 'buscar', { texto: texto(), expressao: exp(), caixa: caixa(), so: so() });
       if (v === vez) poeAchados(r);
     } catch (e) {
       falha(e);
@@ -44,9 +44,9 @@ export default function Busca() {
       return;
     for (const [c] of grupos())
       try {
-        const a = await pj(loja.projeto, 'ler', { caminho: c });
+        const a = await pj(aqui(), 'ler', { caminho: c });
         if (a.texto !== null)
-          await pj(loja.projeto, 'gravar', {
+          await pj(aqui(), 'gravar', {
             caminho: c,
             texto: exp() ? a.texto.replace(re(), troca()) : a.texto.replace(re(), () => troca()),
             antes: a.versao,

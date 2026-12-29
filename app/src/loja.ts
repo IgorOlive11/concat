@@ -24,7 +24,7 @@ import {
 import { PRONTOS } from '../../tema/nucleo.js';
 
 export type Vida = '' | 'trabalha' | 'espera' | 'fala' | 'dorme';
-export type Tela = 'projeto' | 'contas' | 'tema' | 'gatos' | 'rotinas' | 'trazer';
+export type Tela = 'projeto' | 'ajustes' | 'contas' | 'tema' | 'gatos' | 'rotinas' | 'trazer' | 'maquinas' | 'atalhos' | 'memoria';
 type Vivo = { vida: Vida; pedaco: string; permissoes: Evento[]; perguntas: Evento[]; longe: boolean; desde: number };
 const NOVO: Vivo = { vida: '', pedaco: '', permissoes: [], perguntas: [], longe: false, desde: 0 };
 /** O que a pessoa escreveu e ainda nao mandou, por conversa. Conversa que ainda nao nasceu usa o projeto. */
@@ -91,6 +91,14 @@ export const oficios = () => loja.estado.oficios.filter((o) => o.projeto === loj
 export const orquestrador = () => loja.estado.oficios.find((o) => o.projeto === loja.projeto && o.orquestra);
 export const oficioDe = (t?: Thread) => loja.estado.oficios.find((o) => o.id === t?.oficio);
 export const atual = (): Thread | undefined => loja.estado.threads.find((t) => t.id === loja.thread && t.projeto === loja.projeto);
+/** O lugar que a tela mostra: a pasta do projeto ou, com a conversa numa copia, a copia dela. */
+export const aqui = () => (atual()?.copia ? `${loja.projeto}~${loja.thread}` : loja.projeto);
+/** A pasta e a maquina desse lugar. */
+export const lugar = () => {
+  const c = atual()?.copia,
+    p = projeto();
+  return { pasta: c?.pasta ?? p?.pasta ?? '', maquina: (c ? c.maquina : p?.maquina) ?? null };
+};
 export const geral = () => loja.estado.projetos.find((p) => p.geral);
 export const noGeral = () => !!projeto()?.geral;
 export const projetos = () => loja.estado.projetos.filter((p) => !p.geral);
@@ -189,22 +197,24 @@ export const tenta = async <T>(p: Promise<T>): Promise<T | undefined> => {
   }
 };
 
+/** Le de novo em segundo plano. Dar certo nao apaga o erro que a pessoa ainda nao leu. */
+const calado = <T>(p: Promise<T>): Promise<T | undefined> => p.catch((e) => void falha(e));
 export const recarrega = async () => {
-  const e = await tenta(nucleo.estado());
+  const e = await calado(nucleo.estado());
   if (e) {
     muda('estado', reconcile(e));
     if (!projeto()) abreProjeto((e.projetos.find((p) => !p.geral) ?? e.projetos[0])?.id ?? '');
   }
 };
 export const recarregaQuadro = async () => {
-  const q = await tenta(pede<{ colunas: Coluna[]; cartoes: Cartao[] }>('quadro'));
+  const q = await calado(pede<{ colunas: Coluna[]; cartoes: Cartao[] }>('quadro'));
   if (q) muda('quadro', reconcile(q));
 };
 export const recarregaRotinas = async () => {
-  const r = await tenta(nucleo.rotinas());
+  const r = await calado(nucleo.rotinas());
   if (r) muda('rotinas', reconcile(r));
 };
-export const recarregaGit = async (p = loja.projeto) => {
+export const recarregaGit = async (p = aqui()) => {
   if (!p) return;
   try {
     muda('git', p, reconcile(await pj(p, 'situacao', {})));
@@ -222,10 +232,6 @@ export const sincronizarContas = async () => {
 
 export const abreThread = async (id: string) => {
   const t = loja.estado.threads.find((x) => x.id === id);
-  if (t && t.projeto !== loja.projeto) {
-    void recarregaGit(t.projeto);
-    void nucleo.vigiar(t.projeto).catch(() => {});
-  }
   muda({ thread: id, ...(t ? { projeto: t.projeto } : {}), tela: 'projeto' });
   limpaErro();
   muda('ultimas', loja.projeto, id);
@@ -240,8 +246,6 @@ export const abreProjeto = (id: string) => {
   muda({ projeto: id, thread: '', tela: 'projeto' });
   limpaErro();
   if (antes && loja.ultimas[id] !== '') void abreThread(antes.id);
-  void recarregaGit(id);
-  void nucleo.vigiar(id).catch(() => {});
 };
 export const mudaModoNovo = (m: Modo) => {
   muda('modoNovo', m);

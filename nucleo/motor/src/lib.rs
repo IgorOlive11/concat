@@ -4,7 +4,7 @@ pub mod acp;
 pub mod claude;
 pub mod codex;
 mod sessao;
-pub use sessao::{Sessao, abrir, achar, encerrar_remota, uso};
+pub use sessao::{Sessao, abrir, achar, caminho_de_la, encerrar_remota, ler_saida, pedido_solto, uso};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;

@@ -43,6 +43,18 @@ pub struct Cartao {
     /// Quando avisar, em segundos desde 1970. Some depois de avisar.
     #[serde(default)]
     pub avisar: Option<i64>,
+    /// Os passos da tarefa, para riscar um a um.
+    #[serde(default)]
+    pub itens: Vec<Item>,
+    /// Quando ficou pronta, em segundos desde 1970.
+    #[serde(default)]
+    pub feito: Option<i64>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Item {
+    pub texto: String,
+    #[serde(default)]
+    pub feito: bool,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Quadro {
@@ -117,6 +129,8 @@ impl Quadro {
                 thread: thread.clone(),
                 projeto: None,
                 avisar: quando(r.prazo, r.hora).filter(|q| *q > agora.timestamp()),
+                itens: vec![],
+                feito: None,
             };
             self.cartoes.push(k.clone());
             novos.push(k);
@@ -146,6 +160,9 @@ impl Quadro {
         c.ordem = o;
         if feito {
             c.avisar = None;
+            c.feito = c.feito.or(Some(Local::now().timestamp()));
+        } else {
+            c.feito = None;
         }
         Ok(())
     }
@@ -265,6 +282,19 @@ pub fn quadro_tirar(app: AppHandle, cartao: String) -> R<()> {
         Ok(())
     })
 }
+/// Desfaz o apagar: a tarefa volta como era.
+#[tauri::command]
+pub fn quadro_repor(app: AppHandle, cartao: Cartao) -> R<()> {
+    muda(&app, |q| {
+        if !q.colunas.iter().any(|c| c.id == cartao.coluna) {
+            return Err("Essa coluna nao existe mais".into());
+        }
+        if !q.cartoes.iter().any(|c| c.id == cartao.id) {
+            q.cartoes.push(cartao);
+        }
+        Ok(())
+    })
+}
 #[tauri::command]
 pub fn quadro_adiar(app: AppHandle, cartao: String, minutos: i64) -> R<()> {
     muda(&app, |q| {
@@ -301,6 +331,9 @@ mod testes {
         assert!(q.cartoes[1].ordem < q.cartoes[0].ordem);
         q.mover(&a, "p", None).unwrap();
         assert!(q.cartoes[0].avisar.is_none(), "tarefa feita nao avisa");
+        assert!(q.cartoes[0].feito.is_some());
+        q.mover(&a, "f", None).unwrap();
+        assert!(q.cartoes[0].feito.is_none(), "voltou a ser feita");
         assert!(q.mover(&a, "x", None).is_err());
     }
 }

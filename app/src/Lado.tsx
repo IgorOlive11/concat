@@ -3,13 +3,13 @@ import { lazy, Show, Suspense } from 'solid-js';
 import { abreFerramenta } from './abas';
 import { Agentes } from './Agentes';
 import Arvore from './codigo/Arvore';
-import { loja, noGeral, projeto } from './loja';
+import { aqui, loja, lugar, noGeral } from './loja';
 import { Divisa, Icone } from './partes';
 
 const Quadro = lazy(() => import('./Quadro'));
 
 function Rodape() {
-  const g = () => loja.git[loja.projeto],
+  const g = () => loja.git[aqui()],
     n = () => new Set(g()?.mudancas.map((m) => m.caminho)).size;
   return (
     <button type="button" class="lado-git" onClick={() => abreFerramenta('versoes')} title="Versões">
@@ -44,10 +44,10 @@ export default function Lado() {
         }
       >
         <Divisa nome="Largura da lateral" guarda="l-lado" padrao={264} min={190} max={560} />
-        <Show when={projeto()?.maquina}>
-          <span class="maquina" title={projeto()!.maquina!}>
+        <Show when={lugar().maquina}>
+          <span class="maquina" title={lugar().maquina!}>
             <Icone n="nuvem" t={14} />
-            {projeto()!.maquina!.split('@').at(-1)}
+            {lugar().maquina!.split('@').at(-1)}
           </span>
         </Show>
         <Agentes />

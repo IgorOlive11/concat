@@ -1,6 +1,6 @@
 // Pull requests sem sair do Concat: criar, ler, comentar na linha, conferir as checagens, aprovar e juntar.
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from 'solid-js';
-import { falha, loja, projeto, recarregaGit, tenta } from './loja';
+import { aqui, falha, loja, projeto, recarregaGit, tenta } from './loja';
 import { abreFora, pj, type ChecagemGh, type LinhaGh, type PedidoGh } from './ponte';
 import { Botao, BotaoIcone, Escolha, Icone, Menu, pergunta, quanto } from './partes';
 import { Marcado } from './Marcado';
@@ -59,13 +59,13 @@ export const leDiferenca = (d: string): Parte[] =>
     });
 
 function Criar(p: { fecha: () => void; feito: () => void }) {
-  const g = () => loja.git[loja.projeto],
+  const g = () => loja.git[aqui()],
     [titulo, poeTitulo] = createSignal(''),
     [corpo, poeCorpo] = createSignal(''),
     [base, poeBase] = createSignal('main'),
     [indo, vai] = createSignal(false);
-  const [ramos] = createResource(() => pj(loja.projeto, 'ramos', {}).catch(() => []));
-  void pj(loja.projeto, 'historico', { quantas: 20, pula: 0, arquivo: null, tudo: false })
+  const [ramos] = createResource(() => pj(aqui(), 'ramos', {}).catch(() => []));
+  void pj(aqui(), 'historico', { quantas: 20, pula: 0, arquivo: null, tudo: false })
     .then(async (v) => {
       if (!titulo()) poeTitulo(v[0]?.titulo ?? '');
       const i = v.findIndex((x) => x.marcas.some((m) => /(^|\/)(main|master)$/.test(m.replace('HEAD -> ', '')) && !m.startsWith('HEAD')));
@@ -73,7 +73,7 @@ function Criar(p: { fecha: () => void; feito: () => void }) {
       if (!corpo()) {
         let modelo = '';
         try {
-          modelo = (await pj(loja.projeto, 'ler', { caminho: '.github/pull_request_template.md' })).texto ?? '';
+          modelo = (await pj(aqui(), 'ler', { caminho: '.github/pull_request_template.md' })).texto ?? '';
         } catch {
           /* sem modelo */
         }
@@ -93,8 +93,8 @@ function Criar(p: { fecha: () => void; feito: () => void }) {
   const cria = async (rascunho: boolean) => {
     vai(true);
     try {
-      if (g()?.naFrente || !g()?.remota) await pj(loja.projeto, 'enviar', {});
-      await pj(loja.projeto, 'ghCriar', { titulo: titulo(), corpo: corpo(), base: base(), rascunho });
+      if (g()?.naFrente || !g()?.remota) await pj(aqui(), 'enviar', {});
+      await pj(aqui(), 'ghCriar', { titulo: titulo(), corpo: corpo(), base: base(), rascunho });
       await recarregaGit();
       p.feito();
       p.fecha();
@@ -142,7 +142,7 @@ function Um(p: { n: number; mudou: () => void }) {
     [indo, vai] = createSignal(false),
     [na, comentaNa] = createSignal('');
   const [d, { refetch }] = createResource(
-      () => [loja.projeto, p.n, vez()] as const,
+      () => [aqui(), p.n, vez()] as const,
       ([x, n]) =>
         pj(x, 'ghPedido', { numero: n }).catch((e) => {
           falha(e);
@@ -150,7 +150,7 @@ function Um(p: { n: number; mudou: () => void }) {
         }),
     ),
     [dif] = createResource(
-      () => (vista() === 'arquivos' ? ([loja.projeto, p.n, vez()] as const) : null),
+      () => (vista() === 'arquivos' ? ([aqui(), p.n, vez()] as const) : null),
       ([x, n]) =>
         pj(x, 'ghDiferenca', { numero: n })
           .then(leDiferenca)
@@ -160,7 +160,7 @@ function Um(p: { n: number; mudou: () => void }) {
           }),
     ),
     [presos] = createResource(
-      () => [loja.projeto, p.n, vez()] as const,
+      () => [aqui(), p.n, vez()] as const,
       ([x, n]) => pj(x, 'ghLinhas', { numero: n }).catch(() => [] as LinhaGh[]),
     );
   // Enquanto ha checagem rodando e a tela esta aberta, olha de novo a cada 15 segundos.
@@ -202,15 +202,13 @@ function Um(p: { n: number; mudou: () => void }) {
   };
   const pode = () => d.latest?.state === 'OPEN' && d.latest.mergeable !== 'CONFLICTING';
   const revisa = async (c: string) => {
-    if (
-      await faz(() => pj(loja.projeto, 'ghRevisar', { numero: p.n, como: c, texto: texto() || (c === 'aprovar' ? '' : 'Pedi mudanças.') }))
-    )
+    if (await faz(() => pj(aqui(), 'ghRevisar', { numero: p.n, como: c, texto: texto() || (c === 'aprovar' ? '' : 'Pedi mudanças.') })))
       escreve('');
   };
   const registro = async (c: ChecagemGh) => {
     const id = c.detailsUrl?.match(/runs\/(\d+)/)?.[1];
     if (!id) return void abreFora(c.detailsUrl ?? c.targetUrl ?? '');
-    const t = await tenta(pj(loja.projeto, 'ghRegistro', { id: +id }));
+    const t = await tenta(pj(aqui(), 'ghRegistro', { id: +id }));
     if (t !== undefined) poeLog({ nome: c.name ?? '', t: t || 'Sem registro de falha.' });
   };
   const [log, poeLog] = createSignal<{ nome: string; t: string } | null>(null);
@@ -246,7 +244,7 @@ function Um(p: { n: number; mudou: () => void }) {
               itens={[
                 {
                   nome: 'Trazer para esta pasta',
-                  faz: () => void faz(() => pj(loja.projeto, 'ghAbrirAqui', { numero: p.n })).then(() => recarregaGit()),
+                  faz: () => void faz(() => pj(aqui(), 'ghAbrirAqui', { numero: p.n })).then(() => recarregaGit()),
                 },
                 { nome: 'Abrir no GitHub', faz: () => void abreFora(x().url!) },
                 {
@@ -254,7 +252,7 @@ function Um(p: { n: number; mudou: () => void }) {
                   quente: true,
                   faz: async () => {
                     if ((await pergunta({ titulo: `Fechar o #${p.n}?`, sim: 'Fechar' })) !== null)
-                      await faz(() => pj(loja.projeto, 'ghFechar', { numero: p.n }));
+                      await faz(() => pj(aqui(), 'ghFechar', { numero: p.n }));
                   },
                 },
               ]}
@@ -316,7 +314,7 @@ function Um(p: { n: number; mudou: () => void }) {
                     compacto
                     disabled={indo() || !texto().trim()}
                     onClick={async () => {
-                      if (await faz(() => pj(loja.projeto, 'ghComentar', { numero: p.n, texto: texto() }))) escreve('');
+                      if (await faz(() => pj(aqui(), 'ghComentar', { numero: p.n, texto: texto() }))) escreve('');
                     }}
                   >
                     Comentar
@@ -380,7 +378,7 @@ function Um(p: { n: number; mudou: () => void }) {
                                     if (
                                       t.trim() &&
                                       (await faz(() =>
-                                        pj(loja.projeto, 'ghComentarLinha', { numero: p.n, arquivo: a.arquivo, linha: l.nova!, texto: t }),
+                                        pj(aqui(), 'ghComentarLinha', { numero: p.n, arquivo: a.arquivo, linha: l.nova!, texto: t }),
                                       ))
                                     )
                                       comentaNa('');
@@ -467,10 +465,10 @@ function Um(p: { n: number; mudou: () => void }) {
               <Show when={x().mergeable === 'CONFLICTING'}>
                 <Botao
                   onClick={async () => {
-                    if (await faz(() => pj(loja.projeto, 'ghAbrirAqui', { numero: p.n }))) {
-                      await tenta(pj(loja.projeto, 'buscarRemoto', {}));
+                    if (await faz(() => pj(aqui(), 'ghAbrirAqui', { numero: p.n }))) {
+                      await tenta(pj(aqui(), 'buscarRemoto', {}));
                       try {
-                        await pj(loja.projeto, 'juntar', { ramo: `origin/${x().baseRefName}` });
+                        await pj(aqui(), 'juntar', { ramo: `origin/${x().baseRefName}` });
                       } catch {
                         /* o conflito aparece em Versoes */
                       }
@@ -488,7 +486,7 @@ function Um(p: { n: number; mudou: () => void }) {
                   fallback={
                     <Botao
                       disabled={indo() || !!x().autoMergeRequest}
-                      onClick={() => void faz(() => pj(loja.projeto, 'ghJuntar', { numero: p.n, jeito: 'squash', quandoPassar: true }))}
+                      onClick={() => void faz(() => pj(aqui(), 'ghJuntar', { numero: p.n, jeito: 'squash', quandoPassar: true }))}
                     >
                       {x().autoMergeRequest ? 'Entra quando passar' : 'Entrar quando passar'}
                     </Botao>
@@ -497,7 +495,7 @@ function Um(p: { n: number; mudou: () => void }) {
                   <Botao
                     principal
                     disabled={indo()}
-                    onClick={() => void faz(() => pj(loja.projeto, 'ghJuntar', { numero: p.n, jeito: 'squash', quandoPassar: false }))}
+                    onClick={() => void faz(() => pj(aqui(), 'ghJuntar', { numero: p.n, jeito: 'squash', quandoPassar: false }))}
                   >
                     Juntar em {x().baseRefName}
                   </Botao>
@@ -507,11 +505,11 @@ function Um(p: { n: number; mudou: () => void }) {
                   itens={[
                     {
                       nome: 'Manter todas as versões (merge)',
-                      faz: () => void faz(() => pj(loja.projeto, 'ghJuntar', { numero: p.n, jeito: 'merge', quandoPassar: false })),
+                      faz: () => void faz(() => pj(aqui(), 'ghJuntar', { numero: p.n, jeito: 'merge', quandoPassar: false })),
                     },
                     {
                       nome: 'Refazer em cima (rebase)',
-                      faz: () => void faz(() => pj(loja.projeto, 'ghJuntar', { numero: p.n, jeito: 'rebase', quandoPassar: false })),
+                      faz: () => void faz(() => pj(aqui(), 'ghJuntar', { numero: p.n, jeito: 'rebase', quandoPassar: false })),
                     },
                   ]}
                 />
@@ -530,9 +528,9 @@ export default function Pedidos() {
     [qual, vai] = createSignal(0),
     [novo, abreNovo] = createSignal(false),
     [semLogin, poeSem] = createSignal(''),
-    g = () => loja.git[loja.projeto];
+    g = () => loja.git[aqui()];
   const [lista] = createResource(
-    () => [loja.projeto, estado(), vez()] as const,
+    () => [aqui(), estado(), vez()] as const,
     async ([p, e]) => {
       poeSem('');
       try {
@@ -547,7 +545,7 @@ export default function Pedidos() {
   );
   createEffect(
     on(
-      () => loja.projeto,
+      () => aqui(),
       () => {
         vai(0);
         abreNovo(false);

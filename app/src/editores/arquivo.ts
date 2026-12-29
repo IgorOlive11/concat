@@ -2,7 +2,7 @@
 import { createEffect, createSignal, on, onCleanup } from 'solid-js';
 import { chaveSujo, marcaSujo } from '../abas';
 import { comandos } from '../comandos';
-import { falha, loja, mexida } from '../loja';
+import { aqui, falha, mexida } from '../loja';
 import { pergunta } from '../partes';
 import { pj } from '../ponte';
 
@@ -20,7 +20,7 @@ export function usaDocumento<T>(
   inicio?: () => Promise<T>,
   nome = caminho.split('/').at(-1),
 ) {
-  const projeto = loja.projeto;
+  const projeto = aqui();
   const chave = chaveSujo(caminho, projeto);
   const [doc, poe] = createSignal<T | null>(null);
   const [passado, poePassado] = createSignal<T[]>([]);

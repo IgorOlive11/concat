@@ -1,5 +1,18 @@
 // Pecas que se repetem. Cada uma existe so aqui.
-import { createEffect, createMemo, createSignal, For, Match, onCleanup, onMount, Show, splitProps, Switch, type JSX } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  For,
+  Match,
+  onCleanup,
+  onMount,
+  Show,
+  splitProps,
+  Switch,
+  type JSX,
+  ErrorBoundary,
+} from 'solid-js';
 import { GATOS, gato, coresFundo } from '../../tema/nucleo.js';
 import { ligaFundo } from '../../tema/fundo.js';
 import { gosto, tema, type Vida } from './loja';
@@ -71,6 +84,21 @@ const TRACOS = {
   roda: 'M8 5l11 7-11 7z',
   para: 'M7 7h10v10H7z',
   pausa: 'M9 5v14M15 5v14',
+  tesoura: 'M8 8.500 20 18M8 15.500 20 6M6 9a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5M6 20a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5',
+  ima: 'M6 4v8a6 6 0 0 0 12 0V4h-4v8a2 2 0 0 1-4 0V4zM6 8h4M14 8h4',
+  encosta: 'M3 7h7v10H3zM14 7h7v10h-7zM10 12h4',
+  troca: 'M4 5v14l8-7zM20 5v14l-8-7z',
+  brilho: 'M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3',
+  olhoFechado:
+    'M4 4l16 16M9.500 5.300A10 10 0 0 1 12 5c6.500 0 10 7 10 7a17 17 0 0 1-3 3.800M6 7a16 16 0 0 0-4 5s3.500 7 10 7a10 10 0 0 0 4.500-1',
+  altoFalante: 'M4 9v6h4l5 4V5L8 9zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11',
+  mudo: 'M4 9v6h4l5 4V5L8 9zM17 10l5 5M22 10l-5 5',
+  cadeadoAberto: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 7.500-2',
+  legenda: 'M3 6h18v12H3zM7 11h4M7 14h7M14 11h3',
+  chave: 'M12 5l7 7-7 7-7-7z',
+  gira: 'M20 12a8 8 0 1 1-2.500-5.800M20 4v5h-5',
+  inteira: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+  microfone: 'M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3M6 11v1a6 6 0 0 0 12 0v-1M12 18v3',
   salva: 'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',
   funil: 'M4 5h16l-6 8v6l-4-2v-4z',
   grafico: 'M4 4v16h16M8 16v-5M12 16V7M16 16v-3',
@@ -106,6 +134,7 @@ const TRACOS = {
   alfinete: 'M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5',
   caixa: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
   desce: 'M12 5v14M6 13l6 6 6-6',
+  monitor: 'M4 5h16v11H4zM9 20h6M12 16v4',
   relogio: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 8v4l3 2',
   soma: 'M18 5H6l6 7-6 7h12',
 } as const;
@@ -139,7 +168,16 @@ export function BotaoIcone(p: { n: NomeIcone; nome: string } & JSX.ButtonHTMLAtt
 }
 /** Menu que abre num botao. Fecha ao escolher, ao clicar fora e no Esc. */
 export type ItemMenu =
-  | { nome: string; faz: () => void; quente?: boolean; desligado?: boolean; icone?: NomeIcone; certo?: boolean; titulo?: boolean }
+  | {
+      nome: string;
+      faz: () => void;
+      quente?: boolean;
+      desligado?: boolean;
+      icone?: NomeIcone;
+      certo?: boolean;
+      titulo?: boolean;
+      atalho?: string;
+    }
   | false
   | undefined
   | null
@@ -208,6 +246,9 @@ export function Itens(p: {
                 <Icone n={i.icone!} />
               </Show>
               <span class="cheio">{i.nome}</span>
+              <Show when={i.atalho}>
+                <kbd class="atalho-menu">{i.atalho}</kbd>
+              </Show>
               <Show when={i.certo}>
                 <Icone n="certo" />
               </Show>
@@ -256,6 +297,8 @@ type Dialogo = {
   texto?: string;
   valor?: string;
   campo?: string;
+  /** Campo de varias linhas. */
+  longo?: boolean;
   sim: string;
   perigo?: boolean;
   fim: (v: string | null) => void;
@@ -275,7 +318,7 @@ export function Dialogos() {
   return (
     <Show when={dialogo()} keyed>
       {(d) => {
-        let caixa!: HTMLDialogElement, campo: HTMLInputElement | undefined;
+        let caixa!: HTMLDialogElement, campo: HTMLInputElement | HTMLTextAreaElement | undefined;
         onMount(() => {
           caixa.showModal();
           campo?.select();
@@ -301,7 +344,12 @@ export function Dialogos() {
                 <p>{d.texto}</p>
               </Show>
               <Show when={d.campo}>
-                <input ref={campo} value={d.valor ?? ''} aria-label={d.campo} spellcheck={false} />
+                <Show
+                  when={d.longo}
+                  fallback={<input ref={(x) => (campo = x)} value={d.valor ?? ''} aria-label={d.campo} spellcheck={false} />}
+                >
+                  <textarea ref={(x) => (campo = x)} rows={8} value={d.valor ?? ''} aria-label={d.campo} placeholder={d.campo} />
+                </Show>
               </Show>
               <div class="acoes fim">
                 <Botao onClick={() => d.fim(null)}>Cancelar</Botao>
@@ -409,9 +457,9 @@ export function Botao(p: { principal?: boolean; compacto?: boolean } & JSX.Butto
 }
 
 /** Interruptor deslizante no padrao do prototipo. */
-export function Interruptor(p: { ligado: boolean; muda: (v: boolean) => void; texto: string }) {
+export function Interruptor(p: { ligado: boolean; muda: (v: boolean) => void; texto: string; nome?: string }) {
   return (
-    <button type="button" class="linha-inter" role="switch" aria-checked={p.ligado} onClick={() => p.muda(!p.ligado)}>
+    <button type="button" class="linha-inter" role="switch" aria-label={p.nome} aria-checked={p.ligado} onClick={() => p.muda(!p.ligado)}>
       <span>{p.texto}</span>
       <span class="sw" classList={{ ativo: p.ligado }} aria-hidden="true">
         <span />
@@ -528,4 +576,25 @@ export function Fundo(p: { anda: boolean }) {
     }
   });
   return <div class="fundo" ref={alvo} aria-hidden="true" />;
+}
+
+/** Um pedaco da tela que, se quebrar, quebra sozinho: diz o que houve e abre de novo sem levar o resto. */
+export function Firme(p: { nome: string; children: JSX.Element }) {
+  return (
+    <ErrorBoundary
+      fallback={(e, volta) => {
+        console.error(e);
+        return (
+          <div class="quebrou" role="alert">
+            <Gato gato={0} vida="dorme" lado={72} />
+            <strong>{p.nome} parou de funcionar</strong>
+            <code class="sub fraco">{e instanceof Error ? e.message : String(e)}</code>
+            <Botao onClick={volta}>Abrir de novo</Botao>
+          </div>
+        );
+      }}
+    >
+      {p.children}
+    </ErrorBoundary>
+  );
 }

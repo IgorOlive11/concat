@@ -5,6 +5,7 @@ import { Conversas } from './Conversas';
 import Compositor from './Compositor';
 import { calada, Fala, Passos, Pergunta, Permissao, veMudanca } from './Falas';
 import {
+  aqui,
   abreThread,
   atual,
   deNovo,
@@ -23,6 +24,7 @@ import {
   threads,
   vivo,
 } from './loja';
+import { FaixaDoLugar } from './Levar';
 import { Marcado } from './Marcado';
 import { nucleo, pj, type Linha } from './ponte';
 import { BotaoIcone, Divisa, estadoTexto, Gato, Icone, Menu, pergunta } from './partes';
@@ -66,7 +68,7 @@ function Especificacao(p: { linhas: Linha[] }) {
     ),
   );
   const [s] = createResource(
-    () => (nome() ? ([loja.projeto, nome(), vez()] as const) : null),
+    () => (nome() ? ([aqui(), nome(), vez()] as const) : null),
     ([pr, n]) => pj(pr, 'especificacao', { nome: n }).catch(() => null),
   );
   const partes = (): [string, string, string | null | undefined][] => [
@@ -299,6 +301,7 @@ export default function Conversa() {
           Sem conexão com a VPS. O agente continua lá.
         </div>
       </Show>
+      <FaixaDoLugar />
       <div class="conversa-meio">
         <Show when={lista()}>
           <Conversas fecha={() => abreLista(false)} />

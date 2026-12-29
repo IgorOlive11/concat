@@ -2,7 +2,7 @@
 import archivo from '@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2?url';
 import mono from '@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url';
 import { FOLHA } from '../../../tema/nucleo.js';
-import { falha, loja, muda } from '../loja';
+import { aqui, falha, muda } from '../loja';
 import { exportaArquivo, fazPdf, pj } from '../ponte';
 import { alturaLinha, comoBytes, cores, estiloFonte, paraBase64, pintaItem, telaDe, carregaTudo, type Cena, type Item } from './cena';
 import type { Figura } from './pptx';
@@ -34,7 +34,7 @@ export const nomeLivre = (nome: string, tem: string[]) => {
 export const exporta = async (pedido: string, faz: () => Promise<Uint8Array>, de = '') => {
   muda('aviso', `Gerando ${pedido}`);
   try {
-    const vizinhos = de ? await pj(loja.projeto, 'listar', { dir: de.split('/').slice(0, -1).join('/') }).catch(() => []) : [];
+    const vizinhos = de ? await pj(aqui(), 'listar', { dir: de.split('/').slice(0, -1).join('/') }).catch(() => []) : [];
     const nome = nomeLivre(
       pedido,
       vizinhos.map((v) => v.nome),

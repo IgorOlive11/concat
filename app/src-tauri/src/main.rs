@@ -2,9 +2,11 @@
 mod atualiza;
 mod banco;
 mod contas;
+mod copia;
 mod estado;
 mod ferramentas;
 mod navegador;
+mod filme;
 mod planilha;
 mod projeto;
 mod quadro;
@@ -143,6 +145,8 @@ const ORQUESTRA: &str = "Voce e o Orquestrador deste projeto no Concat. A pessoa
 const GERAL: &str = "Voce e o agente geral do Concat. Voce cuida do todo: os projetos da pessoa e o quadro de tarefas dela. Use ver_projetos para saber o que existe e em que pe esta, ver_tarefas, anotar_tarefa, mudar_tarefa e mover_tarefa para organizar o dia, e propor_agentes com o projeto para passar trabalho a quem mora la. Nao mude codigo de projeto daqui: passe o pedido. Antes de reorganizar muita coisa, diga o plano em poucas linhas. Use agendar para trabalho com hora marcada. Responda curto, em portugues, comecando pelo resultado.";
 const TODOS: &str = "Voce trabalha dentro do Concat, que tem ferramentas proprias (servidor concat): perguntar a pessoa, ver o projeto e as tarefas, e um navegador que ela ve ao vivo. Para testar uma tela, use o navegador do Concat, com um balao curto em cada passo. Trabalho grande ou incerto comeca por uma especificacao em .concat/specs/<nome>/ (requisitos.md, desenho.md, tarefas.md): escreva, mostre para a pessoa, combine e so entao faca, marcando cada tarefa pronta em tarefas.md. Trabalho pequeno vai direto. Quando comecar ou terminar algo que esta no quadro, mova a tarefa. O que a pessoa pedir para lembrar sempre, guarde com lembrar.";
 
+const LONGE: &str = "Voce esta numa copia do projeto dentro da VPS da pessoa, e ela pode estar com o computador desligado. Decida sozinho o que der para decidir, deixe escrito o que escolheu e por que, e junte as perguntas para o fim em vez de parar no meio. O que faltar para rodar o projeto, como as dependencias, instale na propria pasta. As mudancas voltam para o computador dela quando ela pedir.";
+
 /// Existe enquanto o agente trabalha nesta conversa.
 fn indo(raiz: &std::path::Path, thread: &str) -> PathBuf {
     raiz.join("conversas").join(format!("{thread}.indo"))
@@ -151,8 +155,8 @@ fn indo(raiz: &std::path::Path, thread: &str) -> PathBuf {
 fn marca(raiz: &std::path::Path, thread: &str) -> PathBuf {
     raiz.join("conversas").join(format!("{thread}.vps"))
 }
-fn remoto_de(raiz: &std::path::Path, p: &Projeto, thread: &str) -> Option<Remoto> {
-    let Lugar::Ssh { maquina, pasta } = p.lugar() else { return None };
+fn remoto_de(raiz: &std::path::Path, l: Lugar, thread: &str) -> Option<Remoto> {
+    let Lugar::Ssh { maquina, pasta } = l else { return None };
     Some(Remoto {
         maquina,
         pasta,
@@ -186,8 +190,15 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
             e.oficios.iter().find(|o| o.id == t.oficio).cloned(),
         )
     };
-    if p.maquina.is_none() && !p.pasta.is_dir() {
-        return Err("A pasta do projeto nao existe mais".into());
+    let onde = t.lugar(&p);
+    if let Lugar::Local { pasta } = &onde {
+        if !pasta.is_dir() {
+            return Err(if t.copia.is_some() {
+                "A copia desta conversa nao existe mais".into()
+            } else {
+                "A pasta do projeto nao existe mais".into()
+            });
+        }
     }
     // A conta mudou desde a ultima fala: a conversa vai junto, ou recomeca com o resumo do que ja foi dito.
     if let (Some(v), Some(x)) = (velha.filter(|v| v.id != c.id), &t.sessao) {
@@ -208,7 +219,7 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
         *v
     };
     let (a, th) = (app.clone(), thread.to_string());
-    let remoto = remoto_de(&s.raiz, &p, thread);
+    let remoto = remoto_de(&s.raiz, onde.clone(), thread);
     let la = remoto.is_some();
     let papel = o
         .map(|o| {
@@ -222,20 +233,29 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
         })
         .unwrap_or_default();
     let memoria = std::fs::read_to_string(ferramentas::memoria(&s.raiz)).unwrap_or_default();
-    let papel = if la {
+    let lembra: String = memoria.trim().chars().take(8000).collect();
+    let papel = if la && t.copia.is_some() {
+        format!(
+            "{papel}\n\n{LONGE}{}",
+            if lembra.is_empty() {
+                String::new()
+            } else {
+                format!("\n\nO que a pessoa pediu para lembrar:\n{lembra}")
+            }
+        )
+    } else if la {
         papel
     } else if memoria.trim().is_empty() {
         format!("{papel}\n\n{TODOS}")
     } else {
-        let m: String = memoria.chars().take(8000).collect();
-        format!("{papel}\n\n{TODOS}\n\nO que a pessoa pediu para lembrar:\n{m}")
+        format!("{papel}\n\n{TODOS}\n\nO que a pessoa pediu para lembrar:\n{lembra}")
     };
     let anexos = s.raiz.join("anexos").join(thread);
     let _ = std::fs::create_dir_all(&anexos);
     let sessao = abrir(
         Pedido {
             agente: t.agente,
-            pasta: p.pasta.clone(),
+            pasta: onde.raiz().into(),
             conta: c.pasta.clone(),
             modelo: t.modelo,
             retomar: t.sessao,
@@ -306,7 +326,13 @@ fn prepara(s: &App, thread: &str, v: &[Juntado]) -> R<Vec<Anexo>> {
     let la = {
         let t = s.thread(thread)?;
         let e = s.estado.lock().unwrap();
-        e.projetos.iter().find(|p| p.id == t.projeto).and_then(|p| p.maquina.clone())
+        e.projetos
+            .iter()
+            .find(|p| p.id == t.projeto)
+            .and_then(|p| match t.lugar(p) {
+                Lugar::Ssh { maquina, .. } => Some(maquina),
+                Lugar::Local { .. } => None,
+            })
     };
     v.iter()
         .map(|a| {
@@ -573,8 +599,8 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
                         .threads
                         .iter()
                         .find(|t| t.id == thread)
-                        .and_then(|t| x.projetos.iter().find(|p| p.id == t.projeto))
-                        .map(|p| p.lugar().raiz().replace('\\', "/"))
+                        .and_then(|t| x.projetos.iter().find(|p| p.id == t.projeto).map(|p| t.lugar(p)))
+                        .map(|l| l.raiz().replace('\\', "/"))
                         .unwrap_or_default();
                     let c = alvo.split(", ").next().unwrap_or("").replace('\\', "/");
                     let c = c.strip_prefix(&raiz).unwrap_or(&c).trim_start_matches('/').to_string();
@@ -691,7 +717,7 @@ fn trocar(app: &AppHandle, thread: &str, volta: Option<i64>) {
                 c.volta = Some(volta.unwrap_or(agora() + 3600));
                 c.usado = Some(100);
             }
-            let la = e.projetos.iter().any(|p| p.id == t.projeto && p.maquina.is_some()); // na VPS so existe o login de la
+            let la = e.projetos.iter().any(|p| p.id == t.projeto && !t.lugar(p).eh_local()); // na VPS so existe o login de la
             Ok(if e.trocar && !la {
                 e.livre(t.agente, &atual, agora()).cloned()
             } else {
@@ -867,6 +893,32 @@ fn pastas_da_maquina(maquina: String, dir: String) -> R<Value> {
     let aqui = l.next().unwrap_or("/").to_string();
     Ok(json!({ "aqui": aqui, "pastas": l.filter_map(|x| x.strip_suffix('/')).collect::<Vec<_>>() }))
 }
+/// Fecha a conversa e espera a VPS confirmar: depois disso ninguem mais escreve na copia.
+fn encerra(app: &AppHandle, s: &App, thread: &str, precisa: bool) -> R<()> {
+    let r = {
+        let e = s.estado.lock().unwrap();
+        e.threads
+            .iter()
+            .find(|x| x.id == thread)
+            .and_then(|x| e.projetos.iter().find(|p| p.id == x.projeto).map(|p| x.lugar(p)))
+            .and_then(|l| remoto_de(&s.raiz, l, thread))
+    };
+    if let Some(r) = r {
+        let foi = encerrar_remota(&r);
+        if precisa {
+            foi?;
+        }
+    }
+    let _ = std::fs::remove_file(marca(&s.raiz, thread));
+    fecha_conversas(app, s, &[thread.to_string()]);
+    Ok(())
+}
+/// A volta falhou no meio: se o agente ainda esta la, a tela liga nele de novo.
+fn religar_se_viva(app: &AppHandle, thread: &str) {
+    if marca(&app.state::<App>().raiz, thread).exists() {
+        religar(app.clone(), thread.into());
+    }
+}
 fn fecha_conversas(app: &AppHandle, s: &App, quais: &[String]) {
     for t in quais {
         ferramentas::soltar(app, t);
@@ -875,8 +927,8 @@ fn fecha_conversas(app: &AppHandle, s: &App, quais: &[String]) {
             e.threads
                 .iter()
                 .find(|x| x.id == *t)
-                .and_then(|x| e.projetos.iter().find(|p| p.id == x.projeto))
-                .and_then(|p| remoto_de(&s.raiz, p, t))
+                .and_then(|x| e.projetos.iter().find(|p| p.id == x.projeto).map(|p| x.lugar(p)))
+                .and_then(|l| remoto_de(&s.raiz, l, t))
         };
         let viva = marca(&s.raiz, t).exists();
         let _ = std::fs::remove_file(marca(&s.raiz, t));
@@ -1031,6 +1083,9 @@ fn tirar_thread(app: AppHandle, s: State<App>, thread: String) -> R<()> {
     fecha_conversas(&app, &s, std::slice::from_ref(&thread));
     if thread.chars().all(|c| c.is_ascii_alphanumeric()) {
         let _ = std::fs::remove_dir_all(s.raiz.join("anexos").join(&thread));
+    }
+    if let Ok(t) = s.thread(&thread) {
+        copia::esquece(&app, &t);
     }
     s.muda(|e| {
         e.threads.retain(|t| t.id != thread);
@@ -1382,6 +1437,7 @@ fn main() {
             app.manage(quadro::Lembretes::default());
             app.manage(navegador::Navegadores::default());
             app.manage(planilha::Planilhas::default());
+            app.manage(filme::Filmes::default());
             app.manage(ferramentas::Perguntas::default());
             let h = app.handle();
             ferramentas::atender(h)?;
@@ -1416,6 +1472,11 @@ fn main() {
             renomear_projeto,
             tirar_projeto,
             maquinas,
+            copia::vps_ver,
+            copia::copia_ver,
+            copia::copia_levar,
+            copia::copia_trazer,
+            copia::copia_largar,
             pastas_da_maquina,
             novo_oficio,
             mudar_oficio,
@@ -1453,11 +1514,14 @@ fn main() {
             quadro::quadro_mover,
             quadro::quadro_mudar,
             quadro::quadro_tirar,
+            quadro::quadro_repor,
             quadro::quadro_adiar,
             quadro::quadro_colunas,
             rotinas::rotinas,
             rotinas::rotina_guardar,
             rotinas::rotina_tirar,
+            rotinas::rotina_ja,
+            rotinas::rotinas_buscar,
             trazer::orca_ver,
             trazer::trazer,
             trazer::trazer_do_claude,
@@ -1475,9 +1539,15 @@ fn main() {
             navegador::navegador_teste,
             navegador::navegador_fechar,
             saida::exportar,
+            saida::onde_salvar,
             saida::abrir_no_sistema,
             saida::ditar,
             planilha::planilha,
+            filme::filme,
+            filme::filme_efeitos,
+            filme::filme_quadro,
+            filme::filme_toca,
+            filme::filme_para,
             saida::fazer_pdf,
         ]))
         .build(tauri::generate_context!())

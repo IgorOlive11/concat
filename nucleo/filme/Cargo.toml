@@ -1,0 +1,15 @@
+[package]
+name = "concat-filme"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+image = { version = "0.25", default-features = false, features = ["jpeg"] }
+# O motor do FilmCraft, sem a tela dele: corta, compoe, mistura o som e grava.
+filmcraft-engine = { git = "https://github.com/storytold/filmcraft", rev = "ac0624ea55d7bb2b5992c8e3d0504b272f6c3985" }
+filmcraft-media = { git = "https://github.com/storytold/filmcraft", rev = "ac0624ea55d7bb2b5992c8e3d0504b272f6c3985" }
+filmcraft-format = { git = "https://github.com/storytold/filmcraft", rev = "ac0624ea55d7bb2b5992c8e3d0504b272f6c3985" }

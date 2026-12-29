@@ -1,179 +1,264 @@
-import { createEffect, createMemo, createSignal, For, on, onMount, Show } from 'solid-js';
-import { abreThread, diz, gosto, loja, mudaGosto, muda, projetos, recarrega, tenta } from './loja';
-import { nucleo, pede, type Cartao, type Coluna } from './ponte';
-import { Botao, BotaoIcone, calmo, Gato, Menu, pergunta } from './partes';
+// O quadro: todas as tarefas da pessoa, de todos os projetos. Anotar na coluna, arrastar, buscar, filtrar e mandar para um agente.
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { Caixinha } from './Captura';
+import { prepara } from './Compositor';
+import { abreThread, diz, falha, loja, muda, nasceConversa, novaConversa, oficioDe, tenta, vivo } from './loja';
+import { Botao, BotaoIcone, calmo, estadoTexto, Gato, Icone, Menu, pergunta } from './partes';
+import { nucleo, pede, type Cartao, type Coluna, type Rapido } from './ponte';
+import { Tarefa } from './Tarefa';
 
-const dia = (c: Cartao) => {
-  if (!c.prazo) return null;
-  const h = new Date();
-  h.setHours(0, 0, 0, 0);
-  const d = new Date(`${c.prazo}T00:00`),
-    n = Math.round((+d - +h) / 864e5);
-  return {
-    t: `${
-      n === 0
-        ? 'Hoje'
-        : n === 1
-          ? 'Amanhã'
-          : n === -1
-            ? 'Ontem'
-            : n > 1 && n < 7
-              ? d
-                  .toLocaleDateString('pt-BR', { weekday: 'long' })
-                  .replace('-feira', '')
-                  .replace(/^./, (x) => x.toUpperCase())
-              : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })
-    }${c.hora ? ` ${c.hora.slice(0, 5)}` : ''}`,
-    quente: n <= 0,
-  };
+const hoje = () => new Date().setHours(0, 0, 0, 0);
+const faltam = (c: Cartao) => (c.prazo ? Math.round((+new Date(`${c.prazo}T00:00`) - hoje()) / 864e5) : null);
+const quando = (c: { prazo: string | null; hora: string | null }) => {
+  const n = faltam(c as Cartao);
+  if (n === null) return '';
+  const d = new Date(`${c.prazo}T00:00`);
+  const dia =
+    n === 0
+      ? 'Hoje'
+      : n === 1
+        ? 'Amanhã'
+        : n === -1
+          ? 'Ontem'
+          : n > 1 && n < 7
+            ? d
+                .toLocaleDateString('pt-BR', { weekday: 'long' })
+                .replace('-feira', '')
+                .replace(/^./, (x) => x.toUpperCase())
+            : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+  return `${dia}${c.hora ? ` ${c.hora.slice(0, 5)}` : ''}`;
 };
 const tempo = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`);
 const guarda = (c: Coluna[]) => tenta(pede('quadro_colunas', { colunas: c }));
+const VISTAS = 15;
 
-function Editar(p: { c: Cartao; fecha: () => void }) {
-  let caixa!: HTMLDialogElement;
-  const [c, poe] = createSignal({ ...p.c }),
-    [indo, vai] = createSignal('');
-  onMount(() => caixa.showModal());
-  const m = (o: Partial<Cartao>) => poe((x) => ({ ...x, ...o }));
-  const salva = async () => {
-    if (await tenta(pede('quadro_mudar', { cartao: c() }).then(() => true))) p.fecha();
+/** Escrever direto na coluna. Entende "sexta 14h" e mostra o que entendeu antes de guardar. */
+function Nova(p: { coluna: string; projeto: string; fecha: () => void }) {
+  let campo!: HTMLTextAreaElement,
+    relogio = 0;
+  const [texto, escreve] = createSignal(''),
+    [r, poeR] = createSignal<Rapido | null>(null);
+  onMount(() => {
+    campo.focus();
+    campo.scrollIntoView({ block: 'nearest' });
+  });
+  const entende = (t: string) => {
+    escreve(t);
+    clearTimeout(relogio);
+    relogio = window.setTimeout(async () => {
+      const v = t.trim() ? await pede<Rapido[]>('quadro_entender', { texto: t }).catch(() => []) : [];
+      if (texto() === t) poeR(v[0] ?? null);
+    }, 160);
   };
-  const manda = async (projeto: string) => {
-    vai(projeto);
-    const o = loja.estado.oficios.find((x) => x.projeto === projeto && x.orquestra);
-    const t = o && (await tenta(nucleo.novaThread(projeto, o.id)));
-    if (t) {
-      await tenta(nucleo.mudarThread(t.id, { nome: c().titulo.slice(0, 60) }));
-      await tenta(pede('quadro_mudar', { cartao: { ...c(), thread: t.id, projeto } }));
-      await recarrega();
-      p.fecha();
-      await abreThread(t.id);
-      await diz(t.id, `${c().titulo}${c().nota ? `\n\n${c().nota}` : ''}`);
-    }
-    vai('');
+  onCleanup(() => clearTimeout(relogio));
+  const grava = async () => {
+    const t = texto().trim();
+    if (!t) return p.fecha();
+    escreve('');
+    poeR(null);
+    const v = await tenta(pede<Cartao[]>('quadro_anotar', { texto: t, coluna: p.coluna, thread: null }));
+    if (v && p.projeto) for (const c of v) await tenta(pede('quadro_mudar', { cartao: { ...c, projeto: p.projeto } }));
+    campo?.focus();
   };
+  const viu = () =>
+    [r()?.prazo && quando(r() as Rapido), r()?.estimativa && tempo(r()!.estimativa!), ...(r()?.etiquetas ?? []).map((x) => `#${x}`)].filter(
+      Boolean,
+    );
   return (
-    <dialog class="dialogo largo" ref={caixa} onClose={p.fecha}>
-      <form
-        class="campos"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void salva();
+    <form
+      class="nova-q"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void grava();
+      }}
+    >
+      <textarea
+        ref={campo}
+        rows="2"
+        value={texto()}
+        aria-label="Nova tarefa"
+        placeholder="Ligar para o fornecedor sexta 14h"
+        onInput={(e) => entende(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            void grava();
+          }
+          if (e.key === 'Escape') {
+            e.stopPropagation();
+            p.fecha();
+          }
         }}
-      >
-        <input class="grande" value={c().titulo} onInput={(e) => m({ titulo: e.currentTarget.value })} aria-label="Tarefa" />
-        <textarea
-          rows="4"
-          value={c().nota}
-          onInput={(e) => m({ nota: e.currentTarget.value })}
-          aria-label="Anotações"
-          placeholder="Anotações"
-        />
-        <Show when={projetos().length}>
-          <select value={c().projeto ?? ''} onChange={(e) => m({ projeto: e.currentTarget.value || null })} aria-label="Projeto">
-            <option value="">Sem projeto</option>
-            <For each={projetos()}>{(x) => <option value={x.id}>{x.nome}</option>}</For>
-          </select>
-        </Show>
-        <div class="grade-campos">
-          <label>
-            Dia
-            <input type="date" value={c().prazo ?? ''} onInput={(e) => m({ prazo: e.currentTarget.value || null })} />
-          </label>
-          <label>
-            Hora
-            <input type="time" value={c().hora?.slice(0, 5) ?? ''} onInput={(e) => m({ hora: e.currentTarget.value || null })} />
-          </label>
-          <label>
-            Tempo, em minutos
-            <input
-              type="number"
-              min="0"
-              max="480"
-              step="5"
-              value={c().estimativa ?? ''}
-              onInput={(e) => m({ estimativa: +e.currentTarget.value || null })}
-            />
-          </label>
-        </div>
-        <div class="acoes fim">
-          <Menu
-            nome="Mais"
-            itens={[{ nome: 'Apagar tarefa', quente: true, faz: () => void tenta(pede('quadro_tirar', { cartao: c().id })).then(p.fecha) }]}
-          />
-          <span class="folga" />
-          <Show when={!c().thread && projetos().length}>
-            <Menu
-              nome="Mandar para um agente"
-              classe="comum"
-              itens={projetos().map((x) => ({ nome: x.nome, faz: () => void manda(x.id) }))}
-            >
-              {indo() ? 'Mandando' : 'Mandar para um agente'}
-            </Menu>
-          </Show>
-          <Show when={c().thread}>
-            <Botao
-              onClick={() => {
-                p.fecha();
-                void abreThread(c().thread!);
-              }}
-            >
-              Abrir conversa
-            </Botao>
-          </Show>
-          <button class="principal">Salvar</button>
-        </div>
-      </form>
-    </dialog>
+        onBlur={() => !texto().trim() && p.fecha()}
+      />
+      <Show when={viu().length}>
+        <span class="sub">{viu().join(' · ')}</span>
+      </Show>
+    </form>
   );
 }
+
 export default function Quadro() {
-  const [anota, abreAnota] = createSignal<string | null>(null),
+  const [anota, abreAnota] = createSignal(false),
+    [nova, abreNova] = createSignal(''),
     [edita, abreEdita] = createSignal<Cartao | null>(null),
     [leva, poeLeva] = createSignal(''),
-    [sobre, poeSobre] = createSignal('');
-  let cx!: HTMLDialogElement;
+    [alvo, poeAlvo] = createSignal<{ coluna: string; antes: string | null } | null>(null),
+    [busca, poeBusca] = createSignal(''),
+    [projeto, poeProjeto] = createSignal(''),
+    [prazo, poePrazo] = createSignal(''),
+    [inteiras, mostraInteira] = createSignal<string[]>([]),
+    [apagada, poeApagada] = createSignal<Cartao | null>(null);
+  let cx!: HTMLDialogElement, campoBusca!: HTMLInputElement, foto!: HTMLInputElement, mesa!: HTMLElement;
   createEffect(() => {
-    if (anota() !== null) cx.showModal();
+    if (anota()) cx.showModal();
     else cx.close();
   });
+  const cols = () => loja.quadro.colunas,
+    t = (c: Cartao) => loja.estado.threads.find((x) => x.id === c.thread),
+    donoDe = (c: Cartao) => c.projeto ?? t(c)?.projeto ?? '',
+    doProjeto = (c: Cartao) => loja.estado.projetos.find((p) => p.id === donoDe(c) && !p.geral)?.nome ?? '';
+  const comTarefa = createMemo(() => loja.estado.projetos.filter((p) => !p.geral && loja.quadro.cartoes.some((c) => donoDe(c) === p.id)));
+  const passa = createMemo(() => {
+    const q = busca().trim().toLowerCase(),
+      feitas = new Set(
+        cols()
+          .filter((k) => k.tipo === 'feito')
+          .map((k) => k.id),
+      );
+    return new Set(
+      loja.quadro.cartoes
+        .filter((c) => {
+          const n = faltam(c);
+          return (
+            (!projeto() || (projeto() === '-' ? !doProjeto(c) : donoDe(c) === projeto())) &&
+            (!prazo() ||
+              (n !== null && !feitas.has(c.coluna) && (prazo() === 'atrasadas' ? n < 0 : prazo() === 'hoje' ? n <= 0 : n <= 7))) &&
+            (!q ||
+              `${c.titulo} ${c.nota} ${c.etiquetas.map((x) => `#${x}`).join(' ')} ${(c.itens ?? []).map((x) => x.texto).join(' ')} ${doProjeto(c)}`
+                .toLowerCase()
+                .includes(q))
+          );
+        })
+        .map((c) => c.id),
+    );
+  });
+  const filtrando = () => !!(busca().trim() || projeto() || prazo());
+  const de = (k: Coluna) => {
+    const v = loja.quadro.cartoes.filter((c) => c.coluna === k.id && passa().has(c.id));
+    return k.tipo === 'feito' ? v.sort((a, b) => (b.feito ?? 0) - (a.feito ?? 0)) : v;
+  };
+  const atrasadas = createMemo(
+    () =>
+      loja.quadro.cartoes.filter((c) => {
+        const n = faltam(c);
+        return n !== null && n < 0 && cols().find((k) => k.id === c.coluna)?.tipo !== 'feito';
+      }).length,
+  );
+
+  // ---- mover
   const move = (id: string, coluna: string, antesDe: string | null) => {
     if (id === antesDe) return;
     muda('quadro', 'cartoes', (c) => c.id === id, 'coluna', coluna);
     void tenta(pede('quadro_mover', { cartao: id, coluna, antesDe }));
   };
-  const de = (k: Coluna) => loja.quadro.cartoes.filter((c) => c.coluna === k.id),
-    t = (c: Cartao) => loja.estado.threads.find((x) => x.id === c.thread),
-    o = (c: Cartao) => loja.estado.oficios.find((x) => x.id === t(c)?.oficio);
-  const cols = () => loja.quadro.colunas;
+  const sobre = (e: DragEvent, k: Coluna) => {
+    if (!leva()) return;
+    e.preventDefault();
+    // Entra antes do primeiro cartao cujo meio esta abaixo do ponteiro.
+    const v = [...(e.currentTarget as HTMLElement).querySelectorAll<HTMLElement>('[data-cartao]')].filter(
+      (x) => x.dataset.cartao !== leva(),
+    );
+    const antes =
+      v.find((x) => {
+        const r = x.getBoundingClientRect();
+        return e.clientY < r.top + r.height / 2;
+      })?.dataset.cartao ?? null;
+    if (alvo()?.coluna !== k.id || alvo()?.antes !== antes) poeAlvo({ coluna: k.id, antes });
+  };
+  const largou = () => {
+    const a = alvo();
+    if (leva() && a) move(leva(), a.coluna, a.antes);
+    poeLeva('');
+    poeAlvo(null);
+  };
+  const foca = (id: string) => requestAnimationFrame(() => mesa.querySelector<HTMLElement>(`[data-cartao="${id}"] .tarefa-abre`)?.focus());
   const teclas = (e: KeyboardEvent, c: Cartao) => {
-    if (!e.altKey) return;
     const i = cols().findIndex((k) => k.id === c.coluna),
       v = de(cols()[i]),
       n = v.findIndex((x) => x.id === c.id);
-    if (e.key === 'ArrowRight' && cols()[i + 1]) move(c.id, cols()[i + 1].id, null);
-    else if (e.key === 'ArrowLeft' && cols()[i - 1]) move(c.id, cols()[i - 1].id, null);
-    else if (e.key === 'ArrowUp' && n > 0) move(c.id, c.coluna, v[n - 1].id);
-    else if (e.key === 'ArrowDown' && n < v.length - 1) move(c.id, c.coluna, v[n + 2]?.id ?? null);
-    else return;
+    if (e.key === 'Delete') void apaga(c);
+    else if (!e.key.startsWith('Arrow')) return;
+    else if (e.altKey) {
+      if (e.key === 'ArrowRight' && cols()[i + 1]) move(c.id, cols()[i + 1].id, null);
+      else if (e.key === 'ArrowLeft' && cols()[i - 1]) move(c.id, cols()[i - 1].id, null);
+      else if (e.key === 'ArrowUp' && n > 0) move(c.id, c.coluna, v[n - 1].id);
+      else if (e.key === 'ArrowDown' && n < v.length - 1) move(c.id, c.coluna, v[n + 2]?.id ?? null);
+      else return;
+      foca(c.id);
+    } else {
+      const lado = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      const x = lado
+        ? de(cols()[i + lado] ?? cols()[i])[Math.min(n, de(cols()[i + lado] ?? cols()[i]).length - 1)]
+        : v[n + (e.key === 'ArrowDown' ? 1 : -1)];
+      if (x) foca(x.id);
+    }
     e.preventDefault();
   };
-  const atalho = async () => {
-    const a = await pergunta({
-      titulo: 'Atalho para anotar',
-      texto: 'Funciona com o Concat em segundo plano. Vazio desliga.',
-      campo: ' ',
-      valor: gosto().atalho ?? 'Ctrl+Alt+Space',
-      sim: 'Usar',
-    });
-    if (a !== null) await mudaGosto({ atalho: a.trim() });
+  // N anota, barra busca. So quando ninguem esta escrevendo.
+  onMount(() => {
+    const f = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || (e.target as HTMLElement).closest('input, textarea, select, dialog, .menu-flut, .paleta'))
+        return;
+      if (e.key.toLowerCase() === 'n' && cols()[0]) abreNova(cols()[0].id);
+      else if (e.key === '/') campoBusca.focus();
+      else return;
+      e.preventDefault();
+    };
+    addEventListener('keydown', f);
+    onCleanup(() => removeEventListener('keydown', f));
+  });
+
+  // ---- apagar com volta
+  let relogio = 0;
+  const apaga = async (c: Cartao) => {
+    if ((await tenta(pede('quadro_tirar', { cartao: c.id }).then(() => true))) === undefined) return;
+    poeApagada(c);
+    clearTimeout(relogio);
+    relogio = window.setTimeout(() => poeApagada(null), 8000);
   };
-  const doProjeto = (c: Cartao) => loja.estado.projetos.find((p) => p.id === (c.projeto ?? t(c)?.projeto) && !p.geral)?.nome ?? '';
-  const quando = createMemo(() => loja.quadro.cartoes.length);
+  onCleanup(() => clearTimeout(relogio));
+  const repoe = () => {
+    const c = apagada();
+    poeApagada(null);
+    if (c) void tenta(pede('quadro_repor', { cartao: c }));
+  };
+
+  /** A folha do caderno vai para o agente geral, que le e propoe. Nada entra no quadro sem a pessoa dizer. */
+  const leFolha = async (fs: File[]) => {
+    if (!fs.length) return;
+    try {
+      await novaConversa();
+      const id = await nasceConversa();
+      if (!id) return;
+      await nucleo.mudarThread(id, { nome: 'Folha do caderno' });
+      await abreThread(id);
+      const v = [];
+      for (const f of fs) {
+        const x = await prepara(f);
+        v.push({ nome: x.nome, caminho: await nucleo.juntar(id, x.nome, x.dados), tipo: x.tipo, miniatura: x.miniatura });
+      }
+      await diz(
+        id,
+        'Leia esta folha do meu caderno. Diga as tarefas que achou, quais já estão no quadro e o que não deu para ler. Só mexa no quadro depois que eu confirmar.',
+        v,
+      );
+    } catch (e) {
+      falha(e);
+    }
+  };
+
   // Quando uma tarefa muda de lugar, ela desliza de onde estava. Vale para a pessoa e para o agente.
-  let mesa!: HTMLElement;
   const onde = new Map<string, { x: number; y: number }>();
   const mede = () => {
     const base = mesa.getBoundingClientRect(),
@@ -196,128 +281,232 @@ export default function Quadro() {
       () => queueMicrotask(mede),
     ),
   );
+
+  const Cartaozinho = (q: { c: Cartao; k: Coluna }) => {
+    const c = () => q.c,
+      n = () => faltam(c()),
+      feito = () => q.k.tipo === 'feito',
+      passos = () => c().itens ?? [];
+    return (
+      <div
+        class="tarefa-q"
+        classList={{ indo: leva() === c().id, antes: alvo()?.coluna === q.k.id && alvo()?.antes === c().id, pronta: feito() }}
+        data-cartao={c().id}
+        draggable="true"
+        onDragStart={(e) => {
+          poeLeva(c().id);
+          e.dataTransfer!.effectAllowed = 'move';
+          e.dataTransfer!.setData('text/x-tarefa', c().id);
+        }}
+        onDragEnd={() => {
+          poeLeva('');
+          poeAlvo(null);
+        }}
+      >
+        <button type="button" class="tarefa-abre" onKeyDown={(e) => teclas(e, c())} onClick={() => abreEdita(c())}>
+          {c().titulo}
+        </button>
+        <Show when={quando(c()) || c().estimativa || passos().length || c().nota || c().etiquetas.length || doProjeto(c())}>
+          <span class="tarefa-dados sub">
+            <Show when={quando(c())}>
+              <span class="dado" classList={{ quente: !feito() && n()! <= 0 }}>
+                <Icone n="relogio" t={13} />
+                {quando(c())}
+              </span>
+            </Show>
+            <Show when={c().estimativa}>
+              <span class="dado">{tempo(c().estimativa!)}</span>
+            </Show>
+            <Show when={passos().length}>
+              <span class="dado num" title="Passos">
+                <Icone n="certo" t={13} />
+                {passos().filter((x) => x.feito).length}/{passos().length}
+              </span>
+            </Show>
+            <Show when={c().nota}>
+              <span class="dado" title="Tem anotações">
+                <Icone n="lista" t={13} />
+              </span>
+            </Show>
+            <Show when={doProjeto(c()) && !projeto()}>
+              <span class="dado">{doProjeto(c())}</span>
+            </Show>
+            <For each={c().etiquetas}>
+              {(x) => (
+                <button type="button" class="etiqueta" onClick={() => poeBusca(`#${x}`)}>
+                  {x}
+                </button>
+              )}
+            </For>
+          </span>
+        </Show>
+        <Show when={t(c())}>
+          {(x) => (
+            <button type="button" class="tarefa-dono sub" onClick={() => void abreThread(x().id)}>
+              <Gato gato={oficioDe(x())?.gato ?? 0} vida={vivo(x().id).vida} lado={24} />
+              <span class="cheio">{oficioDe(x())?.nome}</span>
+              <Show when={vivo(x().id).vida}>
+                <span classList={{ quente: vivo(x().id).vida === 'espera' }}>{estadoTexto(vivo(x().id).vida)}</span>
+              </Show>
+            </button>
+          )}
+        </Show>
+      </div>
+    );
+  };
   return (
-    <section class="quadro-tela" data-n={quando()} ref={mesa}>
-      <div class="cabecalho-tela">
+    <section class="quadro-tela" ref={mesa}>
+      <div class="quadro-barra">
         <h1>Quadro</h1>
-        <div class="acoes">
-          <Menu nome="Ajustes do quadro" itens={[{ nome: `Atalho: ${gosto().atalho ?? 'Ctrl+Alt+Space'}`, faz: () => void atalho() }]} />
-          <Botao principal onClick={() => abreAnota('')}>
-            Anotar
-          </Botao>
-        </div>
+        <label class="busca-c">
+          <Icone n="busca" t={15} />
+          <input
+            ref={campoBusca}
+            value={busca()}
+            onInput={(e) => poeBusca(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                poeBusca('');
+                e.currentTarget.blur();
+              }
+            }}
+            aria-label="Buscar tarefa"
+            placeholder="Buscar"
+          />
+        </label>
+        <Show when={comTarefa().length}>
+          <select class="config-escolha" aria-label="Projeto" value={projeto()} onChange={(e) => poeProjeto(e.currentTarget.value)}>
+            <option value="">Todos os projetos</option>
+            <For each={comTarefa()}>{(p) => <option value={p.id}>{p.nome}</option>}</For>
+            <option value="-">Sem projeto</option>
+          </select>
+        </Show>
+        <select class="config-escolha" aria-label="Prazo" value={prazo()} onChange={(e) => poePrazo(e.currentTarget.value)}>
+          <option value="">Qualquer prazo</option>
+          <option value="atrasadas">Atrasadas{atrasadas() ? ` (${atrasadas()})` : ''}</option>
+          <option value="hoje">Até hoje</option>
+          <option value="semana">Até 7 dias</option>
+        </select>
+        <Show when={filtrando()}>
+          <button
+            type="button"
+            class="elo sub"
+            onClick={() => {
+              poeBusca('');
+              poeProjeto('');
+              poePrazo('');
+            }}
+          >
+            Limpar
+          </button>
+        </Show>
+        <span class="folga" />
+        <Botao compacto onClick={() => foto.click()}>
+          <Icone n="imagem" t={16} />
+          Folha do caderno
+        </Botao>
+        <Botao principal compacto onClick={() => abreAnota(true)}>
+          Anotar
+        </Botao>
+        <input
+          ref={foto}
+          type="file"
+          accept="image/*"
+          multiple
+          hidden
+          onChange={(e) => {
+            void leFolha([...(e.currentTarget.files ?? [])]);
+            e.currentTarget.value = '';
+          }}
+        />
       </div>
       <div class="colunas">
         <For each={cols()}>
-          {(k, i) => (
-            <section
-              class="coluna-q"
-              classList={{ sobre: sobre() === k.id }}
-              aria-label={k.nome}
-              onDragOver={(e) => {
-                if (leva()) {
+          {(k, i) => {
+            const todas = createMemo(() => de(k)),
+              cortada = () => k.tipo === 'feito' && !inteiras().includes(k.id) && todas().length > VISTAS;
+            return (
+              <section
+                class="coluna-q"
+                classList={{ sobre: alvo()?.coluna === k.id }}
+                aria-label={k.nome}
+                onDragOver={(e) => sobre(e, k)}
+                onDrop={(e) => {
                   e.preventDefault();
-                  if (sobre() !== k.id) poeSobre(k.id);
-                }
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                const a = (e.target as HTMLElement).closest<HTMLElement>('[data-cartao]');
-                move(leva(), k.id, a?.dataset.cartao ?? null);
-                poeLeva('');
-                poeSobre('');
-              }}
-            >
-              <header>
-                <h2>{k.nome}</h2>
-                <span class="num fraco">{de(k).length}</span>
-                <span class="folga" />
-                <Menu
-                  nome={`Ações de ${k.nome}`}
-                  itens={[
-                    {
-                      nome: 'Renomear',
-                      faz: async () => {
-                        const n = await pergunta({ titulo: 'Nome da coluna', campo: 'Nome', valor: k.nome, sim: 'Salvar' });
-                        if (n) await guarda(cols().map((x) => (x.id === k.id ? { ...x, nome: n } : x)));
+                  largou();
+                }}
+              >
+                <header>
+                  <h2>{k.nome}</h2>
+                  <span class="num fraco">{todas().length}</span>
+                  <span class="folga" />
+                  <BotaoIcone n="mais" nome={`Nova tarefa em ${k.nome}`} onClick={() => abreNova(k.id)} />
+                  <Menu
+                    nome={`Ações de ${k.nome}`}
+                    itens={[
+                      {
+                        nome: 'Renomear',
+                        icone: 'lapis',
+                        faz: async () => {
+                          const n = await pergunta({ titulo: 'Nome da coluna', campo: 'Nome', valor: k.nome, sim: 'Salvar' });
+                          if (n) await guarda(cols().map((x) => (x.id === k.id ? { ...x, nome: n } : x)));
+                        },
                       },
-                    },
-                    i() > 0 && {
-                      nome: 'Mover para a esquerda',
-                      faz: () => {
-                        const v = [...cols()];
-                        v.splice(i() - 1, 0, v.splice(i(), 1)[0]);
-                        void guarda(v);
+                      i() > 0 && {
+                        nome: 'Mover para a esquerda',
+                        icone: 'volta',
+                        faz: () => {
+                          const v = [...cols()];
+                          v.splice(i() - 1, 0, v.splice(i(), 1)[0]);
+                          void guarda(v);
+                        },
                       },
-                    },
-                    i() < cols().length - 1 && {
-                      nome: 'Mover para a direita',
-                      faz: () => {
-                        const v = [...cols()];
-                        v.splice(i() + 1, 0, v.splice(i(), 1)[0]);
-                        void guarda(v);
+                      i() < cols().length - 1 && {
+                        nome: 'Mover para a direita',
+                        icone: 'lado',
+                        faz: () => {
+                          const v = [...cols()];
+                          v.splice(i() + 1, 0, v.splice(i(), 1)[0]);
+                          void guarda(v);
+                        },
                       },
-                    },
-                    {
-                      nome: 'Apagar coluna',
-                      quente: true,
-                      desligado: de(k).length > 0 || cols().length < 2,
-                      faz: () => void guarda(cols().filter((x) => x.id !== k.id)),
-                    },
-                  ]}
-                />
-              </header>
-              <div class="cartoes">
-                <For each={de(k)}>
-                  {(c) => (
+                      {
+                        nome: 'Apagar coluna',
+                        icone: 'lixo',
+                        quente: true,
+                        desligado: loja.quadro.cartoes.some((c) => c.coluna === k.id) || cols().length < 2,
+                        faz: () => void guarda(cols().filter((x) => x.id !== k.id)),
+                      },
+                    ]}
+                  />
+                </header>
+                <div class="cartoes">
+                  <Show when={nova() === k.id}>
+                    <Nova coluna={k.id} projeto={projeto() === '-' ? '' : projeto()} fecha={() => abreNova('')} />
+                  </Show>
+                  <For each={cortada() ? todas().slice(0, VISTAS) : todas()}>{(c) => <Cartaozinho c={c} k={k} />}</For>
+                  <Show when={alvo()?.coluna === k.id && alvo()?.antes === null}>
+                    <i class="cai-aqui" aria-hidden="true" />
+                  </Show>
+                  <Show when={cortada()}>
+                    <button type="button" class="elo sub" onClick={() => mostraInteira((v) => [...v, k.id])}>
+                      Mostrar mais {todas().length - VISTAS}
+                    </button>
+                  </Show>
+                  <Show when={!todas().length && nova() !== k.id && !alvo()}>
                     <button
                       type="button"
-                      class="tarefa-q"
-                      data-cartao={c.id}
-                      draggable="true"
-                      title="Alt e setas também movem"
-                      onDragStart={() => poeLeva(c.id)}
-                      onDragEnd={() => {
-                        poeLeva('');
-                        poeSobre('');
-                      }}
-                      onKeyDown={(e) => teclas(e, c)}
-                      onClick={() => abreEdita(c)}
+                      class="coluna-vazia"
+                      onClick={() => (filtrando() ? undefined : abreNova(k.id))}
+                      disabled={filtrando()}
                     >
-                      <span>{c.titulo}</span>
-                      <Show when={dia(c) || c.estimativa || c.etiquetas.length || doProjeto(c)}>
-                        <span class="sub">
-                          <Show when={dia(c)}>
-                            {(d) => (
-                              <span classList={{ quente: d().quente && k.tipo !== 'feito', fraco: !d().quente || k.tipo === 'feito' }}>
-                                {d().t}{' '}
-                              </span>
-                            )}
-                          </Show>
-                          <span class="fraco">
-                            {[doProjeto(c), c.estimativa ? tempo(c.estimativa) : '', ...c.etiquetas.map((x) => `#${x}`)]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </span>
-                      </Show>
-                      <Show when={o(c)}>
-                        {(x) => (
-                          <span class="tarefa-dono sub">
-                            <Gato gato={x().gato} lado={22} />
-                            {x().nome}
-                          </span>
-                        )}
-                      </Show>
+                      {filtrando() ? 'Nada com este filtro' : 'Nova tarefa'}
                     </button>
-                  )}
-                </For>
-              </div>
-              <button type="button" class="leve" onClick={() => abreAnota(k.id)}>
-                Nova tarefa
-              </button>
-            </section>
-          )}
+                  </Show>
+                </div>
+              </section>
+            );
+          }}
         </For>
         <BotaoIcone
           n="mais"
@@ -328,13 +517,23 @@ export default function Quadro() {
           }}
         />
       </div>
-      <dialog class="dialogo solto" ref={cx} onClose={() => abreAnota(null)}>
-        <Show when={anota() !== null}>
-          <Caixinha coluna={anota() || undefined} fecha={() => abreAnota(null)} />
+      <Show when={apagada()}>
+        {(c) => (
+          <div class="aviso-solto" role="status">
+            <span class="cheio">“{c().titulo}” saiu do quadro</span>
+            <Botao compacto onClick={repoe}>
+              Desfazer
+            </Botao>
+          </div>
+        )}
+      </Show>
+      <dialog class="dialogo solto" ref={cx} onClose={() => abreAnota(false)}>
+        <Show when={anota()}>
+          <Caixinha fecha={() => abreAnota(false)} />
         </Show>
       </dialog>
       <Show when={edita()} keyed>
-        {(c) => <Editar c={c} fecha={() => abreEdita(null)} />}
+        {(c) => <Tarefa c={c} fecha={() => abreEdita(null)} apaga={(x) => void apaga(x)} />}
       </Show>
     </section>
   );

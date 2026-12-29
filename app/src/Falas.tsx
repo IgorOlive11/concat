@@ -2,7 +2,8 @@
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { GATOS, pontos } from '../../tema/nucleo.js';
 import { abre, abreArquivo, abreFerramenta, fechaAba } from './abas';
-import { abreThread, loja, oficios, projeto, recarrega, responde, respondePergunta, tenta } from './loja';
+import { abreThread, loja, lugar, oficios, recarrega, responde, respondePergunta, tenta } from './loja';
+import { MudouDeLugar } from './Levar';
 import { Marcado } from './Marcado';
 import { nucleo, type Evento, type Linha, type Thread } from './ponte';
 import { Botao, BotaoIcone, Gato, horaCurta, Icone, type NomeIcone } from './partes';
@@ -55,9 +56,11 @@ export const escolheGato = (funcao: string) => {
   return m;
 };
 export const curto = (c: string) => {
-  const r = (projeto()?.pasta ?? '').replaceAll('\\', '/'),
+  const r = lugar().pasta.replaceAll('\\', '/'),
     x = c.replaceAll('\\', '/');
-  return r && x.toLowerCase().startsWith(r.toLowerCase()) ? x.slice(r.length).replace(/^\//, '') : x;
+  if (r && x.toLowerCase().startsWith(r.toLowerCase())) return x.slice(r.length).replace(/^\//, '');
+  // O que foi feito numa copia continua sendo do projeto depois que ela volta.
+  return x.replace(/^.*\/\.concat\/copias\/(?:[^/]+\/(?=[^/]+\/)|)[^/]+\//, '');
 };
 const conta = (p: Evento) => {
   let mais = 0,
@@ -266,6 +269,9 @@ export function Fala(p: { l: Linha; thread: string; deNovo?: () => void }) {
             {p.l.nome}
           </button>
         </div>
+      </Match>
+      <Match when={p.l.de === 'lugar'}>
+        <MudouDeLugar l={p.l} />
       </Match>
       <Match when={p.l.de === 'troca'}>
         <div class="nota aviso">A conta acabou. Continuando em {p.l.texto}.</div>

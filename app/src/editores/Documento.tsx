@@ -11,7 +11,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js';
 import { abre as abreAba, abreArquivo, chaveSujo, marcaSujo } from '../abas';
 import { comandos } from '../comandos';
-import { falha, loja, mexida, muda, tenta } from '../loja';
+import { aqui, falha, mexida, muda, tenta } from '../loja';
 import { Botao, BotaoIcone, Menu, pergunta, type NomeIcone } from '../partes';
 import { abreFora, fazPdf, pj } from '../ponte';
 import { Barra } from './Barra';
@@ -71,7 +71,7 @@ const extensoes = (caminho: string, projeto: string, guarda: Extension) => [
 ];
 
 export default function Documento(p: { caminho: string }) {
-  const projeto = loja.projeto;
+  const projeto = aqui();
   const word = /\.docx$/i.test(p.caminho);
   const nome = semFim(p.caminho);
   const chave = chaveSujo(p.caminho, projeto);

@@ -65,6 +65,9 @@ export const lembraComo = (caminho: string, como: Como) =>
 /** O nome que a arvore mostra: os arquivos de projeto do Concat parecem o que sao. */
 export const nomeVisivel = (n: string) => n.replace(/\.(slides|video|imagem)\.json$/i, '');
 
+/** O lugar, na linha do nome do arquivo, onde o editor aberto poe os botoes dele. */
+export const [vaga, poeVaga] = createSignal<HTMLElement | null>(null);
+
 /** Quantas vezes a pessoa pediu para recarregar a pagina aberta. */
 export const [recarga, recarrega] = createSignal(0);
 /** O tipo de um arquivo pelo fim do nome. */

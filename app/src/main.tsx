@@ -28,6 +28,7 @@ import {
   type TipoAba,
 } from './abas';
 import {
+  aqui,
   veste,
   abreProjeto,
   abreTela,
@@ -36,6 +37,7 @@ import {
   contaLimitada,
   falha,
   geral,
+  gosto,
   liga,
   loja,
   muda,
@@ -43,17 +45,19 @@ import {
   novaConversa,
   projeto,
   projetos,
+  recarregaGit,
   tema,
   tenta,
   threads,
   vivo,
 } from './loja';
 import { passo, procura, vigiaVersao } from './novidade';
-import { AGENTES, ouve, type Tema } from './ponte';
+import { AGENTES, nucleo, ouve, type Tema } from './ponte';
 import {
   BotaoIcone,
   Dialogos,
   Divisa,
+  Firme,
   Fundo,
   Gato,
   Icone,
@@ -65,19 +69,15 @@ import {
   type NomeIcone,
 } from './partes';
 import { UsoPopover } from './UsoPopover';
-import { comandos, tecla } from './comandos';
+import { comandos, poeTeclas, tecla, teclaDe } from './comandos';
+import Config, { ehConfig } from './Config';
 import Centro from './Centro';
 import Conversa from './Conversa';
 import Lado from './Lado';
 import Lembretes from './Lembretes';
 import { abrePasta, renomeiaProjeto, SemProjeto, tiraProjeto, trazConversas } from './Projeto';
 import { abreVps, VpsSeAberta } from './Vps';
-
-const Contas = lazy(() => import('./Contas')),
-  Personalizar = lazy(() => import('./Personalizar')),
-  Gatos = lazy(() => import('./Gatos')),
-  Rotinas = lazy(() => import('./Rotinas')),
-  Trazer = lazy(() => import('./Trazer'));
+import { LevarSeAberta } from './Levar';
 const Terminais = lazy(() => import('./Terminal')),
   Paleta = lazy(() => import('./Paleta')),
   Captura = lazy(() => import('./Captura'));
@@ -213,7 +213,8 @@ function App() {
       const t = (PRONTOS as Tema[]).find((x) => x.name === nomeTema);
       if (t) veste(t);
     }
-    if (['contas', 'tema', 'gatos', 'rotinas', 'trazer'].includes(vista)) muda('tela', vista as 'contas');
+    if (['ajustes', 'contas', 'tema', 'gatos', 'rotinas', 'trazer', 'maquinas', 'atalhos', 'memoria'].includes(vista))
+      muda('tela', vista as 'contas');
     else if (vista === 'quadro') abreProjeto(geral()!.id);
     else if (vista === 'conversa' && threads()[1]) await abreThread(threads()[1].id);
     else if (vista === 'nova-conversa') await novaConversa();
@@ -283,15 +284,23 @@ function App() {
     personalizar: () => abreTela('tema'),
     rotinas: () => abreTela('rotinas'),
     trazer: () => abreTela('trazer'),
-    memoria: () => {
-      abreProjeto(geral()!.id);
-      abreArquivo('memoria.md');
-    },
+    memoria: () => abreTela('memoria'),
+    configuracoes: () => abreTela('ajustes'),
+    maquinas: () => abreTela('maquinas'),
+    atalhos: () => abreTela('atalhos'),
   });
   onMount(() => {
     window.addEventListener('keydown', tecla, true);
     onCleanup(() => window.removeEventListener('keydown', tecla, true));
   });
+  createEffect(() => poeTeclas(gosto().teclas ?? {}));
+  createEffect(
+    on(aqui, (a) => {
+      if (!a) return;
+      void recarregaGit(a);
+      void nucleo.vigiar(a).catch(() => {});
+    }),
+  );
   createEffect(
     on(
       () => loja.projeto,
@@ -370,10 +379,8 @@ function App() {
             <Menu
               nome="Mais"
               itens={[
-                { nome: 'Contas', icone: 'pessoas', faz: () => abreTela('contas') },
+                { nome: 'Configurações', icone: 'ajustes', atalho: teclaDe('configuracoes'), faz: () => abreTela('ajustes') },
                 { nome: 'Agendados', icone: 'relogio', faz: () => abreTela('rotinas') },
-                { nome: 'Personalizar', icone: 'ajustes', faz: () => abreTela('tema') },
-                { nome: 'O que os agentes lembram', icone: 'spec', faz: () => comandos.memoria() },
                 { nome: 'Todos os comandos', icone: 'busca', faz: () => abrePaleta('comandos') },
                 !!projeto() && !noGeral() && { nome: projeto()!.nome, titulo: true, faz: () => {} },
                 !!projeto() && !noGeral() && { nome: 'Renomear', icone: 'lapis', faz: () => void renomeiaProjeto() },
@@ -386,7 +393,9 @@ function App() {
           </div>
         </header>
         <Show when={temLado()}>
-          <Lado />
+          <Firme nome="A lateral">
+            <Lado />
+          </Firme>
         </Show>
         <main>
           <Show when={loja.erro}>
@@ -407,7 +416,9 @@ function App() {
                           <Show when={abaAtual()}>
                             {(a) => (
                               <section class="mesa-lado entra">
-                                <Centro aba={a()} />
+                                <Firme nome={a().nome}>
+                                  <Centro aba={a()} />
+                                </Firme>
                               </section>
                             )}
                           </Show>
@@ -423,20 +434,10 @@ function App() {
                     </Show>
                   }
                 >
-                  <Match when={loja.tela === 'contas'}>
-                    <Contas />
-                  </Match>
-                  <Match when={loja.tela === 'tema'}>
-                    <Personalizar />
-                  </Match>
-                  <Match when={loja.tela === 'gatos'}>
-                    <Gatos />
-                  </Match>
-                  <Match when={loja.tela === 'rotinas'}>
-                    <Rotinas />
-                  </Match>
-                  <Match when={loja.tela === 'trazer'}>
-                    <Trazer />
+                  <Match when={ehConfig(loja.tela)}>
+                    <Firme nome="Esta tela">
+                      <Config />
+                    </Firme>
                   </Match>
                 </Switch>
               </Suspense>
@@ -452,7 +453,9 @@ function App() {
           </Show>
         </main>
         <Show when={noProjeto() && (!semConversa() || semMeio())}>
-          <Conversa />
+          <Firme nome="A conversa">
+            <Conversa />
+          </Firme>
         </Show>
         <Show when={paletaAberta()}>
           {(m) => (
@@ -464,6 +467,7 @@ function App() {
         <Lembretes />
         <Aviso />
         <VpsSeAberta />
+        <LevarSeAberta />
         <Dialogos />
       </div>
     </Show>

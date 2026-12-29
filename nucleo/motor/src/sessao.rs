@@ -141,6 +141,10 @@ fn casa(r: &Remoto) -> Result<String, String> {
     }
     Ok(format!("\"$HOME/.concat/conversas/{}\"", r.conversa))
 }
+/// Onde os agentes costumam ser instalados numa VPS, para o `sh` achar.
+pub fn caminho_de_la() -> &'static str {
+    CAMINHO
+}
 const CAMINHO: &str = "PATH=\"$HOME/.local/bin:$HOME/.npm-global/bin:$HOME/.bun/bin:$(ls -d \"$HOME\"/.nvm/versions/node/*/bin 2>/dev/null | tail -1):/usr/local/bin:$PATH\"; export PATH";
 
 /// Liga o agente na VPS, solto do SSH: a entrada e a saida sao arquivos de la. Devolve se ele ja estava rodando.
@@ -164,6 +168,37 @@ rm -f \"$d/pid\"; : > \"$d/entrada\"; : > \"$d/saida\"; : > \"$d/erro\"; cat > \
 nohup setsid sh \"$d/roda\" </dev/null >/dev/null 2>&1 &
 for i in 1 2 3 4 5 6 7 8 9 10; do [ -s \"$d/pid\" ] && break; sleep 0.2; done; [ -s \"$d/pid\" ] || {{ echo 'O agente nao abriu na VPS' >&2; exit 1; }}; echo nova", p.agente.nome(), aspas(&r.pasta)), roda.as_bytes())?;
     Ok(s.certa()?.contains("viva"))
+}
+/// O comando de um pedido solto, sem ninguem do outro lado: faz e sai. So o Claude Code conta o que fez nesse formato.
+pub fn pedido_solto(p: &Pedido, texto: &str) -> Result<String, String> {
+    if p.agente != Agente::Claude {
+        return Err("Por enquanto so o Claude Code roda agendado na VPS".into());
+    }
+    let mut a = vec!["claude".to_string()];
+    let mut pula = false;
+    for x in claude::argumentos(p) {
+        // Estes so servem para uma conversa com alguem respondendo.
+        if std::mem::take(&mut pula) || x == "--include-partial-messages" {
+            continue;
+        }
+        if x == "--input-format" || x == "--permission-prompt-tool" {
+            pula = true;
+            continue;
+        }
+        a.push(x);
+    }
+    a.push("--".into());
+    a.push(texto.into());
+    Ok(a.iter().map(|x| aspas(x)).collect::<Vec<_>>().join(" "))
+}
+/// O que um pedido solto deixou escrito vira os mesmos eventos de uma conversa ao vivo.
+pub fn ler_saida(saida: &str) -> Vec<Evento> {
+    let mut c = claude::Claude::default();
+    saida
+        .lines()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .flat_map(|v| c.ler(&v).eventos)
+        .collect()
 }
 /// Fecha de vez um agente que ficou na VPS.
 pub fn encerrar_remota(r: &Remoto) -> Result<(), String> {

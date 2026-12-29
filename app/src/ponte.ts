@@ -37,6 +37,19 @@ export type Thread = {
   fixada?: boolean;
   arquivada?: boolean;
   mexida?: number;
+  copia?: Copia | null;
+};
+/** A copia do projeto so de uma conversa: aqui ao lado (sem `maquina`) ou numa VPS. */
+export type Copia = { maquina: string | null; pasta: string; ramo: string; doRamo: string };
+export type Volta = { arquivos: string[]; conflitos: string[]; commits: number; ramo: string | null };
+export type VpsVer = {
+  git: boolean;
+  agente: boolean;
+  login: boolean;
+  livre: number | null;
+  instalaGit: string;
+  instalaAgente: string | null;
+  entra: string;
 };
 export type Modo = 'perguntar' | 'edicoes' | 'planejar' | 'automatico';
 /** Arquivo que vai junto com a mensagem. Sem `caminho`, e um trecho de texto. */
@@ -49,6 +62,8 @@ export type Rotina = {
   hora: string;
   dias: number[];
   parada: boolean;
+  /** VPS onde roda. Sem ela, neste computador e com o Concat aberto. */
+  maquina?: string | null;
   proxima?: number | null;
   thread?: string | null;
 };
@@ -87,6 +102,10 @@ export type Gosto = {
   bancos?: Record<string, Banco[]>;
   etapas?: Record<string, Etapa[]>;
   interpretador?: string;
+  /** Atalhos que a pessoa trocou. */
+  teclas?: Record<string, string>;
+  /** VPS que a pessoa ja usou, a ultima primeiro. */
+  maquinas?: string[];
   semAviso?: boolean;
   /** Versao nova: baixar sozinho (o padrao), so avisar ou nem procurar. */
   atualiza?: 'sozinho' | 'avisa' | 'nunca';
@@ -105,7 +124,7 @@ export type Estado = {
 
 export type Proposta = { nome: string; papel: string; titulo: string; pedido: string; programa?: Agente; projeto?: string };
 export type Linha = {
-  de: 'voce' | 'agente' | 'acao' | 'aviso' | 'troca' | 'limite' | 'resposta' | 'escolha' | 'proposta' | 'propostaFim' | 'mandou';
+  de: 'voce' | 'agente' | 'acao' | 'aviso' | 'troca' | 'limite' | 'resposta' | 'escolha' | 'proposta' | 'propostaFim' | 'mandou' | 'lugar';
   id?: string;
   texto?: string;
   nome?: string;
@@ -117,6 +136,14 @@ export type Linha = {
   anexos?: Anexo[];
   /** O trabalho parou por causa disto: da para tentar de novo. */
   erro?: boolean;
+  /** `lugar`: a conversa foi para uma copia (`foi`) ou voltou de la. */
+  maquina?: string | null;
+  ramo?: string | null;
+  foi?: boolean;
+  largou?: boolean;
+  arquivos?: number;
+  conflitos?: string[];
+  commits?: number;
 };
 export type MudancaAgente = { arquivo: string; trocas: [string, string][]; inteiro: string | null; remendo: string | null };
 export type Evento = {
@@ -208,6 +235,9 @@ export type Cartao = {
   thread: string | null;
   projeto?: string | null;
   avisar: number | null;
+  /** Os passos da tarefa. */
+  itens?: { texto: string; feito: boolean }[];
+  feito?: number | null;
 };
 export type Rapido = {
   titulo: string;
@@ -392,6 +422,15 @@ export const paginaDePedido = (origem: string | null | undefined, ramo: string):
 /** Abre com o programa que o sistema usa para aquele tipo de arquivo. O nucleo recusa o que e programa. */
 export const abreNoSistema = (caminho: string) => pede<void>('abrir_no_sistema', { caminho });
 /** Um cano por onde o nucleo manda bytes: terminal e quadros do navegador. */
+/** Pede arquivos do computador. Devolve os caminhos, ou nada se a pessoa desistiu. */
+export const escolheArquivos = async (filtros: { nome: string; fins: string[] }[], varios: boolean): Promise<string[]> => {
+  if (!noTauri) return [];
+  const { open } = await import('@tauri-apps/plugin-dialog');
+  const r = await open({ multiple: varios, filters: filtros.map((f) => ({ name: f.nome, extensions: f.fins })) });
+  return r === null ? [] : [r].flat();
+};
+/** Pergunta onde salvar, sem gravar nada ainda. */
+export const ondeSalvar = (nome: string) => pede<string | null>('onde_salvar', { nome });
 export const cano = (f: (b: ArrayBuffer) => void): unknown => {
   if (!noTauri) return f;
   const c = new Channel<ArrayBuffer>();
@@ -428,6 +467,8 @@ export const nucleo = {
   ditar: () => pede<void>('ditar'),
   rotinas: () => pede<Rotina[]>('rotinas'),
   guardarRotina: (rotina: Rotina) => pede<Rotina>('rotina_guardar', { rotina }),
+  rotinaJa: (id: string) => pede<string | null>('rotina_ja', { id }),
+  buscarRotinas: () => pede<void>('rotinas_buscar'),
   tirarRotina: (id: string) => pede<void>('rotina_tirar', { id }),
   orcaVer: () => pede<{ nome: string; pasta: string; conversas: number; tem: boolean }[]>('orca_ver'),
   trazer: (pastas: string[], quantas: number) => pede<number>('trazer', { pastas, quantas }),
@@ -445,6 +486,12 @@ export const nucleo = {
   conectarConta: (contaId: string) => pede<void>('conectar_conta', { contaId }),
   renomearConta: (contaId: string, nome: string) => pede<void>('renomear_conta', { contaId, nome }),
   removerConta: (contaId: string) => pede<void>('remover_conta', { contaId }),
+  vpsVer: (maquina: string, agente: Agente) => pede<VpsVer>('vps_ver', { maquina, agente }),
+  copiaVer: (projeto: string) => pede<{ ignorados: string[]; ramo: string; comGit: boolean; salvou: boolean }>('copia_ver', { projeto }),
+  copiaLevar: (thread: string, maquina: string | null, junto: string[], modo: Modo | null) =>
+    pede<void>('copia_levar', { thread, maquina, junto, modo }),
+  copiaTrazer: (thread: string) => pede<Volta>('copia_trazer', { thread }),
+  copiaLargar: (thread: string) => pede<void>('copia_largar', { thread }),
   vigiar: (projeto: string) => pede<void>('vigiar', { projeto }),
 };
 /** Abre no navegador da pessoa. So http e https passam. */

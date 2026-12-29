@@ -1,6 +1,6 @@
 // A area onde se mexe com o mouse: escolher, arrastar, esticar, girar e escrever. Imagem, slide e video usam este mesmo palco.
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
-import { falha, loja } from '../loja';
+import { aqui, falha } from '../loja';
 import { alturaTexto, carregaTudo, estiloFonte, alturaLinha, guardaMidia, novoId, pintaCena, type Cena, type Item } from './cena';
 import { cruza, dentro, encosta, envolve, estica, type Caixa, type Guia } from './guias';
 
@@ -39,7 +39,7 @@ export function Palco(p: Props) {
   let fora!: HTMLDivElement;
   let folha!: HTMLDivElement;
   let tela!: HTMLCanvasElement;
-  const projeto = loja.projeto;
+  const projeto = aqui();
 
   // Enquanto a pessoa arrasta, so a previa muda. O documento recebe o resultado quando ela solta.
   const itens = createMemo(() => {

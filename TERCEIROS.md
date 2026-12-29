@@ -28,7 +28,7 @@ Vêm do npm e do crates.io, com versão presa no arquivo de trava.
 | Modelo 3D | three.js | MIT |
 | Planilha | GridCraft (motor, gráficos e PDF) e craft-libs, sem a tela deles | MIT ou Apache 2.0 |
 | Word e PowerPoint | fflate, para o zip | MIT |
-| Vídeo | Mediabunny | MPL 2.0, usado sem mudança |
+| Vídeo | FilmCraft (motor de corte, efeitos, texto e gravação), revisão `ac0624e` | MIT ou Apache 2.0, usado sem mudança |
 | Banco | rusqlite, rust-postgres | MIT |
 | Navegador do agente | tungstenite | MIT ou Apache 2.0 |
 | Senha do banco | keyring | MIT ou Apache 2.0 |

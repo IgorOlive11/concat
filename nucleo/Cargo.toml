@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 exclude = ["gridcraft"]
-members = ["motor", "planilha", "projeto", "spec", "tarefas"]
+members = ["filme", "motor", "planilha", "projeto", "spec", "tarefas"]
 
 [workspace.package]
 version = "0.1.0"
@@ -18,3 +18,7 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 [patch."https://github.com/storytold/gridcraft"]
 gridcraft-core = { path = "gridcraft/core" }
 gridcraft-numfmt = { path = "gridcraft/numfmt" }
+
+# O motor de video em modo de teste sem otimizar leva segundos por quadro.
+[profile.dev.package."*"]
+opt-level = 2

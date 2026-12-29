@@ -1,7 +1,7 @@
 // Os arquivos abertos no editor. Um modelo por arquivo guarda o desfazer, a posicao e o que ainda nao foi gravado.
 import { createSignal } from 'solid-js';
 import { chaveSujo, marcaSujo } from '../abas';
-import { acentua, falha, loja, projeto } from '../loja';
+import { acentua, aqui, falha, lugar } from '../loja';
 import { pj } from '../ponte';
 import { pergunta } from '../partes';
 import { monaco } from './monaco';
@@ -22,9 +22,9 @@ export const caminhoDe = (u: monaco.Uri) => {
   return { projeto: p, caminho: c.join('/') };
 };
 export const [conflitos, avisaConflito] = createSignal(0, { equals: false });
-export const guardado = (caminho: string, p = loja.projeto) => abertos.get(chaveSujo(caminho, p));
+export const guardado = (caminho: string, p = aqui()) => abertos.get(chaveSujo(caminho, p));
 
-export const abreModelo = async (caminho: string, p = loja.projeto): Promise<Guardado | null> => {
+export const abreModelo = async (caminho: string, p = aqui()): Promise<Guardado | null> => {
   const k = chaveSujo(caminho, p),
     ja = abertos.get(k);
   if (ja) return ja;
@@ -50,7 +50,7 @@ export const abreModelo = async (caminho: string, p = loja.projeto): Promise<Gua
   void vizinhos(p, caminho);
   return g;
 };
-export const larga = (caminho: string, p = loja.projeto) => {
+export const larga = (caminho: string, p = aqui()) => {
   const k = chaveSujo(caminho, p),
     g = abertos.get(k);
   if (!g) return;
@@ -64,7 +64,7 @@ export const larga = (caminho: string, p = loja.projeto) => {
   } else g.modelo.dispose();
 };
 
-export const salva = async (caminho: string, p = loja.projeto): Promise<boolean> => {
+export const salva = async (caminho: string, p = aqui()): Promise<boolean> => {
   const g = abertos.get(chaveSujo(caminho, p));
   if (!g) return true;
   const texto = g.modelo.getValue(),
@@ -146,7 +146,7 @@ export const usaDisco = async (g: Guardado) => {
 /** Os outros arquivos do projeto entram calados, para "ir para a definicao" e o completar funcionarem entre arquivos. */
 const lidos = new Set<string>();
 const vizinhos = async (p: string, caminho: string) => {
-  if (!/\.[cm]?[jt]sx?$/.test(caminho) || lidos.has(p) || projeto()?.maquina) return;
+  if (!/\.[cm]?[jt]sx?$/.test(caminho) || lidos.has(p) || lugar().maquina) return;
   lidos.add(p);
   try {
     const v = (await pj(p, 'todos', {}))

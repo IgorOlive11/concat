@@ -1,9 +1,9 @@
 // O meio da tela: cada aba abre a ferramenta certa para o que ela mostra. Nada pesado carrega antes de ser aberto.
-import { createMemo, lazy, Match, Show, Suspense, Switch } from 'solid-js';
+import { createMemo, lazy, onCleanup, Match, Show, Suspense, Switch } from 'solid-js';
 import { mudaAba, sujos, chaveSujo, type Aba } from './abas';
-import { comoAbre, FERRAMENTA, jeitos, lembraComo, recarrega, type Como } from './abrir';
+import { comoAbre, FERRAMENTA, jeitos, lembraComo, poeVaga, recarrega, type Como } from './abrir';
 import { comandos } from './comandos';
-import { projeto, tenta } from './loja';
+import { lugar, tenta } from './loja';
 import { BotaoIcone, Escolha } from './partes';
 import { abreNoSistema } from './ponte';
 
@@ -25,7 +25,7 @@ const Planilha = lazy(() => import('./editores/Planilha')),
 
 /** Troca a ferramenta do arquivo aberto. O que ainda nao foi gravado e gravado antes, para as duas verem o mesmo. */
 export const abreCom = async (a: Aba, como: Como) => {
-  if (como === 'outro') return abreNoSistema(`${projeto()!.pasta}/${a.caminho}`);
+  if (como === 'outro') return abreNoSistema(`${lugar().pasta}/${a.caminho}`);
   if (sujos[chaveSujo(a.caminho!)]) comandos.salvar?.();
   lembraComo(a.caminho!, como);
   mudaAba(a.id, { como, lado: undefined });
@@ -46,9 +46,10 @@ export default function Centro(p: { aba: Aba }) {
             valor={t() as Como}
             muda={(x) => void abreCom(p.aba, x)}
           />
+          <span class="abre-vaga" ref={(x) => (poeVaga(x), onCleanup(() => poeVaga((v) => (v === x ? null : v))))} />
           <Show when={t() === 'pagina'}>
             <BotaoIcone n="recarrega" nome="Recarregar" onClick={() => recarrega((n) => n + 1)} />
-            <BotaoIcone n="externo" nome="Abrir no navegador" onClick={() => void tenta(abreNoSistema(`${projeto()!.pasta}/${c()}`))} />
+            <BotaoIcone n="externo" nome="Abrir no navegador" onClick={() => void tenta(abreNoSistema(`${lugar().pasta}/${c()}`))} />
           </Show>
         </div>
       </Show>

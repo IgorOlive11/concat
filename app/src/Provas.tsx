@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
 import { abreArquivo, abreFerramenta } from './abas';
-import { abreThread, conversaCom, diz, falha, loja, mexida } from './loja';
+import { aqui, lugar, abreThread, conversaCom, diz, falha, mexida } from './loja';
 import { pj, type Prova } from './ponte';
 import { Botao, Interruptor } from './partes';
 import { escolheGato } from './Falas';
@@ -22,7 +22,7 @@ export const testaNaTela = async (pedido: string) => {
 };
 export default function Provas() {
   const [jeitos] = createResource(
-      () => loja.projeto,
+      () => aqui(),
       (p) =>
         pj(p, 'provas', {}).catch((e) => {
           falha(e);
@@ -31,7 +31,7 @@ export default function Provas() {
     ),
     [qual, vai] = createSignal(''),
     jeito = () => jeitos.latest?.find((j) => j.id === qual()) ?? jeitos.latest?.[0],
-    ch = () => `${loja.projeto}:${jeito()?.id}`,
+    ch = () => `${aqui()}:${jeito()?.id}`,
     r = () => rodadas()[ch()],
     [aberta, abre] = createSignal(''),
     [pedido, escreve] = createSignal('');
@@ -41,7 +41,7 @@ export default function Provas() {
     const k = ch();
     poeRodando(k);
     try {
-      const x = await pj(loja.projeto, 'rodarProvas', { id: j.id, so });
+      const x = await pj(aqui(), 'rodarProvas', { id: j.id, so });
       poeRodada((v) => ({ ...v, [k]: x }));
       abre(x.provas.find((p) => !p.passou && !p.pulou)?.nome ?? '');
     } catch (e) {
@@ -53,7 +53,7 @@ export default function Provas() {
     on(
       mexida,
       (m) => {
-        if (sozinho() && m.projeto === loja.projeto && m.caminhos.some((c) => /\.(m?[jt]sx?|rs|py|go)$/.test(c))) void roda();
+        if (sozinho() && m.projeto === aqui() && m.caminhos.some((c) => /\.(m?[jt]sx?|rs|py|go)$/.test(c))) void roda();
       },
       { defer: true },
     ),
@@ -193,7 +193,7 @@ export default function Provas() {
                               .arquivo!.replaceAll('\\', '/')
                               .replace(/^file:\/\//, '')
                               .split(/:(?=\d)/);
-                            const raiz = loja.estado.projetos.find((x) => x.id === loja.projeto)!.pasta.replaceAll('\\', '/');
+                            const raiz = lugar().pasta.replaceAll('\\', '/');
                             abreArquivo(c.startsWith(raiz) ? c.slice(raiz.length + 1) : c, +l || undefined);
                           }}
                         >

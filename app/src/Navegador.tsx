@@ -1,7 +1,7 @@
 // O navegador do agente, ao vivo: a pagina, o ponteiro com o gato, o balao do que ele faz e os passos virando teste.
 import { createEffect, createResource, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { abreArquivo } from './abas';
-import { abreThread, falha, juntaNaMensagem, loja, tenta, threads, vivo } from './loja';
+import { aqui, abreThread, falha, juntaNaMensagem, loja, tenta, threads, vivo } from './loja';
 import { cano, ouve, pede, pj, type Passo } from './ponte';
 import { Botao, BotaoIcone, Gato, Icone, pergunta } from './partes';
 
@@ -35,7 +35,7 @@ export default function Navegador() {
     [pont, poePont] = createSignal<{ x: number; y: number; quem: string; diz: string; clica: number } | null>(null),
     [vez, conta] = createSignal(0),
     [passos] = createResource(
-      () => [loja.projeto, vez()] as const,
+      () => [aqui(), vez()] as const,
       ([p]) => pede<Passo[]>('navegador_passos', { projeto: p, limpa: false }).catch(() => [] as Passo[]),
     );
   const pinta = async (b: ArrayBuffer) => {
@@ -51,7 +51,7 @@ export default function Navegador() {
   let largar = 0;
   createEffect(
     on(
-      () => loja.projeto,
+      () => aqui(),
       (p) => {
         poeAberto(false);
         poePont(null);
@@ -65,7 +65,7 @@ export default function Navegador() {
   );
   onMount(() => {
     const f = ouve<Aviso>('navegador', (a) => {
-      if (a.projeto !== loja.projeto) return;
+      if (a.projeto !== aqui()) return;
       if (a.tipo === 'foi') {
         poeUrl(a.url === 'about:blank' ? '' : a.url!);
         if (document.activeElement !== campo) campo.value = url();
@@ -94,11 +94,11 @@ export default function Navegador() {
   const ir = async (u: string) => {
     if (!u.trim()) return;
     poeAbrindo(true);
-    await tenta(pede('navegador_ir', { projeto: loja.projeto, url: u.trim() }));
+    await tenta(pede('navegador_ir', { projeto: aqui(), url: u.trim() }));
     poeAbrindo(false);
     poeAberto(true);
   };
-  const manda = (evento: object) => void pede('navegador_mao', { projeto: loja.projeto, evento }).catch(falha);
+  const manda = (evento: object) => void pede('navegador_mao', { projeto: aqui(), evento }).catch(falha);
   const onde = (e: MouseEvent) => {
     const r = tela.getBoundingClientRect();
     return { x: Math.round(((e.clientX - r.left) / r.width) * L), y: Math.round(((e.clientY - r.top) / r.height) * A) };
@@ -106,7 +106,7 @@ export default function Navegador() {
   /** Um clique vira anexo da mensagem: o que e, onde fica e o pedaco da pagina. */
   const aponta = async (e: MouseEvent) => {
     poeApontando(false);
-    const r = await tenta(pede<{ nome: string; texto: string } | null>('navegador_apontar', { projeto: loja.projeto, ...onde(e) }));
+    const r = await tenta(pede<{ nome: string; texto: string } | null>('navegador_apontar', { projeto: aqui(), ...onde(e) }));
     if (r) juntaNaMensagem(r);
   };
   const mouse = (type: string, e: MouseEvent) => {
@@ -156,7 +156,7 @@ export default function Navegador() {
           .normalize('NFD')
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-|-$/g, '')}.spec.ts`;
-      await pj(loja.projeto, 'gravar', { caminho: c, texto: t, antes: null });
+      await pj(aqui(), 'gravar', { caminho: c, texto: t, antes: null });
       abreArquivo(c);
     } catch (e) {
       falha(e);
@@ -196,7 +196,7 @@ export default function Navegador() {
           {mao() ? 'Devolver ao agente' : 'Assumir'}
         </Botao>
         <Show when={aberto()}>
-          <BotaoIcone n="fecha" nome="Fechar navegador" onClick={() => void pede('navegador_fechar', { projeto: loja.projeto })} />
+          <BotaoIcone n="fecha" nome="Fechar navegador" onClick={() => void pede('navegador_fechar', { projeto: aqui() })} />
         </Show>
       </form>
       <div class="naveg-meio">
@@ -271,7 +271,7 @@ export default function Navegador() {
               <button
                 type="button"
                 class="leve"
-                onClick={() => void pede('navegador_passos', { projeto: loja.projeto, limpa: true }).then(() => conta((n) => n + 1))}
+                onClick={() => void pede('navegador_passos', { projeto: aqui(), limpa: true }).then(() => conta((n) => n + 1))}
               >
                 Limpar
               </button>

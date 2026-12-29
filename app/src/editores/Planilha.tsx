@@ -2,7 +2,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { chaveSujo, marcaSujo } from '../abas';
 import { comandos } from '../comandos';
-import { falha, loja, mexida } from '../loja';
+import { aqui, falha, mexida } from '../loja';
 import { Botao, BotaoIcone, encosta, Icone, Itens, Menu, pergunta, type ItemMenu, type NomeIcone } from '../partes';
 import { ouve, pede } from '../ponte';
 import { teclaDesfaz } from './arquivo';
@@ -215,7 +215,7 @@ function Filtro(p: {
 }
 
 export default function Planilha(p: { caminho: string }) {
-  const projeto = loja.projeto,
+  const projeto = aqui(),
     chave = chaveSujo(p.caminho, projeto);
   const fala = <T,>(faz: string, args: Record<string, unknown> = {}) =>
     pede<T>('planilha', { projeto, caminho: p.caminho, pedido: { faz, ...args } });

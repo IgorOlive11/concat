@@ -182,33 +182,7 @@ arquivos['midia/post.imagem.json'] = JSON.stringify({
     T('Comprar', 90, 850, 330, 92, 42, { peso: 700, cor: K.ao, alinha: 'center', vertical: 'meio' }),
   ],
 });
-arquivos['midia/novidade.video.json'] = JSON.stringify({
-  tipo: 'concat/video',
-  w: 1920,
-  h: 1080,
-  fps: 30,
-  fundo: K.bg,
-  trilhas: [
-    {
-      clipes: [
-        {
-          de: 0.4,
-          dura: 3.6,
-          entra: 'sobe',
-          sai: 'aparece',
-          item: T('Frete grátis agora vale no limite', 160, 430, 1500, 230, 120, { peso: 700, entrelinha: 1.05 }),
-        },
-        { de: 4.2, dura: 3.8, entra: 'cresce', item: T('Compre a partir de R$ 199', 160, 480, 1600, 130, 110, { peso: 700 }) },
-      ],
-    },
-    {
-      clipes: [
-        { de: 0, dura: 4.1, entra: 'desliza', item: F('elipse', 1180, 200, 900, 900, K.cor) },
-        { de: 4.1, dura: 3.9, item: F('elipse', 1300, -200, 900, 900, K.c2) },
-      ],
-    },
-  ],
-});
+arquivos['midia/novidade.video.json'] = '{}';
 const base: Record<string, string> = { ...arquivos, 'src/frete/cupom.ts': arquivos['src/frete/cupom.ts'].replace('Math.max(0, ', '(') };
 const estado: Estado = {
   projetos: [
@@ -375,7 +349,19 @@ let quadro: { colunas: Coluna[]; cartoes: Cartao[] };
     cartoes: [
       c('1', 'Ir no dentista', 'a'),
       c('2', 'Responder o fornecedor do frete', 'a', { prazo: d(0), hora: '18:00:00' }),
-      c('3', 'Fechar o relatório da semana', 'a', { prazo: d(1), hora: '09:00:00', estimativa: 60 }),
+      c('3', 'Fechar o relatório da semana', 'a', {
+        prazo: d(1),
+        hora: '09:00:00',
+        estimativa: 60,
+        projeto: 'p1',
+        nota: 'O modelo é o da semana passada.',
+        itens: [
+          { texto: 'Juntar os pedidos', feito: true },
+          { texto: 'Conferir os cancelados', feito: true },
+          { texto: 'Escrever o resumo', feito: false },
+        ],
+      }),
+      c('7', 'Renovar o domínio', 'a', { prazo: d(-2), etiquetas: ['casa'] }),
       c('4', 'Revisar a correção do frete', 'f', { prazo: d(0), thread: 't1' }),
       c('5', 'Publicar a 2.4.1', 'e', { prazo: d(0), etiquetas: ['versão'] }),
       c('6', 'Contar pedidos cobrados a mais', 'p', { thread: 't2' }),
@@ -514,6 +500,215 @@ const TELA_FALSA = async () => {
   g.fillStyle = 'white';
   g.fillText('Pagar', 165, 448);
   return (await c.convertToBlob({ type: 'image/jpeg' })).arrayBuffer();
+};
+
+// Um filme de mentira para a previa, no formato que o motor (nucleo/filme) devolve: quatro cenas, um titulo, legendas e musica.
+type Peca = import('./editores/video/filme').Clipe;
+const CENAS = ['Vitrine', 'Carrinho', 'Entrega', 'Assinatura'];
+const peca = (id: number, tipo: Peca['tipo'], nome: string, midia: number, de: number, dura: number): Peca => ({
+  id,
+  midia,
+  nome,
+  tipo,
+  de,
+  dura,
+  ini: 0,
+  vel: 1,
+  volta: false,
+  liga: null,
+  grupo: null,
+  some: false,
+  ganho: 0,
+  volume: tipo === 'som' ? 0 : null,
+  fx: [],
+  chaves: [],
+});
+const trilhaDe = (id: number, clipes: Peca[]) => ({
+  id,
+  nome: '',
+  trava: false,
+  some: false,
+  mudo: false,
+  solo: false,
+  volume: 0,
+  clipes,
+  trocas: [] as object[],
+});
+const filme = {
+  w: 1080,
+  h: 1920,
+  fps: 30,
+  dura: 360,
+  sujo: false,
+  desfaz: false,
+  refaz: false,
+  versao: 1,
+  video: [
+    trilhaDe(
+      1,
+      CENAS.map((n, i) => peca(10 + i, i === 3 ? 'foto' : 'video', n, 100 + i, i * 90, 90)),
+    ),
+    trilhaDe(2, [peca(20, 'texto', 'Frete grátis agora', 0, 12, 110), peca(21, 'texto', 'Chega amanhã', 0, 190, 90)]),
+  ],
+  audio: [trilhaDe(3, [peca(30, 'som', 'trilha.mp3', 104, 0, 360)])],
+  legendas: [
+    {
+      id: 5,
+      nome: 'Legendas',
+      some: false,
+      estilo: { size: 54, color: [255, 255, 255], background: true, outline: 0, anchor: 'bottom', margin: 0.08 },
+      falas: ['O frete ficou grátis', 'para compras a partir de R$ 199', 'e o pedido chega amanhã'].map((texto, i) => ({
+        id: 50 + i,
+        de: 20 + i * 100,
+        dura: 80,
+        texto,
+      })),
+    },
+  ],
+  marcas: [{ id: 60, de: 180, nome: '' }],
+  midia: [...CENAS, 'trilha.mp3'].map((nome, i) => ({
+    id: 100 + i,
+    nome,
+    tipo: i === 4 ? 'som' : i === 3 ? 'foto' : 'video',
+    segundos: i === 4 ? 48 : 8,
+    falta: false,
+    w: 1080,
+    h: 1920,
+    som: false,
+    caminho: `midia/${nome}`,
+  })),
+  trabalhos: [],
+};
+filme.video[0].trocas.push({ id: 40, efeito: 'cross_dissolve', de: 81, dura: 18, a: 10, b: 11 });
+const cena = (g: OffscreenCanvasRenderingContext2D, i: number, w: number, h: number) => {
+  const c = g.createLinearGradient(0, 0, w, h);
+  c.addColorStop(0, ['steelblue', 'darkslateblue', 'sienna', 'darkolivegreen'][i % 4]);
+  c.addColorStop(1, ['midnightblue', 'indigo', 'maroon', 'darkgreen'][i % 4]);
+  g.fillStyle = c;
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = ['gold', 'salmon', 'wheat', 'khaki'][i % 4];
+  g.beginPath();
+  g.arc(w * (0.3 + 0.13 * i), h * 0.42, w * 0.24, 0, 7);
+  g.fill();
+};
+const quadroFalso = (q: number, escala: number) => {
+  const w = Math.round(filme.w * escala),
+    h = Math.round(filme.h * escala),
+    g = new OffscreenCanvas(w, h).getContext('2d')!;
+  cena(g, Math.min(3, Math.floor(q / 90)), w, h);
+  const t = filme.video[1].clipes.find((c) => q >= c.de && q < c.de + c.dura);
+  if (t) {
+    g.fillStyle = 'white';
+    g.textAlign = 'center';
+    g.font = `800 ${Math.round(w * 0.095)}px sans-serif`;
+    g.fillText(t.nome, w / 2, h * 0.27);
+  }
+  const r = new Uint8Array(16 + w * h * 4);
+  new Uint32Array(r.buffer, 0, 4).set([1, q, w, h]);
+  r.set(g.getImageData(0, 0, w, h).data, 16);
+  return r.buffer;
+};
+const ajusteFalso = (id: string, nome: string, valor: unknown, de = 0, ate = 100, un = '%') => ({
+  id,
+  nome,
+  grupo: null,
+  tipo:
+    typeof valor === 'boolean'
+      ? { t: 'liga' }
+      : Array.isArray(valor)
+        ? { t: 'ponto' }
+        : typeof valor === 'string'
+          ? { t: valor[0] === '#' ? 'cor' : 'texto' }
+          : { t: 'numero', de, ate, un, casas: 1 },
+  valor,
+  padrao: valor,
+  anima: typeof valor === 'number' || Array.isArray(valor),
+  chaves: [],
+});
+const naMesa = (p: Record<string, unknown>): unknown => {
+  const todos = [...filme.video, ...filme.audio].flatMap((t) => t.clipes);
+  const c = todos.find((x) => x.id === p.id);
+  const meio = [540, 960];
+  const fx = (n: number, id: string, params: object[]) => ({ n, id, nome: id, liga: true, fixo: true, mascaras: 0, params });
+  switch (p.faz) {
+    case 'clipe':
+      return {
+        ...c,
+        tom: true,
+        w: 1080,
+        h: 1920,
+        efeitos: [
+          ...(c?.tipo === 'som' ? [fx(0, 'volume', [ajusteFalso('level', 'Level', 0, -60, 15, 'dB')])] : []),
+          fx(1, 'motion', [
+            ajusteFalso('position', 'Position', meio),
+            ajusteFalso('scale', 'Scale', 100, 0, 1000),
+            ajusteFalso('rotation', 'Rotation', 0, -360, 360, '°'),
+            ajusteFalso('anchor', 'Anchor', meio),
+          ]),
+          fx(2, 'opacity', [
+            ajusteFalso('opacity', 'Opacity', 100),
+            { ...ajusteFalso('blend', 'Blend', 0), tipo: { t: 'escolha', opcoes: ['Normal'] } },
+          ]),
+          ...(c?.tipo === 'texto'
+            ? [
+                fx(3, 'graphic_text', [
+                  ajusteFalso('text', 'Text', c.nome),
+                  ajusteFalso('font', 'Font', 'Inter'),
+                  ajusteFalso('font_style', 'Style', 'Bold'),
+                  ajusteFalso('size', 'Size', 104, 1, 500, 'px'),
+                  { ...ajusteFalso('align', 'Align', 1), anima: false },
+                  ajusteFalso('fill_color', 'Fill', '#ffffff'),
+                  ajusteFalso('tracking', 'Tracking', 0, -100, 1000, ''),
+                  ajusteFalso('leading', 'Leading', 0, -100, 500, ''),
+                  ajusteFalso('stroke', 'Stroke', false),
+                  ajusteFalso('background', 'Background', false),
+                  ajusteFalso('shadow', 'Shadow', false),
+                  ajusteFalso('position', 'Position', [540, 520]),
+                  ajusteFalso('scale', 'Scale', 100, 0, 1000),
+                  ajusteFalso('rotation', 'Rotation', 0, -360, 360, '°'),
+                ]),
+              ]
+            : []),
+        ],
+        ...(c?.tipo === 'texto'
+          ? {
+              camadas: [
+                {
+                  n: 0,
+                  fx: 3,
+                  nome: 'Texto',
+                  quad: [
+                    [90, 430],
+                    [990, 430],
+                    [990, 550],
+                    [90, 550],
+                  ],
+                },
+              ],
+            }
+          : {}),
+      };
+    case 'tira':
+      return Promise.all(
+        (p.segundos as number[]).map(async () => {
+          const g = new OffscreenCanvas(36, 64).getContext('2d')!;
+          cena(g, (p.midia as number) - 100, 36, 64);
+          const b = new Uint8Array(await (await g.canvas.convertToBlob({ type: 'image/jpeg' })).arrayBuffer());
+          return btoa(String.fromCharCode(...b));
+        }),
+      );
+    case 'onda':
+      return btoa(
+        String.fromCharCode(
+          ...Array.from({ length: 2400 }, (_, i) => Math.round(120 + 90 * Math.sin(i / 9) * Math.sin(i / 31) * Math.cos(i / 3))),
+        ),
+      );
+    case 'comando':
+      if (p.comando === 'fonts.list') return { ...filme, resposta: [{ family: 'Inter', styles: ['Regular', 'Bold'] }] };
+      return { ...filme, resposta: {} };
+    default:
+      return filme;
+  }
 };
 
 // Uma planilha de mentira para a previa: so o bastante para desenhar a tela. A de verdade e o motor em nucleo/planilha.
@@ -840,6 +1035,15 @@ const noProjeto = (p: Record<string, unknown>): unknown => {
 export const atende = async (comando: string, a: Record<string, unknown>): Promise<unknown> => {
   const t = a.thread as string;
   switch (comando) {
+    case 'filme':
+      return copia(await naMesa(a.pedido as Record<string, unknown>));
+    case 'filme_quadro':
+      return quadroFalso(a.quadro as number, a.escala as number);
+    case 'filme_efeitos':
+      return [];
+    case 'filme_toca':
+    case 'filme_para':
+      return null;
     case 'planilha':
       return copia(naPlanilha(a.caminho as string, a.pedido as Record<string, unknown>));
     case 'projeto':
@@ -881,6 +1085,40 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
       return ['deploy@entregas.exemplo', 'homologacao', 'casa'];
     case 'pastas_da_maquina':
       return { aqui: (a.dir as string) || '/home', pastas: ['apps', 'site', 'dados'] };
+    case 'vps_ver':
+      return {
+        git: true,
+        agente: true,
+        login: a.maquina !== 'homologacao',
+        livre: 18432,
+        instalaGit: 'apt-get install -y git',
+        instalaAgente: 'curl -fsSL https://claude.ai/install.sh | bash',
+        entra: 'claude auth login',
+      };
+    case 'copia_ver':
+      return { ignorados: ['.env', '.env.local'], ramo: 'corrige-frete', comGit: true, salvou: true };
+    case 'copia_levar': {
+      const alvo = estado.threads.find((x) => x.id === a.thread)!;
+      alvo.copia = {
+        maquina: a.maquina as string | null,
+        pasta: '/home/deploy/.concat/copias/t1',
+        ramo: a.maquina ? 'corrige-frete' : 'frete-gratis-nao-aplica',
+        doRamo: 'corrige-frete',
+      };
+      linha(alvo.id, { de: 'lugar', maquina: a.maquina as string | null, ramo: alvo.copia.ramo, foi: true });
+      emite('estado');
+      return null;
+    }
+    case 'copia_trazer': {
+      const alvo = estado.threads.find((x) => x.id === a.thread)!;
+      linha(alvo.id, { de: 'lugar', maquina: alvo.copia!.maquina, foi: false, arquivos: 3, commits: 1, conflitos: [] });
+      alvo.copia = null;
+      emite('estado');
+      return { arquivos: ['src/frete/frete.ts'], conflitos: [], commits: 1, ramo: null };
+    }
+    case 'rotina_ja':
+    case 'rotinas_buscar':
+      return null;
     case 'versao_do_app':
       return '0.1.0';
     case 'versao_nova': {
@@ -1020,6 +1258,10 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
     }
     case 'quadro_mudar':
       quadro.cartoes = quadro.cartoes.map((c) => (c.id === (a.cartao as Cartao).id ? (a.cartao as Cartao) : c));
+      emite('quadro');
+      return null;
+    case 'quadro_repor':
+      quadro.cartoes.push(a.cartao as Cartao);
       emite('quadro');
       return null;
     case 'quadro_tirar':

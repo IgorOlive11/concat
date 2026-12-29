@@ -1,6 +1,6 @@
 // Editor de imagem por camadas. A foto original nunca muda: editar cria um .imagem.json ao lado dela.
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { falha, loja } from '../loja';
+import { aqui, falha } from '../loja';
 import { BotaoIcone, Icone, Itens } from '../partes';
 import { tipoMime } from '../abrir';
 import { pj } from '../ponte';
@@ -98,13 +98,7 @@ const daFoto = async (projeto: string, foto: string): Promise<Arte> => {
   };
 };
 function Arte(p: { caminho: string; foto?: string }) {
-  const d = usaDocumento<Arte>(
-    p.caminho,
-    abre,
-    escreveJson,
-    p.foto ? () => daFoto(loja.projeto, p.foto!) : undefined,
-    p.foto && pequena(p.foto),
-  );
+  const d = usaDocumento<Arte>(p.caminho, abre, escreveJson, p.foto ? () => daFoto(aqui(), p.foto!) : undefined, p.foto && pequena(p.foto));
   const [sel, escolhe] = createSignal<string[]>([]);
   const muda = (f: (v: Item[]) => Item[], junta?: string) =>
     d.muda((x) => {

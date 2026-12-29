@@ -2,7 +2,7 @@
 import { createEffect, createResource, createSignal, lazy, Match, on, onCleanup, Show, Suspense, Switch } from 'solid-js';
 import { recarga, type Como } from '../abrir';
 import { enderecoMidia } from './cena';
-import { falha, loja, mexida, projeto, tenta } from '../loja';
+import { aqui, falha, lugar, mexida, tenta } from '../loja';
 import { abreNoSistema, mostraNaPasta, urlDo } from '../ponte';
 import { Botao } from '../partes';
 
@@ -31,9 +31,9 @@ function Fonte(p: { url: string; nome: string }) {
   );
 }
 export default function Ver(p: { caminho: string; como: Como }) {
-  const pr = loja.projeto,
+  const pr = aqui(),
     nome = () => p.caminho.split('/').at(-1)!,
-    inteiro = () => `${projeto()?.pasta}/${p.caminho}`,
+    inteiro = () => `${lugar().pasta}/${p.caminho}`,
     [vez, conta] = createSignal(0),
     [inteira, veInteira] = createSignal(false);
   const [url] = createResource(

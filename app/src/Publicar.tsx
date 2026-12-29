@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
 import { abreFerramenta } from './abas';
-import { abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto } from './loja';
+import { aqui, abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto } from './loja';
 import { noGithub, abreFora, pj, type Etapa } from './ponte';
 import { Botao, BotaoIcone, pergunta, quanto } from './partes';
 import { escolheGato } from './Falas';
@@ -10,7 +10,7 @@ const [estados, poeEstado] = createSignal<Record<string, Estado>>({});
 export default function Publicar() {
   const minhas = () => gosto().etapas?.[loja.projeto];
   const [achadas] = createResource(
-    () => loja.projeto,
+    () => aqui(),
     async (p) => {
       try {
         const j = JSON.parse((await pj(p, 'ler', { caminho: 'package.json' })).texto ?? '{}').scripts ?? {};
@@ -27,19 +27,19 @@ export default function Publicar() {
   );
   const etapas = createMemo(() => minhas() ?? achadas.latest ?? []),
     guarda = (v: Etapa[]) => mudaGosto({ etapas: { ...gosto().etapas, [loja.projeto]: v } }),
-    est = () => estados()[loja.projeto] ?? {},
+    est = () => estados()[aqui()] ?? {},
     rodando = () => Object.values(est()).some((x) => x.como === 'roda'),
     [aberta, abre] = createSignal(''),
     [edita, poeEdita] = createSignal(false),
     [vez, conta] = createSignal(0);
-  const github = () => !!noGithub(loja.git[loja.projeto]?.origem);
+  const github = () => !!noGithub(loja.git[aqui()]?.origem);
   const [exec] = createResource(
-    () => (github() ? ([loja.projeto, vez()] as const) : null),
+    () => (github() ? ([aqui(), vez()] as const) : null),
     ([p]) => pj(p, 'ghExecucoes', {}).catch(() => []),
   );
   createEffect(
     on(
-      () => loja.projeto,
+      () => aqui(),
       () => {
         abre('');
         poeEdita(false);
@@ -47,7 +47,7 @@ export default function Publicar() {
     ),
   );
   const roda = async (de = 0, so = false) => {
-    const p = loja.projeto,
+    const p = aqui(),
       v = etapas().slice(de, so ? de + 1 : undefined),
       poe = (n: string, x: Estado[string]) => poeEstado((e) => ({ ...e, [p]: { ...e[p], [n]: x } }));
     if (!so)

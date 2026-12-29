@@ -2,7 +2,7 @@
 import { createSignal, Show } from 'solid-js';
 import { abreThread, loja, oficioDe, recarrega, tenta, vivo } from './loja';
 import { nucleo, type Thread } from './ponte';
-import { estadoTexto, Gato, Itens, Menu, pergunta, type ItemMenu } from './partes';
+import { estadoTexto, Gato, Icone, Itens, Menu, pergunta, type ItemMenu } from './partes';
 
 export function Fio(p: { t: Thread; semGato?: boolean; abriu?: () => void }) {
   const [renomeando, renomeia] = createSignal(false),
@@ -16,7 +16,13 @@ export function Fio(p: { t: Thread; semGato?: boolean; abriu?: () => void }) {
   };
   const apaga = async () => {
     const { id, nome } = p.t;
-    if ((await pergunta({ titulo: `Apagar “${nome}”?`, texto: 'A conversa some do Concat. Os arquivos ficam.', sim: 'Apagar' })) === null)
+    if (
+      (await pergunta({
+        titulo: `Apagar “${nome}”?`,
+        texto: p.t.copia ? 'A conversa e a cópia dela somem, com o que não voltou.' : 'A conversa some do Concat. Os arquivos ficam.',
+        sim: 'Apagar',
+      })) === null
+    )
       return;
     if (loja.thread === id) await abreThread('');
     await tenta(nucleo.tirarThread(id));
@@ -69,6 +75,13 @@ export function Fio(p: { t: Thread; semGato?: boolean; abriu?: () => void }) {
             <Gato gato={oficioDe(p.t)?.gato ?? 0} vida={vida()} lado={24} />
           </Show>
           <span class="cheio">{p.t.nome}</span>
+          <Show when={p.t.copia} keyed>
+            {(c) => (
+              <span class="fio-lugar" title={c.maquina ? `Roda em ${c.maquina}` : `Cópia separada, ramo ${c.ramo}`}>
+                <Icone n={c.maquina ? 'nuvem' : 'versoes'} t={14} />
+              </span>
+            )}
+          </Show>
           <Show
             when={vida()}
             fallback={

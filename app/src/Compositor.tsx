@@ -14,12 +14,12 @@ import {
   focoNaCaixa,
   juntaNaMensagem,
   loja,
+  lugar,
   mudaModoNovo,
   mudaRascunho,
   nasceConversa,
   oficioDe,
   orquestrador,
-  projeto,
   rascunho,
   recarrega,
   rotuloCurtoConta,
@@ -29,6 +29,7 @@ import {
 import { NOME_AGENTE, nucleo, type Modo } from './ponte';
 import { tipoMime } from './abrir';
 import { BotaoIcone, Icone, IconeAgente, Menu } from './partes';
+import { OndeRoda } from './Levar';
 import { UsoPopover } from './UsoPopover';
 
 export const MODOS: [Modo, string][] = [
@@ -46,7 +47,7 @@ const base64 = (b: Blob) =>
     l.readAsDataURL(b);
   });
 /** Foto grande gasta contexto a toa: reduz antes de mandar e faz a miniatura da tela. */
-const prepara = async (f: File) => {
+export const prepara = async (f: File) => {
   if (!/^image\/(png|jpeg|webp|gif|bmp)$/.test(f.type)) return { dados: await base64(f), nome: f.name, tipo: f.type };
   const i = await createImageBitmap(f),
     desenha = async (lado: number, tipo: string) => {
@@ -78,7 +79,7 @@ export default function Compositor() {
     ocupado = () => ['trabalha', 'fala', 'espera'].includes(v().vida),
     agente = () => t()?.agente ?? orquestrador()?.agente ?? 'claude',
     contaAtual = () => loja.estado.contas.find((c) => c.id === t()?.conta) ?? contaAtiva(agente()),
-    ruim = () => contaLimitada(contaAtual()) || !!contaAtual()?.sem_plano,
+    ruim = () => !lugar().maquina && (contaLimitada(contaAtual()) || !!contaAtual()?.sem_plano),
     podeMandar = () => !!(r().texto.trim() || r().anexos.length) && !subindo();
   const modos = createMemo(() => MODOS.filter(([m]) => m !== 'automatico' || ['claude', 'codex'].includes(agente())));
   const cresce = () => {
@@ -130,8 +131,8 @@ export default function Compositor() {
     campo.focus();
   };
   const juntaDoProjeto = (c: string) => {
-    if (projeto()?.maquina) juntaNaMensagem({ nome: c.split('/').at(-1)!, caminho: `${projeto()!.pasta}/${c}`, tipo: '' });
-    else juntaNaMensagem({ nome: c.split('/').at(-1)!, caminho: `${projeto()!.pasta}/${c}`, tipo: tipoMime(c) });
+    if (lugar().maquina) juntaNaMensagem({ nome: c.split('/').at(-1)!, caminho: `${lugar().pasta}/${c}`, tipo: '' });
+    else juntaNaMensagem({ nome: c.split('/').at(-1)!, caminho: `${lugar().pasta}/${c}`, tipo: tipoMime(c) });
   };
   comandos.juntarArquivo = () => pega.click();
   let dentro = 0;
@@ -228,6 +229,7 @@ export default function Compositor() {
               },
             ]}
           />
+          <OndeRoda />
           <Menu
             nome="Quanto o agente decide sozinho"
             classe="leve seletor-modo"
@@ -253,7 +255,7 @@ export default function Compositor() {
           >
             <IconeAgente agente={agente()} tamanho={15} />
             <span class="cheio" classList={{ quente: ruim(), fraco: !ruim() }}>
-              {projeto()?.maquina ?? rotuloCurtoConta(contaAtual())}
+              {lugar().maquina ?? rotuloCurtoConta(contaAtual())}
             </span>
           </button>
           <Show when={ocupado()}>

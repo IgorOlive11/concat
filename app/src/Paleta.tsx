@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createResource, createSignal, For, onMount } from 'solid-js';
 import { abas, abreArquivo } from './abas';
-import { comandos, LISTA } from './comandos';
-import { juntaNaMensagem, loja, projeto } from './loja';
+import { comandos, LISTA, teclaDe } from './comandos';
+import { aqui, juntaNaMensagem, lugar } from './loja';
 import { tipoMime } from './abrir';
 import { pj } from './ponte';
 
@@ -30,7 +30,7 @@ export default function Paleta(p: { modo: 'arquivos' | 'comandos' | 'juntar'; fe
   const [texto, poe] = createSignal(modo === 'comandos' ? '>' : ''),
     [i, vai] = createSignal(0),
     [todos] = createResource(
-      () => loja.projeto,
+      () => aqui(),
       (x) => (x ? pj(x, 'todos', {}).catch(() => []) : []),
     );
   let caixa!: HTMLDialogElement, lista!: HTMLDivElement;
@@ -45,7 +45,7 @@ export default function Paleta(p: { modo: 'arquivos' | 'comandos' | 'juntar'; fe
     if (comando()) {
       const q = texto().slice(1).trim();
       return LISTA.filter(([c]) => comandos[c] && c !== 'comandos')
-        .map(([c, n, t]) => ({ nome: n, mais: t, faz: () => comandos[c](), n: nota(q, n) }))
+        .map(([c, n]) => ({ nome: n, mais: teclaDe(c), faz: () => comandos[c](), n: nota(q, n) }))
         .filter((x) => x.n > 0)
         .sort((a, b) => (q ? b.n - a.n : 0));
     }
@@ -71,7 +71,7 @@ export default function Paleta(p: { modo: 'arquivos' | 'comandos' | 'juntar'; fe
         mais: c.split('/').slice(0, -1).join('/'),
         faz: () =>
           modo === 'juntar'
-            ? juntaNaMensagem({ nome: c.split('/').at(-1)!, caminho: `${projeto()!.pasta}/${c}`, tipo: tipoMime(c) })
+            ? juntaNaMensagem({ nome: c.split('/').at(-1)!, caminho: `${lugar().pasta}/${c}`, tipo: tipoMime(c) })
             : abreArquivo(c, +linha || undefined),
       }));
   });

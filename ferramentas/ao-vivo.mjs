@@ -130,10 +130,15 @@ puxa();
 instala();
 semeia();
 abreTela();
-const exe = programa();
+let exe = programa();
 if (!exe) {
-  tela.kill();
-  para('O programa desta branch ainda não está pronto. Veja em Actions, "ao-vivo", e tente de novo.');
+  diz('O programa desta branch ainda está sendo feito no GitHub. Ele abre sozinho quando ficar pronto.');
+  diz('Enquanto isso, as telas estão em http://localhost:1420');
+}
+while (!exe) {
+  await new Promise((ok) => setTimeout(ok, 30_000));
+  puxa();
+  exe = programa();
 }
 await new Promise((ok) => setTimeout(ok, 2500));
 abreApp(exe);

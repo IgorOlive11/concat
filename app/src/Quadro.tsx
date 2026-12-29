@@ -1,4 +1,5 @@
 // O quadro: todas as tarefas da pessoa, de todos os projetos. Anotar na coluna, arrastar, buscar, filtrar e mandar para um agente.
+import { comMenu, copia } from './direito';
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { Caixinha } from './Captura';
 import { prepara } from './Compositor';
@@ -282,6 +283,13 @@ export default function Quadro() {
     ),
   );
 
+  const prazoEm = (c: Cartao, dias: number | null) => {
+    const d = new Date();
+    d.setDate(d.getDate() + (dias ?? 0));
+    const prazo =
+      dias === null ? null : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    void tenta(pede('quadro_mudar', { cartao: { ...c, prazo, hora: prazo ? c.hora : null } }));
+  };
   const Cartaozinho = (q: { c: Cartao; k: Coluna }) => {
     const c = () => q.c,
       n = () => faltam(c()),
@@ -290,6 +298,24 @@ export default function Quadro() {
     return (
       <div
         class="tarefa-q"
+        ref={comMenu(() => [
+          { nome: 'Abrir', icone: 'lapis', faz: () => abreEdita(c()) },
+          !!t(c()) && { nome: 'Abrir a conversa', icone: 'conversa', faz: () => void abreThread(t(c())!.id) },
+          { nome: 'Copiar o título', icone: 'frente', faz: () => copia(c().titulo) },
+          { nome: 'Mover para', titulo: true, faz: () => {} },
+          ...cols().map((k) => ({ nome: k.nome, certo: k.id === c().coluna, faz: () => k.id !== c().coluna && move(c().id, k.id, null) })),
+          { nome: 'Prazo', titulo: true, faz: () => {} },
+          ...(
+            [
+              ['Hoje', 0],
+              ['Amanhã', 1],
+              ['Semana que vem', 7],
+            ] as const
+          ).map(([nome, n]) => ({ nome, certo: faltam(c()) === n, faz: () => prazoEm(c(), n) })),
+          !!c().prazo && { nome: 'Sem prazo', faz: () => prazoEm(c(), null) },
+          { nome: '', titulo: true, faz: () => {} },
+          { nome: 'Apagar', icone: 'lixo', quente: true, faz: () => void apaga(c()) },
+        ])}
         classList={{ indo: leva() === c().id, antes: alvo()?.coluna === q.k.id && alvo()?.antes === c().id, pronta: feito() }}
         data-cartao={c().id}
         draggable="true"
@@ -444,6 +470,7 @@ export default function Quadro() {
             return (
               <section
                 class="coluna-q"
+                data-menu
                 classList={{ sobre: alvo()?.coluna === k.id }}
                 aria-label={k.nome}
                 onDragOver={(e) => sobre(e, k)}
@@ -500,7 +527,22 @@ export default function Quadro() {
                   <Show when={nova() === k.id}>
                     <Nova coluna={k.id} projeto={projeto() === '-' ? '' : projeto()} fecha={() => abreNova('')} />
                   </Show>
-                  <For each={cortada() ? todas().slice(0, VISTAS) : todas()}>{(c) => <Cartaozinho c={c} k={k} />}</For>
+                  <For each={cortada() ? todas().slice(0, VISTAS) : todas()}>
+                    {(c) => (
+                      <Show when={edita()?.id === c.id} fallback={<Cartaozinho c={c} k={k} />}>
+                        <Tarefa
+                          c={c}
+                          quando={quando}
+                          tempo={tempo}
+                          fecha={() => {
+                            abreEdita((x) => (x?.id === c.id ? null : x));
+                            foca(c.id);
+                          }}
+                          apaga={(x) => void apaga(x)}
+                        />
+                      </Show>
+                    )}
+                  </For>
                   <Show when={alvo()?.coluna === k.id && alvo()?.antes === null}>
                     <i class="cai-aqui" aria-hidden="true" />
                   </Show>
@@ -548,9 +590,6 @@ export default function Quadro() {
           <Caixinha fecha={() => abreAnota(false)} />
         </Show>
       </dialog>
-      <Show when={edita()} keyed>
-        {(c) => <Tarefa c={c} fecha={() => abreEdita(null)} apaga={(x) => void apaga(x)} />}
-      </Show>
     </section>
   );
 }

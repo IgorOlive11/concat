@@ -1,3 +1,4 @@
+import { comMenu, copia } from './direito';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
@@ -5,7 +6,7 @@ import { Terminal as Xterm } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { createEffect, createResource, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { coresTerminal } from '../../tema/terminal.js';
-import { aqui, gosto, lugar, mudaGosto, recarrega, sincronizarContas, tema, tenta } from './loja';
+import { aqui, gosto, lugar, mudaGosto, recarrega, sincronizarContas, tema, tenta, juntaNaMensagem } from './loja';
 import { abreFora, cano, NOME_AGENTE, ouve, pede, type Agente } from './ponte';
 import { comandos } from './comandos';
 import { BotaoIcone, Icone, Menu } from './partes';
@@ -74,6 +75,26 @@ export const abreTerminal = async (
       entrar: !!o.entrar,
       aoFim: o.aoFim,
     };
+  comMenu(() => [
+    { nome: 'Copiar', icone: 'frente', atalho: 'Ctrl+C', desligado: !x.hasSelection(), faz: () => copia(x.getSelection()) },
+    { nome: 'Colar', atalho: 'Ctrl+V', faz: () => void navigator.clipboard.readText().then((t) => (x.paste(t), x.focus())) },
+    {
+      nome: x.hasSelection() ? 'Juntar à mensagem' : 'Juntar a saída à mensagem',
+      icone: 'conversa',
+      faz: () => {
+        const b = x.buffer.active,
+          tudo = () =>
+            Array.from(
+              { length: Math.min(200, b.length) },
+              (_, i) => b.getLine(Math.max(0, b.length - 200) + i)?.translateToString(true) ?? '',
+            )
+              .join('\n')
+              .trim();
+        juntaNaMensagem({ nome: 'Terminal', texto: x.hasSelection() ? x.getSelection() : tudo() });
+      },
+    },
+    { nome: 'Limpar', icone: 'lixo', faz: () => x.clear() },
+  ])(caixa);
   x.attachCustomKeyEventHandler((e) => {
     if (e.type !== 'keydown' || !e.ctrlKey) return true;
     if ((e.key === 'c' && x.hasSelection()) || (e.shiftKey && e.key === 'C')) {

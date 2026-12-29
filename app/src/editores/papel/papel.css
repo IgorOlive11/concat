@@ -24,7 +24,6 @@
   min-height: 0;
   padding: 10px 6px;
   overflow: auto;
-  border-right: 1px solid var(--l1);
   background: var(--pn);
 }
 .pp-indice button {
@@ -49,6 +48,5 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  border-bottom: 1px solid var(--l1);
   color: var(--t2);
 }

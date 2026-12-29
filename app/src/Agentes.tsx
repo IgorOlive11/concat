@@ -45,7 +45,7 @@ function Um(p: { o: Oficio }) {
   };
   return (
     <section aria-label={p.o.nome}>
-      <div class="fio-c agente">
+      <div class="fio-c agente" data-menu>
         <button type="button" title={p.o.papel || p.o.nome} onClick={() => void novaConversa(p.o.id)}>
           <Gato gato={p.o.gato} vida={vida()} lado={26} />
           <span class="cheio">{p.o.nome}</span>
@@ -54,6 +54,7 @@ function Um(p: { o: Oficio }) {
         <Menu
           nome={`Ações de ${p.o.nome}`}
           itens={[
+            { nome: 'Nova conversa', icone: 'conversa', faz: () => void novaConversa(p.o.id) },
             { nome: 'Renomear', icone: 'lapis', faz: () => void muda('nome') },
             { nome: 'Mudar o que ele faz', icone: 'texto', faz: () => void muda('papel') },
             { nome: 'Trocar gato', icone: 'imagem', faz: () => abreTela('gatos') },

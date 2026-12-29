@@ -1182,23 +1182,54 @@ fn captura(app: &AppHandle) -> tauri::Result<()> {
         if j.is_visible()? {
             return j.hide();
         }
-        j.center()?;
+        no_alto(app, &j)?;
         j.show()?;
         j.set_focus()?;
         return app.emit_to("captura", "captura", ());
     }
-    tauri::WebviewWindowBuilder::new(app, "captura", tauri::WebviewUrl::App("index.html#captura".into()))
+    let b = tauri::WebviewWindowBuilder::new(app, "captura", tauri::WebviewUrl::App("index.html#captura".into()))
         .title("Anotar")
-        .inner_size(620.0, 330.0)
+        .inner_size(CAPTURA.0, CAPTURA.1)
         .resizable(false)
         .decorations(false)
+        .shadow(false)
         .always_on_top(true)
         .skip_taskbar(true)
-        .center()
         .focused(true)
-        .browser_accelerator_keys(false)
-        .build()
-        .map(|_| ())
+        .browser_accelerator_keys(false);
+    // Os cantos redondos sao da tela; a janela em volta nao aparece. No macOS isso pede uma API privada.
+    #[cfg(not(target_os = "macos"))]
+    let b = b.transparent(true);
+    no_alto(app, &b.build()?)
+}
+/// Largura e altura da barra de anotar, antes de qualquer pergunta.
+const CAPTURA: (f64, f64) = (680.0, 64.0);
+/// No monitor em que esta o ponteiro, no meio e um pouco acima, onde a barra pode crescer para baixo.
+fn no_alto(app: &AppHandle, j: &tauri::WebviewWindow) -> tauri::Result<()> {
+    let c = app.cursor_position()?;
+    let dentro = |m: &tauri::Monitor| {
+        let (p, t) = (m.position(), m.size());
+        c.x >= f64::from(p.x)
+            && c.y >= f64::from(p.y)
+            && c.x < f64::from(p.x) + f64::from(t.width)
+            && c.y < f64::from(p.y) + f64::from(t.height)
+    };
+    let Some(m) = app.available_monitors()?.into_iter().find(dentro).or(app.primary_monitor()?) else {
+        return j.center();
+    };
+    let (p, t) = (m.position(), m.size());
+    j.set_position(tauri::PhysicalPosition::new(
+        f64::from(p.x) + (f64::from(t.width) - CAPTURA.0 * m.scale_factor()) / 2.0,
+        f64::from(p.y) + f64::from(t.height) * 0.24,
+    ))
+}
+#[tauri::command]
+fn captura_altura(app: AppHandle, alto: f64) -> R<()> {
+    let Some(j) = app.get_webview_window("captura") else {
+        return Ok(());
+    };
+    j.set_size(tauri::LogicalSize::new(CAPTURA.0, alto.clamp(48.0, 400.0)))
+        .map_err(|e| e.to_string())
 }
 #[tauri::command]
 fn responder(app: AppHandle, s: State<App>, thread: String, id: String, sim: bool, sempre: Option<bool>, texto: String) -> R<()> {
@@ -1443,6 +1474,14 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("arquivo", saida::arquivo)
         .setup(|app| {
+            // A janela nasce aqui, e nao pelo arquivo, para colar sem o navegador perguntar se pode ler a area de transferencia.
+            let janela = app
+                .config()
+                .app
+                .windows
+                .first()
+                .cloned()
+                .ok_or("falta a janela em tauri.conf.json")?;
             let raiz = std::env::var_os("CONCAT_DADOS")
                 .map(PathBuf::from)
                 .map_or_else(|| app.path().app_data_dir(), Ok)?;
@@ -1491,6 +1530,9 @@ fn main() {
             for t in vivas {
                 religar(h.clone(), t);
             }
+            tauri::WebviewWindowBuilder::from_config(h, &janela)?
+                .enable_clipboard_access()
+                .build()?;
             janelas::ao_abrir(h);
             Ok(())
         })
@@ -1521,6 +1563,7 @@ fn main() {
             sincronizar_contas,
             historico,
             abrir_projeto,
+            captura_altura,
             nascer::novo_projeto,
             nascer::onde_nasce,
             renomear_projeto,

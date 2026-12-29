@@ -33,5 +33,7 @@ Um bug entra aqui quando podia ter sido evitado. A última coluna é a que impor
 | 027 | A árvore e o editor piscavam sem parar no Windows | Perguntar a situação ao Git cria uma trava em `.git`, o Windows avisa da pasta, e o aviso fazia perguntar de novo | `--no-optional-locks` e `conta` em `vigia.rs`, com teste do ciclo inteiro que roda no Windows |
 | 028 | A árvore apagava e refazia todas as linhas a cada arquivo gravado | A lista nova vinha com objetos novos, e a tela troca a linha quando o objeto troca | `Arvore.tsx` aproveita a linha de quem continua igual |
 | 029 | Um quadro vazio a cada troca de aba de código | O editor só pinta no quadro seguinte à troca do arquivo | `render(true)` logo depois da troca |
+| 030 | Botão direito abria o menu do navegador (Voltar, Atualizar, Salvar como) | Só algumas peças tinham menu próprio | `direito.tsx` vale para o app inteiro, e `capturas.mjs` clica em toda tela |
+| 031 | Soltar o botão direito num cartão também abria a tarefa | O motor do Linux avisa a soltura como clique comum | `direito.tsx` engole esse clique |
 
 Vieram de projetos anteriores e já nascem barrados por regra: conta refeita a cada leitura (11 s para abrir), imagem com sorteio na geração que nunca ficava guardada, imagem baixada duas vezes, componente desmontado a cada clique e arquivo de nome fixo com um ano de cache.

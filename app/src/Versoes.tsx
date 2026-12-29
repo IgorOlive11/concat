@@ -537,7 +537,7 @@ export default function Versoes() {
               <For each={nos()} fallback={<p class="fraco">Nenhuma versão ainda.</p>}>
                 {(n) => (
                   <>
-                    <div class="versao" classList={{ aberta: dentro() === n.v.id }}>
+                    <div class="versao" data-menu classList={{ aberta: dentro() === n.v.id }}>
                       <Trilho n={n} largura={larg()} />
                       <button
                         type="button"

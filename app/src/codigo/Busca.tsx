@@ -2,13 +2,14 @@ import { createMemo, createSignal, For, onMount, Show } from 'solid-js';
 import { abreArquivo } from '../abas';
 import { aqui, falha } from '../loja';
 import { pj, type Achado } from '../ponte';
-import { Botao, pergunta } from '../partes';
+import { BotaoIcone, Botao, pergunta } from '../partes';
 
 const [texto, poeTexto] = createSignal(''),
   [troca, poeTroca] = createSignal(''),
   [caixa, poeCaixa] = createSignal(false),
   [exp, poeExp] = createSignal(false),
   [so, poeSo] = createSignal(''),
+  [mais, veMais] = createSignal(false),
   [achados, poeAchados] = createSignal<Achado[] | null>(null);
 export default function Busca() {
   let campo!: HTMLInputElement;
@@ -107,27 +108,44 @@ export default function Busca() {
           >
             .*
           </button>
+          <BotaoIcone
+            n="ajustes"
+            nome="Trocar e filtrar"
+            aria-pressed={mais() || !!troca() || !!so()}
+            onClick={() => {
+              if (mais()) {
+                poeTroca('');
+                if (so()) {
+                  poeSo('');
+                  void busca();
+                }
+              }
+              veMais(!mais());
+            }}
+          />
         </div>
-        <div class="uma-linha">
+        <Show when={mais() || troca() || so()}>
+          <div class="uma-linha">
+            <input
+              value={troca()}
+              onInput={(e) => poeTroca(e.currentTarget.value)}
+              aria-label="Trocar por"
+              placeholder="Trocar por"
+              spellcheck={false}
+            />
+            <Botao compacto disabled={!achados()?.length} onClick={() => void trocaTudo()}>
+              Trocar tudo
+            </Botao>
+          </div>
           <input
-            value={troca()}
-            onInput={(e) => poeTroca(e.currentTarget.value)}
-            aria-label="Trocar por"
-            placeholder="Trocar por"
+            value={so()}
+            onInput={(e) => poeSo(e.currentTarget.value)}
+            onChange={() => void busca()}
+            aria-label="Só em"
+            placeholder="Só em, como src/ ou .ts"
             spellcheck={false}
           />
-          <Botao compacto disabled={!achados()?.length} onClick={() => void trocaTudo()}>
-            Trocar tudo
-          </Botao>
-        </div>
-        <input
-          value={so()}
-          onInput={(e) => poeSo(e.currentTarget.value)}
-          onChange={() => void busca()}
-          aria-label="Só em"
-          placeholder="Só em, como src/ ou .ts"
-          spellcheck={false}
-        />
+        </Show>
         <button hidden />
       </form>
       <div class="busca-lista" role="status">

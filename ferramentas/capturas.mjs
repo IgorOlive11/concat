@@ -138,6 +138,23 @@ for (const t of telas) {
   const p = await nav.newPage({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
   await p.goto(`${base}#${t.vista}~${encodeURIComponent('Índigo')}`);
   await p.waitForTimeout(t.espera ?? 1500);
+  // O menu do navegador nunca aparece: o botao direito e do Concat em qualquer ponto da tela.
+  for (const [x, y] of [
+    [450, 300],
+    [120, 540],
+    [780, 300],
+    [450, 20],
+  ]) {
+    const nosso = await p.evaluate(
+      ([x, y]) =>
+        !(document.elementFromPoint(x, y) ?? document.body).dispatchEvent(
+          new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: x, clientY: y, button: 2 }),
+        ),
+      [x, y],
+    );
+    if (!nosso) erros.push(`${t.nome}: menu do navegador em ${x}, ${y}`);
+    await p.keyboard.press('Escape');
+  }
   for (const x of new Set([...(await p.evaluate(aperta)), ...(await p.evaluate(enfileira))])) erros.push(`${t.nome} (900 x 600): ${x}`);
   await p.close();
   linhas.push({ nome: t.nome, arquivo: nome(t.nome) });

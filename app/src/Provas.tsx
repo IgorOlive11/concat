@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
 import { abreArquivo, abreFerramenta } from './abas';
-import { aqui, lugar, abreThread, conversaCom, diz, falha, mexida } from './loja';
+import { aqui, lugar, abreThread, conversaCom, diz, falha, mexida, mudaRascunho, pedeFoco } from './loja';
 import { pj, type Prova } from './ponte';
 import { BotaoIcone, Icone, Menu, pergunta } from './partes';
 import { escolheGato } from './Falas';
@@ -123,12 +123,23 @@ export default function Provas() {
     </>
   );
   return (
-    <section class="ferr">
+    <section class="ferr" data-menu>
       <Show
         when={jeito()}
         fallback={
           <Show when={!jeitos.loading}>
             <p class="ferr-nada">Nenhum teste neste projeto</p>
+            <button
+              type="button"
+              class="leve ferr-pede"
+              onClick={() => {
+                mudaRascunho({ texto: 'Crie testes para as partes mais importantes deste projeto e rode.' });
+                pedeFoco();
+              }}
+            >
+              <Icone n="gato" t={16} />
+              Pedir ao agente
+            </button>
           </Show>
         }
       >

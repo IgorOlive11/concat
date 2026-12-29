@@ -27,7 +27,7 @@
 .pd-modos [aria-checked='true'] {
   background: var(--cd);
   color: var(--tx);
-  box-shadow: inset 0 0 0 1px var(--l3);
+  background: rgba(var(--ar), var(--as));
 }
 .pd-modos button:disabled {
   opacity: 0.4;
@@ -132,9 +132,9 @@
   font-size: 14px;
 }
 .pd-comentarios article {
-  border: 1px solid var(--l1);
+  border: 1px solid transparent;
   border-radius: 5px;
-  background: var(--cd);
+  background: var(--s2);
 }
 .pd-comentarios article.sel {
   border-color: var(--a2);
@@ -179,9 +179,9 @@
 .pd-tinta {
   width: 100%;
   aspect-ratio: 92 / 34;
-  border: 1px solid var(--l2);
+  border: 1px solid transparent;
   border-radius: 6px;
-  background: white;
+  background: var(--s2);
   cursor: crosshair;
   touch-action: none;
 }

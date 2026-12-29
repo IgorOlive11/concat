@@ -32,6 +32,19 @@ Ações lado a lado: no máximo duas com contorno, e uma principal. A conferênc
 7. **Lista é linha, não caixa.** Ações da linha aparecem no mouse e no foco. Use as peças `.ferr`.
 8. **A aba já diz o nome.** Tela dentro de aba não repete o título em letra grande.
 
+## Sem contorno
+
+Nada tem linha fina em volta. Uma coisa se separa da outra pelo tom do fundo e pelo espaço:
+
+| Tom | Para |
+|---|---|
+| `--s1` | Cartão e caixa de mensagem |
+| `--s2` | Campo, botão, bloco de código, etiqueta |
+| `--fl` com `--sombra` | O que flutua: menu, caixa de diálogo, pílula, aviso |
+| `rgba(var(--ar), var(--as))` | O que está escolhido ou embaixo do mouse |
+
+Linha só entre linhas de uma lista (`--fio`) e em grade de dados (`--grade`). Área vizinha não tem risco no meio, e item escolhido não tem barrinha do lado. A conferência `codigo` reprova `border: 1px solid var(--l…)`.
+
 ## Antes de desenhar uma tela nova
 
 Escolha o app que faz melhor aquilo (Photoshop, Excel, CapCut, VS Code, Docs) e olhe como ele resolve. Mostre a imagem para a pessoa antes de repetir o desenho em outras telas.

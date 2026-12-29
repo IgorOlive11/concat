@@ -1,27 +1,42 @@
-// Uma tarefa aberta: o que e, os passos, quando, e quem cuida. Tudo se guarda sozinho.
+// Uma tarefa aberta no proprio lugar dela no quadro: o que e, os passos, quando, e quem cuida. Tudo se guarda sozinho.
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { abreThread, diz, loja, oficioDe, projetos, recarrega, tenta, vivo } from './loja';
-import { Botao, BotaoIcone, estadoTexto, Gato, Icone, Menu } from './partes';
-import { nucleo, pede, type Cartao } from './ponte';
+import { BotaoIcone, calmo, estadoTexto, Gato, Icone, Menu } from './partes';
+import { nucleo, pede, type Cartao, type Rapido } from './ponte';
 
-export function Tarefa(p: { c: Cartao; fecha: () => void; apaga: (c: Cartao) => void }) {
-  let caixa!: HTMLDialogElement, novoPasso!: HTMLInputElement, titulo!: HTMLTextAreaElement;
+export function Tarefa(p: {
+  c: Cartao;
+  quando: (c: Cartao) => string;
+  tempo: (m: number) => string;
+  fecha: () => void;
+  apaga: (c: Cartao) => void;
+}) {
+  let caixa!: HTMLDivElement, novoPasso!: HTMLInputElement, titulo!: HTMLTextAreaElement, nota!: HTMLTextAreaElement;
   const [c, poe] = createSignal<Cartao>({ ...p.c, itens: [...(p.c.itens ?? [])] }),
     [indo, vai] = createSignal(false),
     [etiqueta, escreveEtiqueta] = createSignal('');
   let relogio = 0,
     sujo = false,
     apagou = false;
-  const cresce = () => {
-    titulo.style.height = 'auto';
-    titulo.style.height = `${titulo.scrollHeight}px`;
+  const cresce = (e: HTMLTextAreaElement) => {
+    e.style.height = 'auto';
+    e.style.height = `${e.scrollHeight}px`;
   };
   onMount(() => {
-    caixa.showModal();
+    cresce(titulo);
+    cresce(nota);
     titulo.focus({ preventScroll: true });
-    caixa.tabIndex = -1;
-    caixa.focus();
-    cresce();
+    titulo.setSelectionRange(titulo.value.length, titulo.value.length);
+    caixa.scrollIntoView({ block: 'nearest', behavior: calmo ? 'auto' : 'smooth' });
+    // Clicar fora fecha. Os menus moram fora do cartao, mas sao dele.
+    const fora = (e: Event) => {
+      if (!caixa.contains(e.target as Node) && !(e.target as Element).closest('.menu-flut')) p.fecha();
+    };
+    const espera = setTimeout(() => document.addEventListener('pointerdown', fora, true));
+    onCleanup(() => {
+      clearTimeout(espera);
+      document.removeEventListener('pointerdown', fora, true);
+    });
   });
   const guarda = async () => {
     clearTimeout(relogio);
@@ -51,10 +66,15 @@ export function Tarefa(p: { c: Cartao; fecha: () => void; apaga: (c: Cartao) => 
     escreveEtiqueta('');
     if (v && !c().etiquetas.includes(v)) m({ etiquetas: [...c().etiquetas, v] });
   };
-  const coluna = async (id: string) => {
-    await guarda();
-    poe((x) => ({ ...x, coluna: id }));
-    await tenta(pede('quadro_mover', { cartao: c().id, coluna: id, antesDe: null }));
+  /** "sexta 14h" se escreve igual aqui e na barra de anotar. */
+  const poeQuando = async (e: HTMLInputElement) => {
+    const v = e.value.trim();
+    if (!v) m({ prazo: null, hora: null });
+    else if (v !== p.quando(c())) {
+      const [r] = await pede<Rapido[]>('quadro_entender', { texto: `x ${v}` }).catch(() => []);
+      if (r?.prazo) m({ prazo: r.prazo, hora: r.hora ?? null });
+    }
+    e.value = p.quando(c());
   };
   const t = () => loja.estado.threads.find((x) => x.id === c().thread);
   const manda = async (projeto: string) => {
@@ -77,92 +97,77 @@ export function Tarefa(p: { c: Cartao; fecha: () => void; apaga: (c: Cartao) => 
     vai(false);
   };
   return (
-    <dialog class="dialogo tarefa-d" ref={caixa} aria-label={c().titulo} onClose={p.fecha}>
-      <header>
-        <textarea
-          ref={titulo}
-          class="tarefa-titulo"
-          rows="1"
-          value={c().titulo}
-          aria-label="Tarefa"
-          onInput={(e) => {
-            m({ titulo: e.currentTarget.value.replace(/\n/g, ' ') });
-            cresce();
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              e.currentTarget.blur();
-            }
-          }}
-        />
-        <Menu
-          nome="Mais"
-          itens={[
-            {
-              nome: 'Apagar tarefa',
-              icone: 'lixo',
-              quente: true,
-              faz: () => {
-                apagou = true;
-                p.fecha();
-                p.apaga(c());
-              },
-            },
-          ]}
-        />
-        <BotaoIcone n="fecha" nome="Fechar" onClick={p.fecha} />
-      </header>
-      <div class="tarefa-duas">
-        <div class="tarefa-meio">
-          <textarea
-            rows="5"
-            value={c().nota}
-            onInput={(e) => m({ nota: e.currentTarget.value })}
-            aria-label="Anotações"
-            placeholder="Anotações"
-          />
-          <h3>
-            Passos
-            <Show when={itens().length}>
-              <span class="num fraco">
-                {itens().filter((x) => x.feito).length} de {itens().length}
-              </span>
-            </Show>
-          </h3>
-          <ul class="passos-t">
-            <For each={itens().map((_, i) => i)}>
-              {(i) => (
-                <li classList={{ feito: itens()[i]?.feito }}>
-                  <input
-                    type="checkbox"
-                    checked={itens()[i]?.feito}
-                    aria-label={itens()[i]?.texto}
-                    onChange={(e) => poeItem(i, { feito: e.currentTarget.checked })}
-                  />
-                  <input
-                    class="passo-texto"
-                    value={itens()[i]?.texto ?? ''}
-                    aria-label={`Passo ${i + 1}`}
-                    onChange={(e) =>
-                      e.currentTarget.value.trim()
-                        ? poeItem(i, { texto: e.currentTarget.value })
-                        : m({ itens: itens().filter((_, n) => n !== i) })
-                    }
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') novoPasso.focus();
-                    }}
-                  />
-                  <BotaoIcone n="fecha" nome="Tirar passo" onClick={() => m({ itens: itens().filter((_, n) => n !== i) })} />
-                </li>
-              )}
-            </For>
-          </ul>
+    <div
+      class="tarefa-q aberta"
+      role="group"
+      aria-label={c().titulo}
+      ref={caixa}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation();
+        p.fecha();
+      }}
+    >
+      <textarea
+        ref={titulo}
+        class="tarefa-titulo"
+        rows="1"
+        value={c().titulo}
+        aria-label="Tarefa"
+        onInput={(e) => {
+          m({ titulo: e.currentTarget.value.replace(/\n/g, ' ') });
+          cresce(e.currentTarget);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            p.fecha();
+          }
+        }}
+      />
+      <textarea
+        ref={nota}
+        rows="1"
+        value={c().nota}
+        onInput={(e) => {
+          m({ nota: e.currentTarget.value });
+          cresce(e.currentTarget);
+        }}
+        aria-label="Anotações"
+        placeholder="Anotações"
+      />
+      <ul class="passos-t">
+        <For each={itens().map((_, i) => i)}>
+          {(i) => (
+            <li classList={{ feito: itens()[i]?.feito }}>
+              <input
+                type="checkbox"
+                checked={itens()[i]?.feito}
+                aria-label={itens()[i]?.texto}
+                onChange={(e) => poeItem(i, { feito: e.currentTarget.checked })}
+              />
+              <input
+                value={itens()[i]?.texto ?? ''}
+                aria-label={`Passo ${i + 1}`}
+                onChange={(e) =>
+                  e.currentTarget.value.trim()
+                    ? poeItem(i, { texto: e.currentTarget.value })
+                    : m({ itens: itens().filter((_, n) => n !== i) })
+                }
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') novoPasso.focus();
+                }}
+              />
+              <BotaoIcone n="fecha" nome="Tirar passo" onClick={() => m({ itens: itens().filter((_, n) => n !== i) })} />
+            </li>
+          )}
+        </For>
+        <li>
+          <Icone n="mais" t={14} />
           <input
             ref={novoPasso}
-            class="passo-novo"
             aria-label="Novo passo"
-            placeholder="Novo passo"
+            placeholder="Passo"
             onKeyDown={(e) => {
               if (e.key !== 'Enter') return;
               e.preventDefault();
@@ -180,118 +185,120 @@ export function Tarefa(p: { c: Cartao; fecha: () => void; apaga: (c: Cartao) => 
               e.currentTarget.value = '';
             }}
           />
-        </div>
-        <aside class="tarefa-lado">
-          <label>
-            Coluna
-            <select value={c().coluna} onChange={(e) => void coluna(e.currentTarget.value)}>
-              <For each={loja.quadro.colunas}>{(k) => <option value={k.id}>{k.nome}</option>}</For>
-            </select>
-          </label>
-          <Show when={projetos().length}>
-            <label>
-              Projeto
-              <select value={c().projeto ?? ''} onChange={(e) => m({ projeto: e.currentTarget.value || null })}>
-                <option value="">Nenhum</option>
-                <For each={projetos()}>{(x) => <option value={x.id}>{x.nome}</option>}</For>
-              </select>
-            </label>
-          </Show>
-          <label>
-            Dia
-            <input type="date" value={c().prazo ?? ''} onInput={(e) => m({ prazo: e.currentTarget.value || null })} />
-          </label>
-          <label>
-            Hora
-            <input type="time" value={c().hora?.slice(0, 5) ?? ''} onInput={(e) => m({ hora: e.currentTarget.value || null })} />
-          </label>
-          <label>
-            Tempo
-            <select value={String(c().estimativa ?? '')} onChange={(e) => m({ estimativa: +e.currentTarget.value || null })}>
-              <option value="">Sem estimativa</option>
-              <For
-                each={[...new Set([15, 30, 45, 60, 90, 120, 180, 240, 480, ...(c().estimativa ? [c().estimativa!] : [])])].sort(
-                  (a, b) => a - b,
-                )}
-              >
-                {(x) => <option value={String(x)}>{x < 60 ? `${x} min` : `${Math.floor(x / 60)} h${x % 60 ? ` ${x % 60}` : ''}`}</option>}
-              </For>
-            </select>
-          </label>
-          <div class="tarefa-etiquetas">
-            <span>Etiquetas</span>
-            <span class="etiquetas-v">
-              <For each={c().etiquetas}>
-                {(x) => (
-                  <button
-                    type="button"
-                    class="etiqueta"
-                    title={`Tirar ${x}`}
-                    onClick={() => m({ etiquetas: c().etiquetas.filter((y) => y !== x) })}
-                  >
-                    {x}
-                    <Icone n="fecha" t={11} />
-                  </button>
-                )}
-              </For>
-              <input
-                value={etiqueta()}
-                onInput={(e) => escreveEtiqueta(e.currentTarget.value)}
-                onBlur={poeEtiqueta}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ',') {
-                    e.preventDefault();
-                    poeEtiqueta();
-                  }
-                }}
-                aria-label="Nova etiqueta"
-                placeholder="Nova"
-              />
-            </span>
-          </div>
-          <Show
-            when={t()}
-            fallback={
-              <Show when={projetos().length}>
-                <Show
-                  when={c().projeto}
-                  fallback={
-                    <Menu
-                      nome="Mandar para um agente"
-                      classe="comum"
-                      itens={projetos().map((x) => ({ nome: x.nome, faz: () => void manda(x.id) }))}
-                    >
-                      {indo() ? 'Mandando' : 'Mandar para um agente'}
-                    </Menu>
-                  }
-                >
-                  <Botao principal disabled={indo()} onClick={() => void manda(c().projeto!)}>
-                    {indo() ? 'Mandando' : 'Mandar para um agente'}
-                  </Botao>
-                </Show>
-              </Show>
-            }
+        </li>
+      </ul>
+      <div class="tarefa-junto">
+        <label title="Quando">
+          <Icone n="relogio" t={14} />
+          <input
+            value={p.quando(c())}
+            aria-label="Quando"
+            placeholder="Quando"
+            onBlur={(e) => void poeQuando(e.currentTarget)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.currentTarget.blur();
+            }}
+          />
+        </label>
+        <Menu
+          nome="Tempo"
+          classe="tarefa-dado"
+          itens={[null, 15, 30, 60, 120, 240, 480].map((x) => ({
+            nome: x ? p.tempo(x) : 'Sem estimativa',
+            certo: (c().estimativa ?? null) === x,
+            faz: () => m({ estimativa: x }),
+          }))}
+        >
+          {c().estimativa ? p.tempo(c().estimativa!) : 'Tempo'}
+        </Menu>
+        <Show when={projetos().length}>
+          <Menu
+            nome="Projeto"
+            classe="tarefa-dado"
+            itens={[
+              { nome: 'Nenhum', certo: !c().projeto, faz: () => m({ projeto: null }) },
+              ...projetos().map((x) => ({ nome: x.nome, certo: c().projeto === x.id, faz: () => m({ projeto: x.id }) })),
+            ]}
           >
-            {(x) => (
-              <button
-                type="button"
-                class="tarefa-conversa"
-                onClick={() => {
-                  p.fecha();
-                  void abreThread(x().id);
-                }}
-              >
-                <Gato gato={oficioDe(x())?.gato ?? 0} vida={vivo(x().id).vida} lado={34} />
-                <span class="cheio">
-                  <strong>{oficioDe(x())?.nome ?? 'Agente'}</strong>
-                  <span class="sub fraco">{estadoTexto(vivo(x().id).vida) || 'Abrir conversa'}</span>
-                </span>
-                <Icone n="lado" t={14} />
-              </button>
-            )}
-          </Show>
-        </aside>
+            <span class="cheio">{projetos().find((x) => x.id === c().projeto)?.nome ?? 'Projeto'}</span>
+          </Menu>
+        </Show>
+        <For each={c().etiquetas}>
+          {(x) => (
+            <button
+              type="button"
+              class="etiqueta"
+              title={`Tirar ${x}`}
+              onClick={() => m({ etiquetas: c().etiquetas.filter((y) => y !== x) })}
+            >
+              {x}
+              <Icone n="fecha" t={11} />
+            </button>
+          )}
+        </For>
+        <input
+          class="etiqueta-nova"
+          value={etiqueta()}
+          onInput={(e) => escreveEtiqueta(e.currentTarget.value)}
+          onBlur={poeEtiqueta}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ',') {
+              e.preventDefault();
+              poeEtiqueta();
+            }
+          }}
+          aria-label="Nova etiqueta"
+          placeholder="#etiqueta"
+        />
       </div>
-    </dialog>
+      <footer>
+        <Show
+          when={t()}
+          fallback={
+            <Show when={projetos().length}>
+              <Menu
+                nome="Mandar para um agente"
+                classe="leve"
+                desligado={indo()}
+                itens={[
+                  { nome: 'Em qual projeto', titulo: true, faz: () => {} },
+                  ...[...projetos()]
+                    .sort((a, b) => Number(b.id === c().projeto) - Number(a.id === c().projeto))
+                    .map((x) => ({ nome: x.nome, faz: () => void manda(x.id) })),
+                ]}
+              >
+                <Icone n="gato" t={16} />
+                {indo() ? 'Mandando' : 'Mandar para um agente'}
+              </Menu>
+            </Show>
+          }
+        >
+          {(x) => (
+            <button
+              type="button"
+              class="leve"
+              onClick={() => {
+                p.fecha();
+                void abreThread(x().id);
+              }}
+            >
+              <Gato gato={oficioDe(x())?.gato ?? 0} vida={vivo(x().id).vida} lado={22} />
+              {oficioDe(x())?.nome ?? 'Agente'}
+              <span class="sub fraco">{estadoTexto(vivo(x().id).vida)}</span>
+            </button>
+          )}
+        </Show>
+        <span class="folga" />
+        <BotaoIcone
+          n="lixo"
+          nome="Apagar tarefa"
+          onClick={() => {
+            apagou = true;
+            p.fecha();
+            p.apaga(c());
+          }}
+        />
+      </footer>
+    </div>
   );
 }

@@ -259,7 +259,7 @@ export function Itens(p: {
     <div class="menu-flut" popover="manual" role="menu" ref={caixa} onKeyDown={anda}>
       <For each={p.itens.filter(Boolean) as Exclude<ItemMenu, false | undefined | null | ''>[]}>
         {(i) => (
-          <Show when={!i.titulo} fallback={<p class="fraco sub">{i.nome}</p>}>
+          <Show when={!i.titulo} fallback={i.nome ? <p class="fraco sub">{i.nome}</p> : <hr />}>
             <button
               type="button"
               role={i.certo === undefined ? 'menuitem' : 'menuitemradio'}
@@ -288,9 +288,15 @@ export function Itens(p: {
     </div>
   );
 }
+/** As acoes de cada linha, para o botao direito abrir as mesmas do `⋯`. Some junto com a linha. */
+export const menusDaLinha = new WeakMap<Element, () => ItemMenu[]>();
 export function Menu(p: { nome: string; itens: ItemMenu[]; n?: NomeIcone; children?: JSX.Element; classe?: string; desligado?: boolean }) {
   const [aberto, abre] = createSignal(false);
   let botao!: HTMLButtonElement;
+  onMount(() => {
+    const linha = botao.closest('[data-menu]');
+    if (linha) menusDaLinha.set(linha, () => p.itens);
+  });
   return (
     <>
       <button

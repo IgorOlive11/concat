@@ -1,12 +1,13 @@
 // O que aparece no fio da conversa: falas, passos, permissoes, perguntas e propostas.
+import { comMenu, copia } from './direito';
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { GATOS, pontos } from '../../tema/nucleo.js';
 import { abre, abreArquivo, abreFerramenta, fechaAba } from './abas';
 import { comoAbre, FERRAMENTA, nomeVisivel } from './abrir';
-import { abreThread, falha, loja, lugar, oficios, recarrega, responde, respondePergunta, tenta } from './loja';
+import { abreThread, falha, loja, lugar, oficios, recarrega, responde, respondePergunta, tenta, juntaNaMensagem, muda } from './loja';
 import { MudouDeLugar } from './Levar';
 import { Marcado } from './Marcado';
-import { nucleo, type Evento, type Linha, type Thread } from './ponte';
+import { nucleo, type Evento, type Linha, type Thread, pede } from './ponte';
 import { Botao, BotaoIcone, Gato, horaCurta, Icone, type NomeIcone } from './partes';
 
 /** Como cada ferramenta do agente vira uma frase: o que ele fez, o que ele quer fazer e o desenho. */
@@ -216,6 +217,23 @@ export function Anexos(p: { v: Linha['anexos']; tira?: (i: number) => void }) {
     </div>
   );
 }
+const daFala = (l: Linha) =>
+  comMenu(() => [
+    { nome: 'Copiar a mensagem', icone: 'frente', faz: () => copia(l.texto ?? '') },
+    {
+      nome: 'Citar na mensagem',
+      icone: 'conversa',
+      faz: () => juntaNaMensagem({ nome: (l.texto ?? '').replace(/\s+/g, ' ').slice(0, 40), texto: l.texto ?? '' }),
+    },
+    {
+      nome: 'Virar tarefa',
+      icone: 'quadro',
+      faz: () =>
+        void tenta(pede('quadro_anotar', { texto: (l.texto ?? '').split('\n')[0].slice(0, 200), coluna: null })).then(
+          (v) => v && muda('aviso', 'Foi para o quadro'),
+        ),
+    },
+  ]);
 /** A hora e o copiar: aparecem com o mouse ou o foco na fala. */
 function Copia(p: { l: Linha }) {
   const [foi, poeFoi] = createSignal(false);
@@ -250,7 +268,7 @@ export function Fala(p: { l: Linha; thread: string; deNovo?: () => void }) {
         </div>
       </Match>
       <Match when={p.l.de === 'voce'}>
-        <div class="fala minha">
+        <div class="fala minha" ref={daFala(p.l)}>
           <Show when={p.l.anexos?.length}>
             <Anexos v={p.l.anexos} />
           </Show>
@@ -261,7 +279,7 @@ export function Fala(p: { l: Linha; thread: string; deNovo?: () => void }) {
         </div>
       </Match>
       <Match when={p.l.de === 'agente'}>
-        <div class="fala dele">
+        <div class="fala dele" ref={daFala(p.l)}>
           <Marcado t={p.l.texto ?? ''} />
           <Copia l={p.l} />
         </div>

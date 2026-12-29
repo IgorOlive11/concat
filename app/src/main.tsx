@@ -52,7 +52,7 @@ import {
   vivo,
 } from './loja';
 import { passo, procura, vigiaVersao } from './novidade';
-import { AGENTES, nucleo, ouve, pede, type Tema } from './ponte';
+import { AGENTES, nucleo, ouve, pede, type Tema, mostraNaPasta } from './ponte';
 import {
   BotaoIcone,
   Dialogos,
@@ -78,6 +78,7 @@ import Centro, { reabreCom } from './Centro';
 import Conversa from './Conversa';
 import Lado from './Lado';
 import Lembretes from './Lembretes';
+import { comMenu, copia, Direito } from './direito';
 import { abreInstrucoes, abrePasta, NovoProjeto, renomeiaProjeto, tiraProjeto, trazConversas } from './Projeto';
 import { abreVps, VpsSeAberta } from './Vps';
 import { ComparaSeAberta } from './Comparar';
@@ -255,7 +256,7 @@ function App() {
     pequena = window.matchMedia('(max-width: 1179px)'),
     [estreita, poeEstreita] = createSignal(pequena.matches),
     [gaveta, abreGaveta] = createSignal(false),
-    apertada = () => estreita() && noProjeto() && !noGeral() && !!abas().length;
+    apertada = () => estreita() && noProjeto() && !noGeral() && (!!abas().length || terminal());
   onMount(() => {
     const mede = () => poeEstreita(pequena.matches),
       fora = (e: PointerEvent) => {
@@ -365,12 +366,22 @@ function App() {
     temLado = () => noProjeto() && (noGeral() ? !abas().length : apertada() ? gaveta() : !semArvore()),
     esperando = (id: string) =>
       loja.estado.threads.some((t) => t.projeto === id && (vivo(t.id).vida === 'espera' || loja.novas.includes(t.id)));
+  /** O projeto aberto: no menu do topo e no botao direito da aba dele. */
+  const doProjeto = (): ItemMenu[] => [
+    { nome: 'Instruções do projeto', icone: 'texto', faz: () => void abreInstrucoes() },
+    { nome: 'Renomear', icone: 'lapis', faz: () => void renomeiaProjeto() },
+    !projeto()!.maquina && { nome: 'Mostrar na pasta', icone: 'pasta', faz: () => void tenta(mostraNaPasta(projeto()!.pasta)) },
+    { nome: 'Copiar caminho', icone: 'frente', faz: () => copia(projeto()!.pasta) },
+    !projeto()!.maquina && { nome: 'Trazer conversas do Claude Code', icone: 'conversa', faz: () => void trazConversas() },
+    { nome: 'Tirar do Concat', icone: 'fecha', quente: true, faz: () => void tiraProjeto() },
+  ];
   return (
     <Show when={pronto()}>
       <div
         class="app"
         classList={{ 'sem-meio': semMeio(), 'sem-lado': !temLado() || apertada(), apertada: apertada(), 'no-geral': noGeral() }}
       >
+        <Direito />
         <Fundo anda={!noProjeto() || loja.tela === 'tema'} />
         <header class="topo">
           <span class="marca" innerHTML={marca} />
@@ -386,10 +397,14 @@ function App() {
               {(p) => (
                 <button
                   type="button"
-                  ref={mostraSe(() => p.id === loja.projeto)}
+                  ref={(e) => {
+                    mostraSe(() => p.id === loja.projeto)(e);
+                    comMenu(doProjeto)(e);
+                  }}
                   aria-pressed={p.id === loja.projeto && loja.tela === 'projeto'}
                   title={p.pasta}
                   onClick={() => abreProjeto(p.id)}
+                  onContextMenu={() => abreProjeto(p.id)}
                 >
                   {p.nome}
                   <Show when={p.id !== loja.projeto && esperando(p.id)}>
@@ -436,12 +451,7 @@ function App() {
                 { nome: 'Widget na tela', icone: 'alfinete', certo: !!gosto().widget?.aberto, faz: () => comandos.widget() },
                 { nome: 'Todos os comandos', icone: 'busca', faz: () => abrePaleta('comandos') },
                 !!projeto() && !noGeral() && { nome: projeto()!.nome, titulo: true, faz: () => {} },
-                !!projeto() && !noGeral() && { nome: 'Instruções do projeto', icone: 'texto', faz: () => void abreInstrucoes() },
-                !!projeto() && !noGeral() && { nome: 'Renomear', icone: 'lapis', faz: () => void renomeiaProjeto() },
-                !!projeto() &&
-                  !noGeral() &&
-                  !projeto()!.maquina && { nome: 'Trazer conversas do Claude Code', icone: 'conversa', faz: () => void trazConversas() },
-                !!projeto() && !noGeral() && { nome: 'Tirar do Concat', icone: 'fecha', quente: true, faz: () => void tiraProjeto() },
+                ...(projeto() && !noGeral() ? doProjeto() : []),
               ]}
             />
           </div>
@@ -464,30 +474,32 @@ function App() {
                 <Switch
                   fallback={
                     <Show when={noProjeto()} fallback={<NovoProjeto />}>
-                      <Show when={abas().length}>
+                      <Show when={abas().length || apertada()}>
                         <Abas
                           lado={noGeral() || (temLado() && !apertada()) ? undefined : () => comandos.arvore?.()}
                           ladoAberto={temLado()}
                           conversa={semConversa() ? () => comandos.conversa?.() : undefined}
                         />
-                        <div class="mesa" classList={{ dupla: !!abaAoLado() }}>
-                          <Show when={abaAtual()}>
-                            {(a) => (
-                              <section class="mesa-lado entra">
-                                <Firme nome={a().nome}>
+                        <Show when={abas().length}>
+                          <div class="mesa" classList={{ dupla: !!abaAoLado() }}>
+                            <Show when={abaAtual()}>
+                              {(a) => (
+                                <section class="mesa-lado entra">
+                                  <Firme nome={a().nome}>
+                                    <Centro aba={a()} />
+                                  </Firme>
+                                </section>
+                              )}
+                            </Show>
+                            <Show when={abaAoLado()}>
+                              {(a) => (
+                                <section class="mesa-lado entra">
                                   <Centro aba={a()} />
-                                </Firme>
-                              </section>
-                            )}
-                          </Show>
-                          <Show when={abaAoLado()}>
-                            {(a) => (
-                              <section class="mesa-lado entra">
-                                <Centro aba={a()} />
-                              </section>
-                            )}
-                          </Show>
-                        </div>
+                                </section>
+                              )}
+                            </Show>
+                          </div>
+                        </Show>
                       </Show>
                     </Show>
                   }

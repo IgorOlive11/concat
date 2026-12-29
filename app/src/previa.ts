@@ -1119,6 +1119,11 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
     case 'rotina_ja':
     case 'rotinas_buscar':
       return null;
+    case 'trabalhando':
+      return [];
+    case 'mostrar':
+    case 'widget':
+      return null;
     case 'versao_do_app':
       return '0.1.0';
     case 'versao_nova': {

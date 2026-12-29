@@ -408,6 +408,13 @@ export const liga = async () => {
   ]);
   window.addEventListener('focus', () => loja.thread && vista(loja.thread));
   await Promise.all([recarrega(), recarregaQuadro(), recarregaRotinas()]);
+  // Uma janela que abriu agora nao viu o comeco: pergunta quem esta trabalhando.
+  const agindo = await pede<[string, boolean][]>('trabalhando').catch(() => []);
+  for (const [id, espera] of agindo ?? [])
+    comVivo(id, (v) => {
+      v.vida ||= espera ? 'espera' : 'trabalha';
+      v.desde ||= Date.now();
+    });
   muda('pronta', true);
   // Sincroniza status real das contas em segundo plano sem travar a abertura.
   void sincronizarContas();

@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch } from 'solid-js';
-import { render } from 'solid-js/web';
+import { Dynamic, render } from 'solid-js/web';
 import '@fontsource-variable/archivo';
 import '@fontsource-variable/geist';
 import '@fontsource-variable/ibm-plex-sans';
@@ -52,7 +52,7 @@ import {
   vivo,
 } from './loja';
 import { passo, procura, vigiaVersao } from './novidade';
-import { AGENTES, nucleo, ouve, type Tema } from './ponte';
+import { AGENTES, nucleo, ouve, pede, type Tema } from './ponte';
 import {
   BotaoIcone,
   Dialogos,
@@ -80,7 +80,8 @@ import { abreVps, VpsSeAberta } from './Vps';
 import { LevarSeAberta } from './Levar';
 const Terminais = lazy(() => import('./Terminal')),
   Paleta = lazy(() => import('./Paleta')),
-  Captura = lazy(() => import('./Captura'));
+  Captura = lazy(() => import('./Captura')),
+  Widget = lazy(() => import('./Widget'));
 
 function Abas() {
   const fecha = async (id: string, caminho?: string) => {
@@ -254,6 +255,12 @@ function App() {
     });
     onCleanup(() => void f.then((x) => x()));
     onCleanup(vigiaVersao());
+    // O widget e a bandeja pedem uma conversa ou uma tela.
+    const ir = ouve<{ thread: string | null; tela: string | null }>('ir', (a) => {
+      if (a.thread) void abreThread(a.thread);
+      else if (a.tela === 'quadro') abreProjeto(geral()!.id);
+    });
+    onCleanup(() => void ir.then((x) => x()));
   });
   Object.assign(comandos, {
     mostrarTerminal: () => abreTerminal(true),
@@ -287,6 +294,7 @@ function App() {
     memoria: () => abreTela('memoria'),
     configuracoes: () => abreTela('ajustes'),
     maquinas: () => abreTela('maquinas'),
+    widget: () => void tenta(pede('widget', { aberto: !gosto().widget?.aberto })),
     atalhos: () => abreTela('atalhos'),
   });
   onMount(() => {
@@ -381,6 +389,7 @@ function App() {
               itens={[
                 { nome: 'Configurações', icone: 'ajustes', atalho: teclaDe('configuracoes'), faz: () => abreTela('ajustes') },
                 { nome: 'Agendados', icone: 'relogio', faz: () => abreTela('rotinas') },
+                { nome: 'Widget na tela', icone: 'alfinete', certo: !!gosto().widget?.aberto, faz: () => comandos.widget() },
                 { nome: 'Todos os comandos', icone: 'busca', faz: () => abrePaleta('comandos') },
                 !!projeto() && !noGeral() && { nome: projeto()!.nome, titulo: true, faz: () => {} },
                 !!projeto() && !noGeral() && { nome: 'Renomear', icone: 'lapis', faz: () => void renomeiaProjeto() },
@@ -479,12 +488,13 @@ window.addEventListener('unhandledrejection', (e) => {
   falha(e.reason);
 });
 const raiz = document.getElementById('app')!;
-if (window.location.hash === '#captura') {
-  document.documentElement.classList.add('captura');
+const solta = ({ '#captura': Captura, '#widget': Widget } as Record<string, typeof Captura>)[window.location.hash.split('~')[0]];
+if (solta) {
+  if (window.location.hash.startsWith('#captura')) document.documentElement.classList.add('captura');
   render(
     () => (
       <Suspense>
-        <Captura />
+        <Dynamic component={solta} />
       </Suspense>
     ),
     raiz,

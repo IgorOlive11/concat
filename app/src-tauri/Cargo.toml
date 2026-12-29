@@ -39,6 +39,10 @@ tauri-plugin-single-instance = "2"
 tungstenite = "0.28"
 tauri-plugin-updater = { version = "2", default-features = false, features = ["native-tls"] }
 
+# A bandeja so existe no Windows; no Linux ela pediria uma biblioteca do sistema.
+[target.'cfg(windows)'.dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+
 # O motor de video sem otimizar leva segundos por quadro.
 [profile.dev.package."*"]
 opt-level = 2

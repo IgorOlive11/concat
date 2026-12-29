@@ -4773,6 +4773,104 @@ form.vps-campo,
   text-align: center;
 }
 
+/* o widget */
+.wd {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--l3);
+  background: var(--bg);
+}
+.wd > header {
+  flex: none;
+  height: 40px;
+  padding: 0 4px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-bottom: 1px solid var(--l1);
+  cursor: grab;
+}
+.wd > header .icone-btn {
+  width: 32px;
+  height: 32px;
+}
+.wd-meio {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 6px;
+}
+.wd h2 {
+  margin: 8px 8px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mu);
+}
+.wd ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wd li {
+  display: flex;
+  align-items: center;
+  border-radius: 5px;
+}
+.wd li:hover {
+  background: rgba(var(--ar), var(--as));
+}
+.wd-abre {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 3px 8px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+}
+.wd-abre > .cheio {
+  flex: 1;
+}
+.wd-abre > .sub {
+  flex: none;
+}
+.wd li .icone-btn {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.wd-nada {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+}
+.wd > form {
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border-top: 1px solid var(--l1);
+  color: var(--mu);
+}
+.wd > form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border: 0;
+  background: none;
+  color: var(--tx);
+  outline-color: transparent;
+}
+.wd > form .sub {
+  color: var(--a2);
+}
+
 /* onde a conversa roda */
 .onde-roda {
   flex: none;
@@ -5851,6 +5949,7 @@ button.passo:hover {
   flex: 1;
 }
 .rotina .lado-info svg {
+  display: inline;
   vertical-align: -2px;
 }
 .rotina-prox {

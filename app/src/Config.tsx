@@ -16,7 +16,7 @@ const Contas = lazy(() => import('./Contas')),
   Trazer = lazy(() => import('./Trazer'));
 
 const ASSUNTOS: [Tela, string, NomeIcone, string][] = [
-  ['ajustes', 'Geral', 'ajustes', 'avisos notificação atalho anotar modo permissão automático atualização versão'],
+  ['ajustes', 'Geral', 'ajustes', 'avisos notificação atalho anotar modo permissão automático atualização versão widget bandeja'],
   ['contas', 'Contas', 'pessoas', 'login claude codex gemini limite plano provedor agente trocar'],
   ['maquinas', 'Máquinas', 'nuvem', 'vps servidor ssh pc desligado remoto instalar'],
   ['rotinas', 'Agendados', 'relogio', 'hora rotina todo dia automático'],
@@ -192,8 +192,18 @@ function Geral() {
             muda={(v) => void mudaGosto({ semAviso: !v })}
           />
         </div>
-        <h2 class="config-grupo">Anotar</h2>
+        <h2 class="config-grupo">Fora do Concat</h2>
         <div class="painel linhas">
+          <Interruptor
+            ligado={!!gosto().widget?.aberto}
+            texto="Widget sempre por cima, com o que importa agora"
+            muda={(v) => void tenta(pede('widget', { aberto: v }))}
+          />
+          <Interruptor
+            ligado={!!gosto().bandeja}
+            texto="Fechar a janela deixa o Concat na bandeja"
+            muda={(v) => void mudaGosto({ bandeja: v })}
+          />
           <div class="linha">
             <span>Atalho para anotar de qualquer programa</span>
             <Tecla

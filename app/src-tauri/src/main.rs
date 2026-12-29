@@ -7,6 +7,7 @@ mod estado;
 mod ferramentas;
 mod navegador;
 mod filme;
+mod janelas;
 mod planilha;
 mod projeto;
 mod quadro;
@@ -41,6 +42,8 @@ pub struct App {
     abertas: Mutex<HashMap<String, Aberta>>,
     /// Conversas com o agente trabalhando agora: ninguem troca a conta delas no meio.
     ocupadas: Mutex<HashSet<String>>,
+    /// Destas, as que pararam numa permissao.
+    esperam: Mutex<HashSet<String>>,
     vez: Mutex<u64>,
     quadro: Mutex<quadro::Quadro>,
 }
@@ -78,6 +81,7 @@ impl App {
             let _ = std::fs::write(indo(&self.raiz, thread), "");
         } else {
             self.ocupadas.lock().unwrap().remove(thread);
+            self.esperam.lock().unwrap().remove(thread);
             let _ = std::fs::remove_file(indo(&self.raiz, thread));
         }
     }
@@ -673,7 +677,10 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
             }
             avisa(app, thread, if erro.is_some() { "Parou com um erro" } else { "Terminou" });
         }
-        Evento::Permissao { .. } => avisa(app, thread, "Espera a sua resposta"),
+        Evento::Permissao { .. } => {
+            s.esperam.lock().unwrap().insert(thread.into());
+            avisa(app, thread, "Espera a sua resposta");
+        }
         Evento::Caiu { motivo, continua } => {
             let tinha = s.abertas.lock().unwrap().remove(thread);
             if !continua {
@@ -1171,6 +1178,7 @@ fn responder(app: AppHandle, s: State<App>, thread: String, id: String, sim: boo
         .ok_or("A conversa fechou")?
         .sessao
         .responder(&id, sim, sempre.unwrap_or(false))?;
+    s.esperam.lock().unwrap().remove(&thread);
     conta(&app, &thread, json!({ "de": "resposta", "sim": sim, "texto": texto }));
     Ok(())
 }
@@ -1392,6 +1400,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(j) = app.get_webview_window("main") {
+                let _ = j.show();
                 let _ = j.unminimize();
                 let _ = j.set_focus();
             }
@@ -1429,6 +1438,7 @@ fn main() {
                 raiz,
                 abertas: Mutex::default(),
                 ocupadas: Mutex::default(),
+                esperam: Mutex::default(),
                 vez: Mutex::new(0),
             });
             app.manage(atualiza::Atualiza::default());
@@ -1449,9 +1459,19 @@ fn main() {
             for t in vivas {
                 religar(h.clone(), t);
             }
+            janelas::ao_abrir(h);
             Ok(())
         })
         .on_window_event(|j, e| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                if j.label() == "main" && janelas::fica(j.app_handle()) {
+                    api.prevent_close();
+                    let _ = j.hide();
+                }
+            }
+            if let (tauri::WindowEvent::Focused(false), "widget") = (e, j.label()) {
+                janelas::soltou(j.app_handle());
+            }
             // Fechar a janela principal fecha o app, mesmo com a caixinha de anotar escondida.
             if let tauri::WindowEvent::Destroyed = e {
                 if j.label() == "main" {
@@ -1471,6 +1491,10 @@ fn main() {
             abrir_projeto,
             renomear_projeto,
             tirar_projeto,
+            janelas::widget,
+            janelas::mostrar,
+            janelas::sair,
+            janelas::trabalhando,
             maquinas,
             copia::vps_ver,
             copia::copia_ver,

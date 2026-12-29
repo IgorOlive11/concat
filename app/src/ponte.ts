@@ -102,6 +102,9 @@ export type Gosto = {
   bancos?: Record<string, Banco[]>;
   etapas?: Record<string, Etapa[]>;
   interpretador?: string;
+  widget?: { aberto?: boolean };
+  /** Fechar a janela deixa o Concat na bandeja. */
+  bandeja?: boolean;
   /** Atalhos que a pessoa trocou. */
   teclas?: Record<string, string>;
   /** VPS que a pessoa ja usou, a ultima primeiro. */

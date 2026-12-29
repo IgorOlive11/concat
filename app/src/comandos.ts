@@ -25,6 +25,7 @@ export const LISTA: [string, string, string][] = [
   ['novo2', 'Nova apresentação', ''],
   ['novo3', 'Nova imagem', ''],
   ['novo4', 'Novo vídeo', ''],
+  ['widget', 'Mostrar o widget', 'Ctrl+Alt+W'],
   ['quadro', 'Quadro de tarefas', 'Ctrl+Shift+K'],
   ['novaConversa', 'Nova conversa', 'Ctrl+Shift+N'],
   ['navegador', 'Navegador', ''],

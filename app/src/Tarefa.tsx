@@ -18,6 +18,7 @@ export function Tarefa(p: { c: Cartao; fecha: () => void; apaga: (c: Cartao) => 
   };
   onMount(() => {
     caixa.showModal();
+    titulo.focus({ preventScroll: true });
     caixa.tabIndex = -1;
     caixa.focus();
     cresce();

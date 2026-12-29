@@ -11,7 +11,8 @@
 - **A pessoa decide.** Criar agente, enviar ao GitHub, publicar e apagar esperam um sim.
 - **Agentes, arquivos e conversa ficam sempre à vista.** Os agentes, com as threads de cada um, e a árvore de arquivos dividem a lateral. A conversa tem o mesmo peso. Nenhuma thread some.
 - **O resto aparece quando é usado.** Testes, navegador, banco e publicação são ferramentas do agente, não menus fixos.
-- **Cada arquivo abre como a pessoa quiser.** Um HTML abre como página ou como código, e o Concat lembra por tipo.
+- **Projeto nasce pelo nome.** O Concat cria a pasta, com as instruções e os arquivos que a pessoa juntar. Abrir uma pasta que já existe é o outro caminho.
+- **Cada arquivo abre no editor dele.** Outro jeito fica em "Reabrir com", no menu do arquivo e na aba.
 - **Pedido grande vira especificação.** É um jeito de o agente trabalhar, dentro da conversa. A pessoa escolhe entre aprovar cada fase ou receber tudo pronto.
 - **Existe um agente fora dos projetos.** No Geral, ele vê o quadro e todos os projetos.
 - **O gato é o estado do agente.** Trabalha, espera você, dorme sem limite, fala.
@@ -23,7 +24,9 @@
 - **Pessoa e agente mexem no mesmo arquivo aberto.** O que o agente faz aparece na hora, num desfazer só, e no modo de perguntar fica sem salvar.
 - **A foto original não muda sozinha.** Mexer num formato sem camadas grava um PSD ao lado.
 - **Tudo sai em formato comum:** DOCX, XLSX, PPTX, PDF, PNG, MP4, CSV.
-- **Anotar não interrompe.** Um atalho configurável abre a caixa, e ela só pergunta o que faltou.
+- **Anotar não interrompe.** Um atalho configurável abre uma barra, que só cresce para perguntar o que faltou.
+- **Tarefa se edita no lugar dela.** O cartão abre na coluna, sem caixa por cima do quadro.
+- **O botão direito é do Concat.** Em qualquer ponto da tela ele mostra o que dá para fazer ali. O menu do navegador nunca aparece.
 - **Leve.** Se uma parte pesa, ela carrega só quando alguém abre.
 
 ## O que não é

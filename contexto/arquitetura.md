@@ -34,6 +34,8 @@ agente ── MCP (stdio) ── concat --ferramentas ── TCP local com senha
 - **Sem o Orca por baixo.** Ele carrega o Electron, e por dentro fala direto com os programas oficiais. O núcleo faz o mesmo em Rust. O Orca (MIT) serve de referência do protocolo.
 - **Cada conta é uma pasta.** `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GEMINI_CLI_HOME` e pastas isoladas por conta separam os logins. O Concat nunca vê a senha nem o token.
 - **Sem chave de API.** O núcleo tira do ambiente as variáveis que fariam o Claude cobrar por uso.
+- **O vigia não se acorda sozinho.** Ler o Git usa `--no-optional-locks`, e mudança na própria pasta `.git` não conta (`vigia.rs`).
+- **O Concat ao vivo é outro app.** `ferramentas/ao-vivo.mjs` junta a tela da branch com um programa feito em `ao-vivo.yml`, com identidade e dados separados do instalado.
 - **A tela não guarda verdade.** Ela mostra o que o núcleo diz. Fechar e abrir volta ao mesmo lugar.
 - **Editor carrega só quando abre.**
 - **A planilha tem um motor só.** A pessoa e o agente mandam no mesmo arquivo aberto, em `app/src-tauri/src/planilha.rs`. O motor fala inglês; `nomes.rs` e `molde.rs` traduzem fórmula e formato na entrada e na saída.

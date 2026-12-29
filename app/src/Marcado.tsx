@@ -77,15 +77,21 @@ function Dentro(p: { t?: Token[] }) {
     </For>
   );
 }
+/** O texto de um pedaco de HTML. Quem le e o navegador, numa pagina solta que nao roda nem carrega nada. */
+const soTexto = (h: string) => {
+  const d = new DOMParser().parseFromString(h, 'text/html');
+  for (const x of d.querySelectorAll('script, style')) x.remove();
+  return d.body.textContent ?? '';
+};
 function Blocos(p: { t: Token[] }) {
   return (
     <For each={p.t.filter((t) => t.type !== 'space' && t.type !== 'def')}>
       {(t) => (
         <Switch
           fallback={
-            <Show when={t.type !== 'html' || t.raw.replace(/<[^>]*>/g, '').trim()}>
+            <Show when={t.type !== 'html' || soTexto(t.raw).trim()}>
               <p>
-                <Show when={(t as Tokens.Paragraph).tokens} fallback={claro(t.raw.replace(/<[^>]*>/g, ''))}>
+                <Show when={(t as Tokens.Paragraph).tokens} fallback={claro(soTexto(t.raw))}>
                   <Dentro t={(t as Tokens.Paragraph).tokens} />
                 </Show>
               </p>

@@ -82,15 +82,17 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: prova-instalador, path: relatorios/instalador, retention-days: 7, if-no-files-found: ignore }
-      # A copia que a pessoa recebe. Com a chave publica, ela se atualiza; sem, avisa que nao.
+      # A copia que a pessoa recebe, com a chave publica dentro. So na release: no pull request, a copia da prova ja mostra que monta.
       - name: Montar o instalador
+        if: inputs.tag || github.event_name == 'workflow_dispatch'
         shell: bash
         working-directory: app
         run: |
           jq -n --arg k "$CHAVE_PUBLICA" '{plugins: {updater: {pubkey: $k}}}' > "$RUNNER_TEMP/config.json"
           npx tauri build --config "$RUNNER_TEMP/config.json"
           mv src-tauri/target/release/bundle/nsis/*-setup.exe "$RUNNER_TEMP/Concat-setup.exe"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: inputs.tag || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: concat-windows
           path: ${{ runner.temp }}/Concat-setup.exe

@@ -16,7 +16,7 @@ const acha = () =>
     .find((p) => !p.url().includes('captura'));
 for (let i = 0; i < 40 && !acha(); i++) await new Promise((ok) => setTimeout(ok, 250));
 const p = acha(),
-  botao = p.locator('.topo').getByRole('button', { name: 'Reiniciar para atualizar' });
+  botao = p.getByRole('dialog', { name: 'Versão nova' }).getByRole('button', { name: 'Atualizar' });
 try {
   await botao.waitFor({ timeout: 60000 });
 } finally {

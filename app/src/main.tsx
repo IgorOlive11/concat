@@ -51,9 +51,10 @@ import {
   threads,
   vivo,
 } from './loja';
-import { passo, procura, vigiaVersao } from './novidade';
-import { AGENTES, nucleo, ouve, pede, type Tema, mostraNaPasta } from './ponte';
+import { adia, aviso, passo, procura, vigiaVersao } from './novidade';
+import { abreFora, AGENTES, nucleo, ouve, pede, type Tema, mostraNaPasta } from './ponte';
 import {
+  Botao,
   BotaoIcone,
   Dialogos,
   Divisa,
@@ -178,6 +179,7 @@ function Abas(p: { lado?: () => void; ladoAberto: boolean; conversa?: () => void
   );
 }
 
+const NOVIDADES = 'https://github.com/IgorOlive11/concat/releases/tag';
 const FERRAMENTAS: [TipoAba, NomeIcone][] = [
   ['navegador', 'navegador'],
   ['versoes', 'versoes'],
@@ -381,6 +383,27 @@ function App() {
         classList={{ 'sem-meio': semMeio(), 'sem-lado': !temLado() || apertada(), apertada: apertada(), 'no-geral': noGeral() }}
       >
         <Direito />
+        <Show when={aviso()}>
+          {(n) => (
+            <section class="versao-aviso" role="dialog" aria-label="Versão nova">
+              <Gato gato={0} vida="fala" lado={44} />
+              <div>
+                <strong>{n().pronta ? `Concat ${n().versao} está pronto` : `Saiu o Concat ${n().versao}`}</strong>
+                <button type="button" class="elo sub" onClick={() => void abreFora(`${NOVIDADES}/v${n().versao}`)}>
+                  O que mudou
+                </button>
+              </div>
+              <div class="acoes">
+                <button type="button" class="leve" onClick={adia}>
+                  Depois
+                </button>
+                <Botao principal compacto onClick={() => passo()?.faz?.()}>
+                  {n().pronta ? 'Atualizar' : 'Baixar'}
+                </Botao>
+              </div>
+            </section>
+          )}
+        </Show>
         <Fundo anda={!noProjeto() || loja.tela === 'tema'} />
         <header class="topo">
           <span class="marca" innerHTML={marca} />
@@ -424,7 +447,7 @@ function App() {
           />
           <span class="folga" />
           <div class="topo-dir">
-            <Show when={passo()}>
+            <Show when={!aviso() && passo()}>
               {(p) => (
                 <button
                   type="button"

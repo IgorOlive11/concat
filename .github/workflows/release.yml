@@ -1,6 +1,7 @@
-# A cada mudanca no main, mantem aberto o pull request "chore: lançar x.y.z" com a versao e as novidades.
-# feat sobe o numero do meio, fix e perf sobem o ultimo. Entrar com ele cria a tag e a release, monta o instalador,
-# assina e anexa. O Concat de quem ja usa le o latest.json da ultima release e se atualiza.
+# Entrou no main algo que muda o app (feat, fix ou perf): sai versao nova, sozinha. O release-please escreve o numero e as
+# novidades num pull request, este fluxo entra com ele na hora, cria a tag e a release, monta o instalador, assina e anexa.
+# feat sobe o numero do meio, fix e perf sobem o ultimo. docs, ci e chore nao lancam nada.
+# O Concat de quem ja usa le o latest.json da ultima release e oferece a atualizacao.
 # A chave privada so existe no passo que assina, longe do build. Como criar: contexto/release.md.
 name: release
 on:
@@ -19,31 +20,37 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-      actions: write
     outputs:
-      criada: ${{ steps.rp.outputs.release_created }}
-      tag: ${{ steps.rp.outputs.tag_name }}
+      criada: ${{ steps.lanca.outputs.release_created || steps.rp.outputs.release_created }}
+      tag: ${{ steps.lanca.outputs.tag_name || steps.rp.outputs.tag_name }}
     steps:
       - id: rp
         uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
-      - name: Conferir o pull request de versao
-        # Pull request aberto por workflow nao dispara os outros; sem isto ele ficaria parado nas travas.
+      - name: Entrar com a versao
+        # So o numero e a lista de novidades mudam aqui: o resto ja foi conferido no pull request da pessoa.
+        id: entra
         if: steps.rp.outputs.pr
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ steps.rp.outputs.pr }}
         run: |
-          RAMO=$(jq -r .headBranchName <<< "$PR")
-          gh workflow run conferir.yml --ref "$RAMO"
-          gh workflow run pedido.yml --ref "$RAMO" -f titulo="$(jq -r .title <<< "$PR")"
-          # O GitHub cria execucoes repetidas que ficam pedindo aprovacao. As de cima ja conferem tudo, entao estas saem.
-          sleep 20
-          gh api -X GET "repos/$GH_REPO/actions/runs" -f branch="$RAMO" -f status=action_required --jq '.workflow_runs[].id' |
-            while read -r ID; do gh api -X DELETE "repos/$GH_REPO/actions/runs/$ID" || true; done
+          N=$(jq -r .number <<< "$PR")
+          # O GitHub leva alguns segundos para dizer se da para entrar.
+          for i in $(seq 12); do
+            gh pr merge "$N" --squash --delete-branch && { echo "feito=sim" >> "$GITHUB_OUTPUT"; exit 0; }
+            sleep 10
+          done
+          echo "::error::Nao deu para entrar com o pull request de versao #$N."; exit 1
+      - id: lanca
+        if: steps.entra.outputs.feito == 'sim'
+        uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
   chave: # sem ela a release sairia sem atualizacao; melhor parar antes de montar. Depois de criar, rode de novo o que falhou
     needs: versao
     if: needs.versao.outputs.criada == 'true'

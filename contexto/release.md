@@ -1,8 +1,10 @@
 # Lançar uma versão
 
-1. Entre com o pull request `chore: lançar x.y.z`, que o release-please mantém aberto.
-2. O `release.yml` cria a tag, monta e prova o instalador no Windows, assina e anexa na release.
-3. Quem já usa o Concat recebe a versão sozinho. Quem chega agora baixa `Concat-setup.exe`.
+1. Entre com um pull request `feat`, `fix` ou `perf`. Não há segundo passo.
+2. O `release.yml` sobe a versão, cria a tag, monta e prova o instalador no Windows, assina e anexa na release.
+3. Quem já usa o Concat vê o aviso "Concat x.y.z está pronto" e atualiza num clique. Quem chega agora baixa `Concat-setup.exe`.
+
+`docs`, `ci` e `chore` não lançam versão. Se a proteção do `main` for religada, o `github-actions` precisa poder entrar com o pull request de versão.
 
 ## A chave das atualizações
 

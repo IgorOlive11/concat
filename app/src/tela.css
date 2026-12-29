@@ -140,7 +140,9 @@ pre {
 .app {
   height: 100%;
   display: grid;
-  grid-template: 52px minmax(0, 1fr) / var(--l-lado, 264px) minmax(0, 1fr) var(--l-conversa, 400px);
+  --lado: min(var(--l-lado, 264px), 28vw);
+  --conversa: min(var(--l-conversa, 400px), 40vw);
+  grid-template: 52px minmax(0, 1fr) / var(--lado) minmax(0, 1fr) var(--conversa);
   position: relative;
   isolation: isolate;
 }
@@ -2583,10 +2585,12 @@ button.checagem:hover {
 .quadro-barra {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 .quadro-barra h1 {
+  flex: none;
   margin-right: 8px;
   font-size: 26px;
 }
@@ -4461,19 +4465,43 @@ form.vps-campo,
 
 /* ---- As tres areas: arquivos, o que esta aberto e a conversa ---- */
 .app.sem-lado {
-  grid-template-columns: 0 minmax(0, 1fr) var(--l-conversa, 400px);
+  grid-template-columns: 0 minmax(0, 1fr) var(--conversa);
+}
+.app.apertada > .lado {
+  position: absolute;
+  z-index: var(--c-menu);
+  /* Abaixo das abas: o botao que abre tambem fecha. */
+  inset: 93px auto 0 0;
+  width: 300px;
+  background: var(--cd);
+  animation: gaveta 160ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.app.apertada > .lado > .divisa {
+  display: none;
+}
+@keyframes gaveta {
+  from {
+    transform: translateX(-12px);
+    opacity: 0;
+  }
+}
+.abas > .icone-btn.abre-lado {
+  margin: 0 4px;
+}
+.abas > .icone-btn.abre-conversa {
+  margin-left: auto;
 }
 .app.sem-meio {
   grid-template-columns: minmax(0, 1fr) 0 minmax(0, 1fr);
 }
 .app.sem-meio.no-geral {
-  grid-template-columns: minmax(0, 1fr) 0 minmax(320px, 460px);
+  grid-template-columns: minmax(0, 1fr) 0 clamp(320px, 40vw, 460px);
 }
 .app.sem-meio.sem-lado {
   grid-template-columns: 0 0 minmax(0, 1fr);
 }
 .app:not(:has(> .conversa)) {
-  grid-template-columns: var(--l-lado, 264px) minmax(0, 1fr) 0;
+  grid-template-columns: var(--lado) minmax(0, 1fr) 0;
 }
 .app.sem-lado:not(:has(> .conversa)) {
   grid-template-columns: 0 minmax(0, 1fr) 0;
@@ -4519,6 +4547,15 @@ form.vps-campo,
   .versoes {
     flex-direction: column;
   }
+  .pedidos {
+    flex-direction: column;
+  }
+  .pedidos-lista {
+    width: 100%;
+    max-height: 30%;
+    border-right: 0;
+    border-bottom: 1px solid var(--l1);
+  }
   .versoes-mudou {
     width: 100%;
     flex: 0 1 auto;
@@ -4555,8 +4592,9 @@ form.vps-campo,
   display: flex;
   align-items: center;
   gap: 12px;
+  row-gap: 4px;
   min-height: 44px;
-  padding: 0 12px 0 16px;
+  padding: 5px 12px 5px 16px;
   border-bottom: 1px solid var(--l1);
   background: var(--pn);
 }
@@ -4961,6 +4999,7 @@ form.vps-campo,
 }
 .abre-vaga {
   flex: none;
+  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -4972,8 +5011,14 @@ form.vps-campo,
   margin-right: 6px;
   font-size: 13px;
 }
+.abre-com {
+  flex-wrap: wrap;
+}
 .abre-com > .mono {
-  flex: 1;
+  flex: 1 1 110px;
+}
+.abre-com > .escolha {
+  flex: none;
 }
 .abre-com .escolha button {
   min-height: 30px;
@@ -5025,6 +5070,11 @@ form.vps-campo,
 }
 .fio-aba {
   position: relative;
+}
+.fio-aba > .cheio {
+  flex: 1 1 48px;
+  min-width: 48px;
+  text-align: left;
 }
 .fio-aba > .nova-resposta {
   position: absolute;
@@ -5141,10 +5191,14 @@ form.vps-campo,
   min-width: 42px;
   max-width: 190px;
   height: 34px;
-  padding: 0 10px 0 6px;
+  padding: 5px 10px 0 6px;
   display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
   align-items: center;
-  gap: 7px;
+  /* O nome que nao cabe desce para a linha de baixo, que nao aparece. */
+  gap: 34px 7px;
+  overflow: hidden;
   border-radius: 6px;
   color: var(--mu);
   font-size: 14px;
@@ -5701,16 +5755,20 @@ button.passo:hover {
   padding: 4px 8px 8px;
 }
 .seletor-modo {
+  min-width: 0;
   min-height: 34px;
   padding: 0 8px;
   gap: 4px;
   font-size: 14px;
   color: var(--t2);
+  flex: 0 1 auto;
+}
+.seletor-modo > svg {
   flex: none;
 }
 /* O nome que nao cabe desce para a linha de baixo, que nao aparece: fica so o desenho, nunca meia letra. */
 .seletor-conta {
-  flex: 0 1 auto;
+  flex: 0 1000 auto;
   overflow: hidden;
   height: 34px;
   min-width: 31px;
@@ -6040,7 +6098,8 @@ button.passo:hover {
 .opcoes [aria-pressed='true'] {
   color: var(--lk);
 }
-.tela-ed > .cabecalho-tela {
+.tela-ed > * {
+  width: 100%;
   max-width: 860px;
 }
 

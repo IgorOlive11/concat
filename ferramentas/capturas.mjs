@@ -41,6 +41,46 @@ const nome = (t) =>
     .trim()
     .toLowerCase()
     .replaceAll(' ', '-');
+// Roda dentro da pagina, na menor janela que o app aceita: botao cortado, espremido ou por cima de outro.
+function aperta() {
+  const nome = (e) => (e.getAttribute('aria-label') || e.textContent.trim() || e.className).replace(/\s+/g, ' ').slice(0, 40),
+    achados = [],
+    vistos = [];
+  for (const e of document.querySelectorAll('button, select, input:not([type=file], [type=range]), h1')) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height || !e.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+    let rola = false,
+      fora = r.right > innerWidth + 1;
+    for (let p = e.parentElement; p; p = p.parentElement) {
+      const s = getComputedStyle(p),
+        q = p.getBoundingClientRect();
+      if (/auto|scroll/.test(s.overflowX + s.overflowY)) {
+        rola = true;
+        break;
+      }
+      if (r.right > q.right + 2 && (s.overflowX !== 'visible' || p.matches('main, aside, .conversa, .mesa-lado'))) fora = true;
+    }
+    if (fora && !rola) achados.push(`cortado: ${nome(e)}`);
+    if (
+      e.localName === 'button' &&
+      e.scrollWidth > e.clientWidth + 2 &&
+      getComputedStyle(e).overflowX === 'visible' &&
+      e.textContent.trim()
+    )
+      achados.push(`espremido: ${nome(e)}`);
+    for (const [o, q] of vistos)
+      if (
+        o.parentElement === e.parentElement &&
+        getComputedStyle(e).position === 'static' &&
+        getComputedStyle(o).position === 'static' &&
+        Math.min(r.right, q.right) - Math.max(r.left, q.left) > 3 &&
+        Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 3
+      )
+        achados.push(`por cima: ${nome(o)} e ${nome(e)}`);
+    vistos.push([e, r]);
+  }
+  return achados;
+}
 const nav = await chromium.launch({ executablePath: process.env.CHROME || undefined }),
   linhas = [],
   erros = [];
@@ -58,6 +98,11 @@ for (const t of telas) {
     await p.screenshot({ path: join(saida, `${nome(t.nome)}-${modo}.png`) });
     await p.close();
   }
+  const p = await nav.newPage({ viewport: { width: 900, height: 600 }, reducedMotion: 'reduce' });
+  await p.goto(`${base}#${t.vista}~${encodeURIComponent('Índigo')}`);
+  await p.waitForTimeout(t.espera ?? 1500);
+  for (const x of new Set(await p.evaluate(aperta))) erros.push(`${t.nome} (900 x 600): ${x}`);
+  await p.close();
   linhas.push({ nome: t.nome, arquivo: nome(t.nome) });
 }
 await writeFile(join(saida, 'lista.json'), JSON.stringify(linhas));

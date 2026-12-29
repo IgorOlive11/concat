@@ -295,14 +295,22 @@
 .sl-pe {
   flex: none;
   min-height: 36px;
-  padding: 0 10px;
+  padding: 3px 10px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 0 6px;
   border-top: 1px solid var(--l1);
   background: var(--pn);
   color: var(--t2);
   font-size: 13.5px;
+}
+.sl-pe > * {
+  flex: none;
+  white-space: nowrap;
+}
+.sl-pe > .folga {
+  flex: 1;
 }
 .sl-pe > button {
   min-height: 28px;

@@ -84,7 +84,7 @@ const Terminais = lazy(() => import('./Terminal')),
   Captura = lazy(() => import('./Captura')),
   Widget = lazy(() => import('./Widget'));
 
-function Abas() {
+function Abas(p: { lado?: () => void; ladoAberto: boolean; conversa?: () => void }) {
   const fecha = async (id: string, caminho?: string) => {
     if (
       caminho &&
@@ -114,6 +114,9 @@ function Abas() {
   ];
   return (
     <div class="abas" role="tablist" aria-label="Abertos">
+      <Show when={p.lado}>
+        {(f) => <BotaoIcone n="lateral" class="abre-lado" nome="Agentes e arquivos" aria-expanded={p.ladoAberto} onClick={() => f()()} />}
+      </Show>
       <For each={abas()}>
         {(a) => (
           <div
@@ -161,6 +164,9 @@ function Abas() {
         n="mais"
         itens={FERRAMENTAS.map(([t, icone]) => ({ nome: NOMES[t]!, icone, faz: () => abreFerramenta(t) }))}
       />
+      <Show when={p.conversa}>
+        {(f) => <BotaoIcone n="conversa" class="abre-conversa" nome="Mostrar conversa" onClick={() => f()()} />}
+      </Show>
       <Show when={menu()} keyed>
         {(m) => <Itens em={() => ({ left: m.x, right: m.x, top: m.y, bottom: m.y })} itens={itens(m.a)} fecha={() => abreMenu(null)} />}
       </Show>
@@ -241,7 +247,31 @@ function App() {
     r.setProperty('--letra', `'${tema().letra ?? 'Archivo'} Variable'`);
   });
   const [semConversa, tiraConversa] = createSignal(lembrado('concat.sem-conversa', false)),
-    [semArvore, tiraArvore] = createSignal(lembrado('concat.sem-arvore', false));
+    [semArvore, tiraArvore] = createSignal(lembrado('concat.sem-arvore', false)),
+    // Janela pequena com arquivo aberto: a lateral vira gaveta, para o arquivo caber.
+    pequena = window.matchMedia('(max-width: 1179px)'),
+    [estreita, poeEstreita] = createSignal(pequena.matches),
+    [gaveta, abreGaveta] = createSignal(false),
+    apertada = () => estreita() && noProjeto() && !noGeral() && !!abas().length;
+  onMount(() => {
+    const mede = () => poeEstreita(pequena.matches),
+      fora = (e: PointerEvent) => {
+        if (gaveta() && !(e.target as Element).closest?.('.lado, .abre-lado, .menu-flut, .dialogo')) abreGaveta(false);
+      },
+      sai = (e: KeyboardEvent) => {
+        if (e.key === 'Escape' && !e.defaultPrevented) abreGaveta(false);
+      };
+    pequena.addEventListener('change', mede);
+    window.addEventListener('pointerdown', fora, true);
+    window.addEventListener('keydown', sai);
+    onCleanup(() => {
+      pequena.removeEventListener('change', mede);
+      window.removeEventListener('pointerdown', fora, true);
+      window.removeEventListener('keydown', sai);
+    });
+  });
+  // Escolheu o arquivo ou a conversa: a gaveta ja serviu.
+  createEffect(on([() => abaAtual()?.id, () => loja.thread, apertada], () => abreGaveta(false), { defer: true }));
   // Abrir uma conversa traz o painel de volta.
   createEffect(
     on(
@@ -273,6 +303,7 @@ function App() {
       lembra('concat.sem-conversa', semConversa());
     },
     arvore: () => {
+      if (apertada()) return void abreGaveta(!gaveta());
       tiraArvore(!semArvore());
       lembra('concat.sem-arvore', semArvore());
     },
@@ -327,12 +358,15 @@ function App() {
     noProjeto = () => loja.tela === 'projeto' && !!projeto() && (noGeral() || !!projetos().length),
     /** Sem nada aberto no meio, arquivos e conversa dividem a tela. */
     semMeio = () => noProjeto() && !abas().length && !terminal(),
-    temLado = () => noProjeto() && (noGeral() ? !abas().length : !semArvore()),
+    temLado = () => noProjeto() && (noGeral() ? !abas().length : apertada() ? gaveta() : !semArvore()),
     esperando = (id: string) =>
       loja.estado.threads.some((t) => t.projeto === id && (vivo(t.id).vida === 'espera' || loja.novas.includes(t.id)));
   return (
     <Show when={pronto()}>
-      <div class="app" classList={{ 'sem-meio': semMeio(), 'sem-lado': !temLado(), 'no-geral': noGeral() }}>
+      <div
+        class="app"
+        classList={{ 'sem-meio': semMeio(), 'sem-lado': !temLado() || apertada(), apertada: apertada(), 'no-geral': noGeral() }}
+      >
         <Fundo anda={!noProjeto() || loja.tela === 'tema'} />
         <header class="topo">
           <span class="marca" innerHTML={marca} />
@@ -425,7 +459,11 @@ function App() {
                   fallback={
                     <Show when={noProjeto()} fallback={<SemProjeto />}>
                       <Show when={abas().length}>
-                        <Abas />
+                        <Abas
+                          lado={noGeral() || (temLado() && !apertada()) ? undefined : () => comandos.arvore?.()}
+                          ladoAberto={temLado()}
+                          conversa={semConversa() ? () => comandos.conversa?.() : undefined}
+                        />
                         <div class="mesa" classList={{ dupla: !!abaAoLado() }}>
                           <Show when={abaAtual()}>
                             {(a) => (

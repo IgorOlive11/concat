@@ -29,5 +29,6 @@ Um bug entra aqui quando podia ter sido evitado. A última coluna é a que impor
 | 023 | Clicar no slide e digitar não escrevia nada | O clique tirava o teclado do campo escondido que recebe as letras | `guardaFoco` em `Teclado.tsx`, usado pelos quatro editores |
 | 024 | Comparar agentes dava erro e apagava as conversas recém-criadas | A janela fechava antes de o pedido sair e levava os dados junto | O que vem da janela se guarda antes de fechá-la. Falta teste |
 | 025 | Clicar fora apagava o texto novo escrito no PDF | O campo era trocado sem avisar que terminou | Clicar fora só termina o que está sendo escrito |
+| 026 | Em janela pequena, botão cortado, espremido ou por cima de outro | As três colunas dividiam uma largura que não dava para as três | Com arquivo aberto e pouca largura, a lateral vira gaveta. `capturas.mjs` confere cada tela em 900 x 600 |
 
 Vieram de projetos anteriores e já nascem barrados por regra: conta refeita a cada leitura (11 s para abrir), imagem com sorteio na geração que nunca ficava guardada, imagem baixada duas vezes, componente desmontado a cada clique e arquivo de nome fixo com um ano de cache.

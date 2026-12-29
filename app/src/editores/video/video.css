@@ -353,6 +353,7 @@
   justify-content: flex-end;
 }
 .vd-play {
+  flex: none;
   width: 38px;
   height: 38px;
   display: grid;
@@ -405,6 +406,16 @@
   }
   .vd-total {
     display: none;
+  }
+}
+/* Sem largura para uma linha so, o tempo e os ajustes ficam embaixo do botao de tocar. */
+@container visor (max-width: 330px) {
+  .vd-toca {
+    grid-template-columns: auto 1fr;
+    padding: 4px 8px;
+  }
+  .vd-meio {
+    grid-area: 1 / 1 / 2 / 3;
   }
 }
 

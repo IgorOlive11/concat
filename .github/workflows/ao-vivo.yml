@@ -12,7 +12,7 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       AWS_LC_SYS_PREBUILT_NASM: 1
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -41,7 +41,8 @@ jobs:
       - run: cargo build --locked -p concat
         working-directory: app/src-tauri
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.guardado.outputs.cache-hit != 'true'
+        # Mesmo se algo falhar, o que ja compilou serve para a proxima vez.
+        if: always() && steps.guardado.outputs.cache-hit != 'true'
         with:
           path: *compilado
           key: ao-vivo-${{ hashFiles('app/src-tauri/Cargo.lock') }}

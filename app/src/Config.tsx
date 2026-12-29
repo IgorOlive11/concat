@@ -13,8 +13,7 @@ const Contas = lazy(() => import('./Contas')),
   Conectores = lazy(() => import('./Conectores')),
   Gatos = lazy(() => import('./Gatos')),
   Aparencia = lazy(() => import('./Personalizar')),
-  Rotinas = lazy(() => import('./Rotinas')),
-  Trazer = lazy(() => import('./Trazer'));
+  Rotinas = lazy(() => import('./Rotinas'));
 
 const ASSUNTOS: [Tela, string, NomeIcone, string][] = [
   ['ajustes', 'Geral', 'ajustes', 'avisos notificação atalho anotar modo permissão automático atualização versão widget bandeja'],
@@ -26,7 +25,6 @@ const ASSUNTOS: [Tela, string, NomeIcone, string][] = [
   ['tema', 'Aparência', 'balde', 'tema cor fundo claro escuro letra fonte transparência'],
   ['gatos', 'Gatos', 'imagem', 'avatar desenho agente'],
   ['atalhos', 'Atalhos', 'codigo', 'teclado tecla comando'],
-  ['trazer', 'Trazer do Orca', 'baixa', 'importar projeto conversa orca'],
 ];
 export const ehConfig = (t: Tela) => t !== 'projeto' && t !== 'novo';
 
@@ -113,9 +111,6 @@ export default function Config() {
           </Match>
           <Match when={loja.tela === 'atalhos'}>
             <Atalhos />
-          </Match>
-          <Match when={loja.tela === 'trazer'}>
-            <Trazer />
           </Match>
         </Switch>
       </Suspense>

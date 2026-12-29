@@ -130,6 +130,27 @@ export function NovoProjeto() {
     const v = await tenta(nucleo.escolherArquivos());
     if (v?.length) poeArquivos((x) => [...new Set([...x, ...v])]);
   };
+  // So aparece quando o Orca tem projeto que ainda nao esta aqui. Trouxe, some.
+  const [doOrca] = createResource(() =>
+    nucleo
+      .orcaVer()
+      .then((v) => v.filter((a) => !a.tem))
+      .catch(() => []),
+  );
+  const trazDoOrca = async () => {
+    const v = doOrca.latest!;
+    if ((await pergunta({ titulo: 'Trazer do Orca', texto: v.map((a) => a.pasta).join('\n'), sim: 'Trazer' })) === null) return;
+    const n = await tenta(
+      nucleo.trazer(
+        v.map((a) => a.pasta),
+        30,
+      ),
+    );
+    if (n === undefined) return;
+    await recarrega();
+    muda('aviso', n === 1 ? 'Uma conversa veio junto' : `${n} conversas vieram junto`);
+    abreTela('projeto');
+  };
   const outroLugar = async () => {
     const p = await tenta(nucleo.escolherPasta());
     if (typeof p !== 'string') return;
@@ -205,9 +226,11 @@ export function NovoProjeto() {
           <button type="button" class="elo" onClick={abreVps}>
             Abrir na VPS
           </button>
-          <button type="button" class="elo" onClick={() => abreTela('trazer')}>
-            Trazer do Orca
-          </button>
+          <Show when={doOrca.latest?.length}>
+            <button type="button" class="elo" onClick={() => void trazDoOrca()}>
+              {doOrca.latest!.length === 1 ? 'Trazer 1 do Orca' : `Trazer ${doOrca.latest!.length} do Orca`}
+            </button>
+          </Show>
         </div>
       </form>
     </section>

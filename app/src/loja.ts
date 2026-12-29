@@ -26,7 +26,7 @@ import { PRONTOS } from '../../tema/nucleo.js';
 
 export type Vida = '' | 'trabalha' | 'espera' | 'fala' | 'dorme';
 export type Tela =
-  'projeto' | 'ajustes' | 'contas' | 'tema' | 'gatos' | 'rotinas' | 'trazer' | 'maquinas' | 'atalhos' | 'memoria' | 'conectores' | 'novo';
+  'projeto' | 'ajustes' | 'contas' | 'tema' | 'gatos' | 'rotinas' | 'maquinas' | 'atalhos' | 'memoria' | 'conectores' | 'novo';
 type Vivo = { vida: Vida; pedaco: string; permissoes: Evento[]; perguntas: Evento[]; longe: boolean; desde: number };
 const NOVO: Vivo = { vida: '', pedaco: '', permissoes: [], perguntas: [], longe: false, desde: 0 };
 /** O que a pessoa escreveu e ainda nao mandou, por conversa. Conversa que ainda nao nasceu usa o projeto. */

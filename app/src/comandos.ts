@@ -43,7 +43,6 @@ export const LISTA: [string, string, string][] = [
   ['maquinas', 'Máquinas e VPS', ''],
   ['atalhos', 'Atalhos do teclado', ''],
   ['memoria', 'O que os agentes lembram', ''],
-  ['trazer', 'Trazer do Orca', ''],
 ];
 const [minhas, poeMinhas] = createSignal<Record<string, string>>({});
 /** As teclas que a pessoa trocou: comando e tecla nova. Vazio tira o atalho. */

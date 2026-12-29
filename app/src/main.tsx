@@ -228,7 +228,7 @@ function App() {
       const t = (PRONTOS as Tema[]).find((x) => x.name === nomeTema);
       if (t) veste(t);
     }
-    if (['ajustes', 'contas', 'tema', 'gatos', 'rotinas', 'trazer', 'maquinas', 'atalhos', 'memoria', 'conectores', 'novo'].includes(vista))
+    if (['ajustes', 'contas', 'tema', 'gatos', 'rotinas', 'maquinas', 'atalhos', 'memoria', 'conectores', 'novo'].includes(vista))
       muda('tela', vista as 'contas');
     else if (vista === 'quadro') abreProjeto(geral()!.id);
     else if (vista === 'conversa' && threads()[1]) await abreThread(threads()[1].id);
@@ -330,7 +330,6 @@ function App() {
     personalizar: () => abreTela('tema'),
     rotinas: () => abreTela('rotinas'),
     novoProjeto: () => abreTela('novo'),
-    trazer: () => abreTela('trazer'),
     memoria: () => abreTela('memoria'),
     configuracoes: () => abreTela('ajustes'),
     maquinas: () => abreTela('maquinas'),
@@ -421,7 +420,6 @@ function App() {
               { nome: 'Novo projeto', icone: 'mais', faz: () => abreTela('novo') },
               { nome: 'Abrir pasta', icone: 'pasta', faz: () => void abrePasta() },
               { nome: 'Abrir na VPS', icone: 'nuvem', faz: abreVps },
-              { nome: 'Trazer do Orca', icone: 'baixa', faz: () => abreTela('trazer') },
             ]}
           />
           <span class="folga" />

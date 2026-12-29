@@ -19,7 +19,6 @@
   {"nome": "Banco", "vista": "ver:banco", "espera": 2500, "clica": ["Ver dados"]},
   {"nome": "Publicação", "vista": "ver:publicar"},
   {"nome": "Agendados", "vista": "rotinas"},
-  {"nome": "Trazer", "vista": "trazer"},
   {"nome": "Gatos", "vista": "gatos"},
   {"nome": "Contas", "vista": "contas"},
   {"nome": "Conectores", "vista": "conectores"},

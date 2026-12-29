@@ -53,12 +53,19 @@ function Pagina(p: { d: PDFDocumentProxy; n: number; escala: number; vista: (n: 
   );
 }
 export default function Pdf(p: { url: string; nome: string }) {
-  const [escala, poe] = createSignal(1.15),
+  const [escala, poe] = createSignal(0),
     [atual, vista] = createSignal(1);
   const [d] = createResource(
     () => p.url,
-    async (u) => getDocument({ data: new Uint8Array(await (await fetch(u)).arrayBuffer()) }).promise,
+    async (u) => {
+      const x = await getDocument({ data: new Uint8Array(await (await fetch(u)).arrayBuffer()) }).promise;
+      // Comeca com a pagina inteira na largura que ha.
+      if (!escala())
+        poe(+Math.min(1.3, Math.max(0.4, (folhas.clientWidth - 56) / (await x.getPage(1)).getViewport({ scale: 1 }).width)).toFixed(2));
+      return x;
+    },
   );
+  let folhas!: HTMLDivElement;
   onCleanup(() => void d.latest?.loadingTask.destroy());
   return (
     <Show when={!d.error} fallback={<div class="espera">Não consegui abrir este PDF</div>}>
@@ -68,10 +75,10 @@ export default function Pdf(p: { url: string; nome: string }) {
         </span>
         <span class="folga" />
         <BotaoIcone n="linha" nome="Menor" onClick={() => poe((e) => Math.max(0.5, +(e - 0.15).toFixed(2)))} />
-        <span class="num">{Math.round(escala() * 100)}%</span>
+        <span class="num">{escala() ? `${Math.round(escala() * 100)}%` : ''}</span>
         <BotaoIcone n="mais" nome="Maior" onClick={() => poe((e) => Math.min(4, +(e + 0.15).toFixed(2)))} />
       </div>
-      <div class="pdf" tabindex="0" aria-label={p.nome}>
+      <div class="pdf" ref={folhas} tabindex="0" aria-label={p.nome}>
         <Show when={d()} fallback={<div class="espera">Abrindo</div>}>
           {(x) => (
             <Show when={escala()} keyed>

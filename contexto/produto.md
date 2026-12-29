@@ -9,10 +9,14 @@
 ## Decisões que valem para tudo
 
 - **A pessoa decide.** Criar agente, enviar ao GitHub, publicar e apagar esperam um sim.
-- **Pedido grande vira especificação.** Requisitos, desenho e tarefas. A pessoa escolhe entre aprovar cada fase ou receber tudo pronto.
+- **Agentes, arquivos e conversa ficam sempre à vista.** Os agentes, com as threads de cada um, e a árvore de arquivos dividem a lateral. A conversa tem o mesmo peso. Nenhuma thread some.
+- **O resto aparece quando é usado.** Testes, navegador, banco e publicação são ferramentas do agente, não menus fixos.
+- **Cada arquivo abre como a pessoa quiser.** Um HTML abre como página ou como código, e o Concat lembra por tipo.
+- **Pedido grande vira especificação.** É um jeito de o agente trabalhar, dentro da conversa. A pessoa escolhe entre aprovar cada fase ou receber tudo pronto.
+- **Existe um agente fora dos projetos.** No Geral, ele vê o quadro e todos os projetos.
 - **O gato é o estado do agente.** Trabalha, espera você, dorme sem limite, fala.
 - **O limite acaba, o trabalho continua.** A thread passa para a próxima conta da própria pessoa e avisa.
-- **Os editores ficam dentro do app**, com código aberto reaproveitado. Não abrimos outro programa.
+- **Os editores ficam dentro do app**, com código aberto reaproveitado. Cada um tem uma régua: CapCut, Photoshop, Excel, Word, PowerPoint.
 - **Tudo sai em formato comum:** DOCX, XLSX, PPTX, PDF, PNG, MP4, CSV.
 - **Anotar não interrompe.** Um atalho configurável abre a caixa, e ela só pergunta o que faltou.
 - **Leve.** Se uma parte pesa, ela carrega só quando alguém abre.

@@ -655,7 +655,7 @@ function Csv(p: { caminho: string }) {
       when={folha()}
       fallback={
         <div class="espera" role="status">
-          Abrindo
+          {d.espera()}
         </div>
       }
     >
@@ -702,6 +702,7 @@ function Csv(p: { caminho: string }) {
 /** Excel grava so quando a pessoa manda, porque o arquivo costuma ser de mais gente. */
 function Excel(p: { caminho: string }) {
   const projeto = loja.projeto;
+  const [falhou, poeFalhou] = createSignal(false);
   const [livro, poeLivro] = createSignal<Livro | null>(null);
   const [folhas, poeFolhas] = createSignal<Folha[]>([]);
   const [passado, poePassado] = createSignal<Folha[][]>([]);
@@ -720,6 +721,7 @@ function Excel(p: { caminho: string }) {
       poeFuturo([]);
       marcaSujo(chave, false);
     } catch (e) {
+      poeFalhou(!livro());
       falha(e);
     }
   };
@@ -802,7 +804,7 @@ function Excel(p: { caminho: string }) {
       when={livro() && folhas()[qual()]}
       fallback={
         <div class="espera" role="status">
-          Abrindo
+          {falhou() ? `Não consegui abrir ${p.caminho.split('/').at(-1)}` : 'Abrindo'}
         </div>
       }
     >

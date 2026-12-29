@@ -13,11 +13,18 @@ const JUNTA = 900;
  * `abre` transforma o texto do disco no documento; `fecha` faz o caminho de volta.
  * `novo`: como o documento comeca quando o arquivo ainda nao existe. Ele so nasce no disco na primeira mudanca.
  */
-export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fecha: (doc: T) => string, inicio?: () => Promise<T>) {
+export function usaDocumento<T>(
+  caminho: string,
+  abre: (texto: string) => T,
+  fecha: (doc: T) => string,
+  inicio?: () => Promise<T>,
+  nome = caminho.split('/').at(-1),
+) {
   const projeto = loja.projeto;
   const chave = chaveSujo(caminho, projeto);
   const [doc, poe] = createSignal<T | null>(null);
   const [passado, poePassado] = createSignal<T[]>([]);
+  const [falhou, poeFalhou] = createSignal(false);
   const [futuro, poeFuturo] = createSignal<T[]>([]);
   let versao: string | null = null;
   /** O arquivo volta com a mesma quebra de linha que tinha. */
@@ -46,6 +53,7 @@ export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fec
       if (antes !== null) poePassado((v) => [...v.slice(-99), antes]);
       poe(() => novo);
     } catch (e) {
+      poeFalhou(doc() === null);
       falha(e);
     }
   };
@@ -128,7 +136,17 @@ export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fec
     if (relogio) void grava();
     if (comandos.salvar === salvar) delete comandos.salvar;
   });
-  return { doc, muda, desfaz, refaz, podeDesfazer: () => passado().length > 0, podeRefazer: () => futuro().length > 0, projeto };
+  return {
+    doc,
+    muda,
+    desfaz,
+    refaz,
+    podeDesfazer: () => passado().length > 0,
+    podeRefazer: () => futuro().length > 0,
+    projeto,
+    /** O que dizer enquanto nao ha documento. */
+    espera: () => (falhou() ? `Não consegui abrir ${nome}` : 'Abrindo'),
+  };
 }
 
 /** Ctrl+Z e Ctrl+Y dentro de um editor visual. Campo de texto com foco cuida do proprio desfazer. */

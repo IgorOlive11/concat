@@ -87,6 +87,8 @@ function Trilho(p: { n: No; largura: number }) {
   );
 }
 
+const marcas = (v: string[]) => v.filter((m) => !m.endsWith('/HEAD'));
+const nomeMarca = (m: string) => m.replace('HEAD -> ', '').replace('tag: ', '');
 export default function Versoes() {
   const g = () => loja.git[loja.projeto],
     ch = () => `${loja.projeto}:${g()?.branch}`,
@@ -552,13 +554,18 @@ export default function Versoes() {
                           {n.v.autor}, {quanto(n.v.quando)}
                         </span>
                       </button>
-                      <For each={n.v.marcas.filter((m) => !m.endsWith('/HEAD')).slice(0, 3)}>
+                      <For each={marcas(n.v.marcas).slice(0, 1)}>
                         {(m) => (
-                          <span class="marca-ramo" classList={{ atual: m.startsWith('HEAD') }}>
-                            {m.replace('HEAD -> ', '').replace('tag: ', '')}
+                          <span class="marca-ramo" classList={{ atual: m.startsWith('HEAD') }} title={nomeMarca(m)}>
+                            {nomeMarca(m)}
                           </span>
                         )}
                       </For>
+                      <Show when={marcas(n.v.marcas).length > 1}>
+                        <span class="fraco sub num" title={marcas(n.v.marcas).slice(1).map(nomeMarca).join('\n')}>
+                          +{marcas(n.v.marcas).length - 1}
+                        </span>
+                      </Show>
                       <Menu nome="Ações da versão" itens={acoes(n.v)} />
                     </div>
                     <Show when={dentro() === n.v.id}>

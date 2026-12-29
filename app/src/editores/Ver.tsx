@@ -1,9 +1,10 @@
 // Ver o que nao se edita aqui: pagina, imagem, som, PDF, fonte e modelo 3D. O arquivo vem do proprio projeto.
 import { createEffect, createResource, createSignal, lazy, Match, on, onCleanup, Show, Suspense, Switch } from 'solid-js';
-import type { Como } from '../abrir';
-import { loja, mexida, projeto, tenta } from '../loja';
+import { recarga, type Como } from '../abrir';
+import { enderecoMidia } from './cena';
+import { falha, loja, mexida, projeto, tenta } from '../loja';
 import { abreNoSistema, mostraNaPasta, urlDo } from '../ponte';
-import { Botao, BotaoIcone } from '../partes';
+import { Botao } from '../partes';
 
 const Pdf = lazy(() => import('./Pdf')),
   Modelo = lazy(() => import('./Modelo'));
@@ -12,15 +13,13 @@ const FRASE = 'Pangaré, voz, jiló e quixotesco: 0123456789';
 function Fonte(p: { url: string; nome: string }) {
   const [pronta, poe] = createSignal(false);
   const familia = `ver-${Math.random().toString(36).slice(2)}`;
-  const f = new FontFace(familia, `url("${p.url}")`);
-  void f.load().then(
-    () => {
-      document.fonts.add(f);
-      poe(true);
-    },
-    () => poe(false),
-  );
-  onCleanup(() => document.fonts.delete(f));
+  let f: FontFace | undefined;
+  void (async () => {
+    f = await new FontFace(familia, await (await fetch(p.url)).arrayBuffer()).load();
+    document.fonts.add(f);
+    poe(true);
+  })().catch(falha);
+  onCleanup(() => f && document.fonts.delete(f));
   return (
     <div class="ver-fonte" style={{ 'font-family': pronta() ? `'${familia}'` : undefined }}>
       <p style={{ 'font-size': '72px' }}>{p.nome.replace(/\.\w+$/, '')}</p>
@@ -38,8 +37,11 @@ export default function Ver(p: { caminho: string; como: Como }) {
     [vez, conta] = createSignal(0),
     [inteira, veInteira] = createSignal(false);
   const [url] = createResource(
-    () => [p.caminho, vez()] as const,
-    ([c]) => Promise.resolve(urlDo(pr, c)).then((u) => (/^(data|blob):/.test(u) ? u : `${u}?v=${vez()}`)),
+    () => [p.caminho, vez(), recarga()] as const,
+    ([c, , r]) =>
+      p.como === 'tocar' || p.como === 'som'
+        ? enderecoMidia(pr, c)
+        : Promise.resolve(urlDo(pr, c)).then((u) => (/^(data|blob):/.test(u) ? u : `${u}?v=${vez()}.${r}`)),
   );
   // A pagina se refaz quando o agente mexe em qualquer arquivo dela.
   createEffect(
@@ -54,15 +56,6 @@ export default function Ver(p: { caminho: string; como: Como }) {
   );
   return (
     <section class="ver" data-como={p.como}>
-      <Show when={p.como === 'pagina'}>
-        <div class="barra-ed">
-          <span class="folga" />
-          <BotaoIcone n="recarrega" nome="Recarregar" onClick={() => conta((n) => n + 1)} />
-          <Botao compacto onClick={() => void tenta(abreNoSistema(inteiro()))}>
-            Abrir no navegador
-          </Botao>
-        </div>
-      </Show>
       <Show when={url()} keyed>
         {(u) => (
           <Suspense fallback={<div class="espera">Abrindo</div>}>

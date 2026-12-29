@@ -64,7 +64,13 @@ const doVideo = async (projeto: string, video: string): Promise<Filme> => {
   };
 };
 function Montagem(p: { caminho: string; video?: string }) {
-  const d = usaDocumento<Filme>(p.caminho, abreFilme, escreveJson, p.video ? () => doVideo(loja.projeto, p.video!) : undefined);
+  const d = usaDocumento<Filme>(
+    p.caminho,
+    abreFilme,
+    escreveJson,
+    p.video ? () => doVideo(loja.projeto, p.video!) : undefined,
+    p.video && pequena(p.video),
+  );
   const [agora, poeAgora] = createSignal(0);
   const [toca, poeToca] = createSignal(false);
   const [sel, escolhe] = createSignal<string[]>([]);
@@ -502,7 +508,7 @@ function Montagem(p: { caminho: string; video?: string }) {
       when={d.doc()}
       fallback={
         <div class="espera" role="status">
-          Abrindo
+          {d.espera()}
         </div>
       }
     >

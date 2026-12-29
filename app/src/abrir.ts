@@ -1,4 +1,5 @@
 // Com que ferramenta cada tipo de arquivo abre. A pessoa escolhe, e o Concat lembra por tipo.
+import { createSignal } from 'solid-js';
 import { lembra, lembrado, type Aba } from './abas';
 import type { NomeIcone } from './partes';
 
@@ -64,6 +65,8 @@ export const lembraComo = (caminho: string, como: Como) =>
 /** O nome que a arvore mostra: os arquivos de projeto do Concat parecem o que sao. */
 export const nomeVisivel = (n: string) => n.replace(/\.(slides|video|imagem)\.json$/i, '');
 
+/** Quantas vezes a pessoa pediu para recarregar a pagina aberta. */
+export const [recarga, recarrega] = createSignal(0);
 /** O tipo de um arquivo pelo fim do nome. */
 export const tipoMime = (c: string) =>
   ({

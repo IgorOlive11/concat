@@ -68,6 +68,16 @@ fn id() -> String {
 }
 
 impl App {
+    /// Marca se o agente esta trabalhando, tambem no disco: assim o app sabe quem ficou no meio se fechar.
+    fn ocupa(&self, thread: &str, sim: bool) {
+        if sim {
+            self.ocupadas.lock().unwrap().insert(thread.into());
+            let _ = std::fs::write(indo(&self.raiz, thread), "");
+        } else {
+            self.ocupadas.lock().unwrap().remove(thread);
+            let _ = std::fs::remove_file(indo(&self.raiz, thread));
+        }
+    }
     fn muda<T>(&self, f: impl FnOnce(&mut Estado) -> R<T>) -> R<T> {
         let mut e = self.estado.lock().unwrap();
         let r = f(&mut e)?;
@@ -132,6 +142,10 @@ const ORQUESTRA: &str = "Voce e o Orquestrador deste projeto no Concat. A pessoa
 const GERAL: &str = "Voce e o agente geral do Concat. Voce cuida do todo: os projetos da pessoa e o quadro de tarefas dela. Use ver_projetos para saber o que existe e em que pe esta, ver_tarefas, anotar_tarefa, mudar_tarefa e mover_tarefa para organizar o dia, e propor_agentes com o projeto para passar trabalho a quem mora la. Nao mude codigo de projeto daqui: passe o pedido. Antes de reorganizar muita coisa, diga o plano em poucas linhas. Use agendar para trabalho com hora marcada. Responda curto, em portugues, comecando pelo resultado.";
 const TODOS: &str = "Voce trabalha dentro do Concat, que tem ferramentas proprias (servidor concat): perguntar a pessoa, ver o projeto e as tarefas, e um navegador que ela ve ao vivo. Para testar uma tela, use o navegador do Concat, com um balao curto em cada passo. Trabalho grande ou incerto comeca por uma especificacao em .concat/specs/<nome>/ (requisitos.md, desenho.md, tarefas.md): escreva, mostre para a pessoa, combine e so entao faca, marcando cada tarefa pronta em tarefas.md. Trabalho pequeno vai direto. Quando comecar ou terminar algo que esta no quadro, mova a tarefa. O que a pessoa pedir para lembrar sempre, guarde com lembrar.";
 
+/// Existe enquanto o agente trabalha nesta conversa.
+fn indo(raiz: &std::path::Path, thread: &str) -> PathBuf {
+    raiz.join("conversas").join(format!("{thread}.indo"))
+}
 /// Marca de conversa viva na VPS: existe enquanto o agente roda la e guarda ate onde a tela leu.
 fn marca(raiz: &std::path::Path, thread: &str) -> PathBuf {
     raiz.join("conversas").join(format!("{thread}.vps"))
@@ -390,7 +404,7 @@ fn troca_de_conta(s: &App, thread: &str) -> R<()> {
 }
 fn manda(app: &AppHandle, thread: &str, x: &str, anexos: &[Anexo]) -> R<()> {
     let s = app.state::<App>();
-    s.ocupadas.lock().unwrap().insert(thread.into());
+    s.ocupa(thread, true);
     let _ = app.emit("estado", ());
     let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "comecou" } }));
     s.abertas
@@ -620,7 +634,7 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
             std::thread::spawn(move || trocar(&a, &t, v));
         }
         Evento::Fim { erro } => {
-            s.ocupadas.lock().unwrap().remove(thread);
+            s.ocupa(thread, false);
             let _ = s.muda(|x| {
                 if let Some(t) = x.threads.iter_mut().find(|t| t.id == thread) {
                     t.mexida = agora();
@@ -636,7 +650,7 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
         Evento::Caiu { motivo, continua } => {
             let tinha = s.abertas.lock().unwrap().remove(thread);
             if !continua {
-                s.ocupadas.lock().unwrap().remove(thread);
+                s.ocupa(thread, false);
             }
             ferramentas::soltar(app, thread);
             if *continua {
@@ -866,7 +880,7 @@ fn fecha_conversas(app: &AppHandle, s: &App, quais: &[String]) {
         let viva = marca(&s.raiz, t).exists();
         let _ = std::fs::remove_file(marca(&s.raiz, t));
         s.abertas.lock().unwrap().remove(t);
-        s.ocupadas.lock().unwrap().remove(t);
+        s.ocupa(t, false);
         if let (Some(r), true) = (r, viva) {
             std::thread::spawn(move || {
                 let _ = encerrar_remota(&r);
@@ -1153,7 +1167,7 @@ fn usar_conta(app: AppHandle, s: State<App>, thread: String, conta_id: String) -
     } else {
         false
     };
-    s.ocupadas.lock().unwrap().remove(&thread);
+    s.ocupa(&thread, false);
     s.muda(|e| {
         // Escolher a propria conta ativa e voltar a seguir a escolha geral.
         let segue = e.ativas.get(&alvo.agente) == Some(&alvo.id);
@@ -1323,6 +1337,14 @@ fn main() {
                 .filter(|t| marca(&raiz, &t.id).exists())
                 .map(|t| t.id.clone())
                 .collect();
+            // Quem estava no meio do trabalho quando o app fechou diz isso, e a pessoa pode mandar seguir.
+            for t in e.threads.iter().filter(|t| indo(&raiz, &t.id).exists()) {
+                let _ = std::fs::remove_file(indo(&raiz, &t.id));
+                if !vivas.contains(&t.id) {
+                    let l = json!({ "de": "aviso", "texto": "Parou porque o Concat fechou", "erro": true, "quando": agora() });
+                    estado::anotar(&raiz, &t.id, &l);
+                }
+            }
             app.manage(rotinas::Rotinas::ler(&raiz));
             app.manage(App {
                 estado: Mutex::new(e),

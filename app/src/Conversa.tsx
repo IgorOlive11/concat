@@ -1,5 +1,5 @@
 // O painel da conversa: as abertas em cima, o fio no meio e a caixa de escrever embaixo.
-import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from 'solid-js';
+import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { abreArquivo } from './abas';
 import { Conversas } from './Conversas';
 import Compositor from './Compositor';
@@ -231,11 +231,14 @@ export default function Conversa() {
   };
   const origem = () => loja.estado.threads.find((x) => x.id === t()?.origem);
   let fios!: HTMLDivElement;
-  createEffect(
-    on([id, () => abertas().length], () =>
-      requestAnimationFrame(() => fios?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })),
-    ),
-  );
+  // A conversa aberta fica sempre a vista, tambem quando a coluna estreita.
+  const mostraFio = () => fios.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  onMount(() => {
+    const olha = new ResizeObserver(mostraFio);
+    olha.observe(fios);
+    onCleanup(() => olha.disconnect());
+  });
+  createEffect(on([id, () => abertas().length], () => requestAnimationFrame(mostraFio), { defer: true }));
   return (
     <aside class="conversa" aria-label={`Conversa com ${o()?.nome ?? 'o agente'}`}>
       <Divisa nome="Largura da conversa" guarda="l-conversa" padrao={400} min={320} max={760} inverte />

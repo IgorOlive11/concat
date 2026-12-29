@@ -26,7 +26,7 @@ export function Barra(p: {
       </Show>
       <Menu nome="Exportar" classe="comum compacto" itens={p.exporta}>
         <Icone n="baixa" />
-        Exportar
+        <span class="rotulo-ed">Exportar</span>
       </Menu>
     </div>
   );

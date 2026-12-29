@@ -61,46 +61,48 @@ export default function Rotinas() {
   const [edita, abre] = createSignal<Rotina | null>(null);
   const nova = (): Rotina => ({ id: '', nome: '', projeto: loja.projeto, pedido: '', hora: '08:30', dias: [1, 2, 3, 4, 5], parada: false });
   return (
-    <section class="tela-ed">
-      <div class="cabecalho-tela">
-        <h1>Agendados</h1>
-        <Show when={!edita()}>
-          <Botao principal onClick={() => abre(nova())}>
-            Agendar
-          </Botao>
+    <section class="contas-pagina">
+      <div class="contas-tela">
+        <div class="cabecalho-tela">
+          <h1>Agendados</h1>
+          <Show when={!edita()}>
+            <Botao principal onClick={() => abre(nova())}>
+              Agendar
+            </Botao>
+          </Show>
+        </div>
+        <Show when={edita()} keyed>
+          {(r) => <Editar r={r} fecha={() => abre(null)} />}
         </Show>
-      </div>
-      <Show when={edita()} keyed>
-        {(r) => <Editar r={r} fecha={() => abre(null)} />}
-      </Show>
-      <div class="rotinas">
-        <For each={loja.rotinas.filter((r) => r.id !== edita()?.id)}>
-          {(r) => (
-            <div class="rotina" classList={{ parada: r.parada }}>
-              <div class="lado-info">
-                <strong class="cheio">{r.nome}</strong>
-                <span class="fraco sub cheio">
-                  {diz(r)} · {loja.estado.projetos.find((p) => p.id === r.projeto)?.nome}
-                </span>
+        <div class="rotinas">
+          <For each={loja.rotinas.filter((r) => r.id !== edita()?.id)}>
+            {(r) => (
+              <div class="rotina" classList={{ parada: r.parada }}>
+                <div class="lado-info">
+                  <strong class="cheio">{r.nome}</strong>
+                  <span class="fraco sub cheio">
+                    {diz(r)} · {loja.estado.projetos.find((p) => p.id === r.projeto)?.nome}
+                  </span>
+                </div>
+                <Show when={loja.estado.threads.some((t) => t.id === r.thread)}>
+                  <BotaoIcone n="conversa" nome="Ver a última vez" onClick={() => void abreThread(r.thread!)} />
+                </Show>
+                <Interruptor
+                  ligado={!r.parada}
+                  texto=""
+                  muda={(v) => void tenta(nucleo.guardarRotina({ ...r, parada: !v })).then(recarregaRotinas)}
+                />
+                <Menu
+                  nome={`Ações de ${r.nome}`}
+                  itens={[
+                    { nome: 'Mudar', icone: 'lapis', faz: () => abre(r) },
+                    { nome: 'Apagar', icone: 'lixo', quente: true, faz: () => void tenta(nucleo.tirarRotina(r.id)).then(recarregaRotinas) },
+                  ]}
+                />
               </div>
-              <Show when={loja.estado.threads.some((t) => t.id === r.thread)}>
-                <BotaoIcone n="conversa" nome="Ver a última vez" onClick={() => void abreThread(r.thread!)} />
-              </Show>
-              <Interruptor
-                ligado={!r.parada}
-                texto=""
-                muda={(v) => void tenta(nucleo.guardarRotina({ ...r, parada: !v })).then(recarregaRotinas)}
-              />
-              <Menu
-                nome={`Ações de ${r.nome}`}
-                itens={[
-                  { nome: 'Mudar', icone: 'lapis', faz: () => abre(r) },
-                  { nome: 'Apagar', icone: 'lixo', quente: true, faz: () => void tenta(nucleo.tirarRotina(r.id)).then(recarregaRotinas) },
-                ]}
-              />
-            </div>
-          )}
-        </For>
+            )}
+          </For>
+        </div>
       </div>
     </section>
   );

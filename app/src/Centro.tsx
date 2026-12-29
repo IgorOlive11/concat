@@ -1,10 +1,10 @@
 // O meio da tela: cada aba abre a ferramenta certa para o que ela mostra. Nada pesado carrega antes de ser aberto.
 import { createMemo, lazy, Match, Show, Suspense, Switch } from 'solid-js';
 import { mudaAba, sujos, chaveSujo, type Aba } from './abas';
-import { comoAbre, FERRAMENTA, jeitos, lembraComo, type Como } from './abrir';
+import { comoAbre, FERRAMENTA, jeitos, lembraComo, recarrega, type Como } from './abrir';
 import { comandos } from './comandos';
-import { projeto } from './loja';
-import { Escolha } from './partes';
+import { projeto, tenta } from './loja';
+import { BotaoIcone, Escolha } from './partes';
 import { abreNoSistema } from './ponte';
 
 const Codigo = lazy(() => import('./codigo/Codigo')),
@@ -46,6 +46,10 @@ export default function Centro(p: { aba: Aba }) {
             valor={t() as Como}
             muda={(x) => void abreCom(p.aba, x)}
           />
+          <Show when={t() === 'pagina'}>
+            <BotaoIcone n="recarrega" nome="Recarregar" onClick={() => recarrega((n) => n + 1)} />
+            <BotaoIcone n="externo" nome="Abrir no navegador" onClick={() => void tenta(abreNoSistema(`${projeto()!.pasta}/${c()}`))} />
+          </Show>
         </div>
       </Show>
       <Suspense

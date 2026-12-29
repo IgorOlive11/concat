@@ -111,7 +111,8 @@ export default function Documento(p: { caminho: string }) {
   };
   const poe = (e: Editor, conteudo: string, tipo: 'markdown' | 'html') => {
     calado = true;
-    if (word) e.commands.setContent(conteudo, { contentType: tipo, emitUpdate: false });
+    if (word)
+      e.chain().setMeta('addToHistory', false).setContent(conteudo, { contentType: tipo, emitUpdate: false }).setTextSelection(1).run();
     else casa(e, conteudo);
     calado = false;
     avisa(0);

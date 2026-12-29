@@ -31,40 +31,42 @@ export default function Trazer() {
     abreTela('projeto');
   };
   return (
-    <section class="tela-ed">
-      <div class="cabecalho-tela">
-        <h1>Trazer do Orca</h1>
-        <Botao principal disabled={indo() || !quais().length} onClick={() => void traz()}>
-          {indo() ? 'Trazendo' : quais().length === 1 ? 'Trazer 1 projeto' : `Trazer ${quais().length} projetos`}
-        </Botao>
-      </div>
-      <div class="rotinas">
-        <For
-          each={achados()}
-          fallback={<p class="fraco">{achados.loading ? 'Procurando' : 'Não achei projetos do Orca nesta máquina.'}</p>}
-        >
-          {(a) => (
-            <label class="rotina">
-              <input
-                type="checkbox"
-                disabled={a.tem}
-                checked={a.tem || !fora().includes(a.pasta)}
-                onChange={(e) => poeFora(e.currentTarget.checked ? fora().filter((x) => x !== a.pasta) : [...fora(), a.pasta])}
-              />
-              <span class="lado-info">
-                <strong class="cheio">{a.nome}</strong>
-                <span class="sub cheio" classList={{ quente: repetido(a.nome), fraco: !repetido(a.nome) }} title={a.pasta}>
-                  {a.pasta}
+    <section class="contas-pagina">
+      <div class="contas-tela">
+        <div class="cabecalho-tela">
+          <h1>Trazer do Orca</h1>
+          <Botao principal disabled={indo() || !quais().length} onClick={() => void traz()}>
+            {indo() ? 'Trazendo' : quais().length === 1 ? 'Trazer 1 projeto' : `Trazer ${quais().length} projetos`}
+          </Botao>
+        </div>
+        <div class="rotinas">
+          <For
+            each={achados()}
+            fallback={<p class="fraco">{achados.loading ? 'Procurando' : 'Não achei projetos do Orca nesta máquina.'}</p>}
+          >
+            {(a) => (
+              <label class="rotina">
+                <input
+                  type="checkbox"
+                  disabled={a.tem}
+                  checked={a.tem || !fora().includes(a.pasta)}
+                  onChange={(e) => poeFora(e.currentTarget.checked ? fora().filter((x) => x !== a.pasta) : [...fora(), a.pasta])}
+                />
+                <span class="lado-info">
+                  <strong class="cheio">{a.nome}</strong>
+                  <span class="sub cheio" classList={{ quente: repetido(a.nome), fraco: !repetido(a.nome) }} title={a.pasta}>
+                    {a.pasta}
+                  </span>
                 </span>
-              </span>
-              <span class="num fraco">
-                <Show when={!a.tem} fallback="Já está aqui">
-                  {a.conversas === 1 ? '1 conversa' : `${a.conversas} conversas`}
-                </Show>
-              </span>
-            </label>
-          )}
-        </For>
+                <span class="num fraco">
+                  <Show when={!a.tem} fallback="Já está aqui">
+                    {a.conversas === 1 ? '1 conversa' : `${a.conversas} conversas`}
+                  </Show>
+                </span>
+              </label>
+            )}
+          </For>
+        </div>
       </div>
     </section>
   );

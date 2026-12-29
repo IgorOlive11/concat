@@ -3,7 +3,7 @@ import { abaAtual, abre, abreArquivo, lembra, lembrado, poeAoLado, renomeiaAbas 
 import { comandos } from '../comandos';
 import { falha, juntaNaMensagem, loja, mexida, projeto, tenta } from '../loja';
 import { abreNoSistema, mostraNaPasta, pj, type Entrada, type Mudanca } from '../ponte';
-import { comoAbre, FERRAMENTA, jeitos, lembraComo, nomeVisivel, tipoMime, type Como } from '../abrir';
+import { FERRAMENTA, jeitos, lembraComo, nomeVisivel, tipoMime, type Como } from '../abrir';
 import { BotaoIcone, Icone, Itens, Menu, pergunta, type ItemMenu } from '../partes';
 
 const [abertas, abrePastas] = createSignal<Record<string, boolean>>(lembrado('concat.pastas', {}));
@@ -131,7 +131,7 @@ function Ramo(p: { dir: string; nivel: number; menu: (e: Entrada, x: number, y: 
               p.menu(e, ev.clientX, ev.clientY);
             }}
           >
-            <Show when={e.pasta} fallback={<Icone n={FERRAMENTA[comoAbre({ caminho: e.caminho })][1]} />}>
+            <Show when={e.pasta} fallback={<Icone n={FERRAMENTA[jeitos(e.caminho)[0]][1]} />}>
               <span class="gira" classList={{ aberto: aberta(e.caminho) }}>
                 <Icone n="lado" t={12} />
               </span>

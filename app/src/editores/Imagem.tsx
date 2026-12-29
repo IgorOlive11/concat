@@ -98,7 +98,13 @@ const daFoto = async (projeto: string, foto: string): Promise<Arte> => {
   };
 };
 function Arte(p: { caminho: string; foto?: string }) {
-  const d = usaDocumento<Arte>(p.caminho, abre, escreveJson, p.foto ? () => daFoto(loja.projeto, p.foto!) : undefined);
+  const d = usaDocumento<Arte>(
+    p.caminho,
+    abre,
+    escreveJson,
+    p.foto ? () => daFoto(loja.projeto, p.foto!) : undefined,
+    p.foto && pequena(p.foto),
+  );
   const [sel, escolhe] = createSignal<string[]>([]);
   const muda = (f: (v: Item[]) => Item[], junta?: string) =>
     d.muda((x) => {
@@ -140,7 +146,7 @@ function Arte(p: { caminho: string; foto?: string }) {
       when={d.doc()}
       fallback={
         <div class="espera" role="status">
-          Abrindo
+          {d.espera()}
         </div>
       }
     >

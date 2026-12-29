@@ -1,6 +1,7 @@
-// O lado esquerdo: os arquivos do projeto e, embaixo, em que versao ele esta. No geral, o quadro.
+// O lado esquerdo: os agentes, os arquivos do projeto e, embaixo, em que versao ele esta. No geral, o quadro.
 import { lazy, Show, Suspense } from 'solid-js';
 import { abreFerramenta } from './abas';
+import { Agentes } from './Agentes';
 import Arvore from './codigo/Arvore';
 import { loja, noGeral, projeto } from './loja';
 import { Divisa, Icone } from './partes';
@@ -33,7 +34,7 @@ function Rodape() {
 }
 export default function Lado() {
   return (
-    <aside class="lado" classList={{ largo: noGeral() }} aria-label={noGeral() ? 'Quadro' : 'Arquivos'}>
+    <aside class="lado" classList={{ largo: noGeral() }} aria-label={noGeral() ? 'Quadro' : 'Projeto'}>
       <Show
         when={!noGeral()}
         fallback={
@@ -42,13 +43,14 @@ export default function Lado() {
           </Suspense>
         }
       >
-        <Divisa nome="Largura dos arquivos" guarda="l-lado" padrao={264} min={190} max={560} />
+        <Divisa nome="Largura da lateral" guarda="l-lado" padrao={264} min={190} max={560} />
         <Show when={projeto()?.maquina}>
           <span class="maquina" title={projeto()!.maquina!}>
             <Icone n="nuvem" t={14} />
             {projeto()!.maquina!.split('@').at(-1)}
           </span>
         </Show>
+        <Agentes />
         <Arvore />
         <Rodape />
       </Show>

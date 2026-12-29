@@ -42,7 +42,12 @@ export class Fiel {
         this.trechos.push({ cru: t.raw, nos: [], fragil: false });
       }
     }
-    e.commands.setContent({ type: 'doc', content: folhas.flat().length ? folhas.flat() : [{ type: 'paragraph' }] }, { emitUpdate: false });
+    // Abrir nao e uma mudanca: desfazer nunca pode voltar para antes do arquivo, que e uma folha vazia.
+    e.chain()
+      .setMeta('addToHistory', false)
+      .setContent({ type: 'doc', content: folhas.flat().length ? folhas.flat() : [{ type: 'paragraph' }] }, { emitUpdate: false })
+      .setTextSelection(1)
+      .run();
     if (this.trechos.map((t) => t.cru).join('') !== texto) return false;
     const todos = filhos(e.state.doc);
     let k = 0;

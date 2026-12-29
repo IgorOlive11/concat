@@ -249,7 +249,7 @@ export default function Slides(p: { caminho: string }) {
       when={cena()}
       fallback={
         <div class="espera" role="status">
-          Abrindo
+          {d.espera()}
         </div>
       }
     >

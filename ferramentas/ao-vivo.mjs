@@ -66,9 +66,9 @@ const programa = () => {
   if (process.env.CONCAT_AO_VIVO) return process.env.CONCAT_AO_VIVO;
   const r = roda('gh', [
     'api',
-    `repos/{owner}/{repo}/actions/workflows/ao-vivo.yml/runs?branch=${encodeURIComponent(branch)}&event=push&status=success&per_page=1`,
+    `repos/{owner}/{repo}/actions/workflows/ao-vivo.yml/runs?branch=${encodeURIComponent(branch)}&event=pull_request&status=success&per_page=10`,
     '--jq',
-    '.workflow_runs[0].id // empty',
+    '[.workflow_runs[] | select(.head_repository.full_name == .repository.full_name)][0].id // empty',
   ]);
   if (!r.certo) {
     diz(`Não consegui ver o programa novo: ${r.erro.split('\n')[0]}`);

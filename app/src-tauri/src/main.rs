@@ -1434,7 +1434,7 @@ fn remover_conta(app: AppHandle, s: State<App>, conta_id: String) -> R<()> {
 fn da_casa(origem: Option<&str>) -> bool {
     origem.is_none_or(|o| {
         matches!(o, "tauri://localhost" | "http://tauri.localhost" | "https://tauri.localhost")
-            || (cfg!(debug_assertions) && o == "http://localhost:1420")
+            || (cfg!(dev) && o == "http://localhost:1420")
     })
 }
 fn so_do_concat(

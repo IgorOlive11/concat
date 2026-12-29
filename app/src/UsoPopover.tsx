@@ -1,7 +1,27 @@
-import { createMemo, createSignal, For, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { abreTela, contaAtiva, contaLimitada, loja, recarrega, rotuloCurtoConta, sincronizarContas, tenta } from './loja';
-import { AGENTES, NOME_AGENTE, nucleo, type Agente, type Conta } from './ponte';
+import { AGENTES, NOME_AGENTE, nucleo, type Agente, type Conta, type Janela } from './ponte';
 import { IconeAgente, Interruptor, tempoRestante } from './partes';
+
+export function Janelas(p: { v: Janela[] }) {
+  return (
+    <div class="janelas">
+      <For each={p.v}>
+        {(j) => (
+          <div>
+            <span class="sub">{j.nome}</span>
+            <span class="uso largo" classList={{ limite: j.usado >= 90 }} aria-hidden="true">
+              <span style={{ width: `${j.usado}%` }} />
+            </span>
+            <span class="num sub" title={tempoRestante(j.volta)}>
+              {j.usado}%
+            </span>
+          </div>
+        )}
+      </For>
+    </div>
+  );
+}
 
 /** Popover rapido de Uso e Contas (dois niveis, inspirado no painel de uso do Orca). */
 export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: string; agenteAtual: Agente } }) {
@@ -13,6 +33,28 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
   const contasDoFoco = createMemo(() => loja.estado.contas.filter((c) => c.agente === foco()));
   const ativaDoFoco = createMemo(() => contaAtiva(foco()));
 
+  let caixa!: HTMLDivElement;
+  onMount(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') p.fecha();
+    };
+    const fora = (e: Event) => {
+      if (!caixa.contains(e.target as Node) && !(e.target as Element).closest?.('[aria-expanded=true]')) p.fecha();
+    };
+    document.addEventListener('keydown', tecla);
+    document.addEventListener('pointerdown', fora, true);
+    onCleanup(() => {
+      document.removeEventListener('keydown', tecla);
+      document.removeEventListener('pointerdown', fora, true);
+    });
+  });
+  createEffect(
+    on(
+      () => loja.projeto,
+      () => p.fecha(),
+      { defer: true },
+    ),
+  );
   const escolherConta = async (c: Conta) => {
     if (p.emConversa) {
       await tenta(nucleo.usarConta(p.emConversa.threadId, c.id));
@@ -32,13 +74,14 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
     const c = contaAtiva(a);
     if (!loja.estado.tem[a]) return { texto: 'Não instalado', quente: false, pct: null as number | null };
     if (!c || !c.conectada) return { texto: 'Sem login', quente: false, pct: null as number | null };
+    if (c.sem_plano) return { texto: 'Sem plano', quente: true, pct: null as number | null };
     if (contaLimitada(c)) return { texto: 'Limitado', quente: true, pct: 100 };
     if (c.usado !== null) return { texto: `${c.usado}%`, quente: false, pct: c.usado };
     return { texto: 'Pronto', quente: false, pct: null as number | null };
   };
 
   return (
-    <div class="uso-pop" role="dialog" aria-label="Uso e contas">
+    <div class="uso-pop" ref={caixa} role="dialog" aria-label="Uso e contas">
       <div class="uso-col uso-esq">
         <div class="uso-topo">
           <div>
@@ -148,35 +191,19 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
             <IconeAgente agente={foco()} />
             <strong>{NOME_AGENTE[foco()]}</strong>
           </div>
-          <span class="fraco sub">{loja.sincronizando ? 'Atualizando...' : 'Contas disponíveis'}</span>
+          <Show when={loja.sincronizando}>
+            <span class="fraco sub">Atualizando</span>
+          </Show>
         </div>
 
-        <Show when={ativaDoFoco()}>
-          {(c) => (
-            <div class="uso-cartao">
-              <div class="uso-cartao-topo">
-                <strong>{rotuloCurtoConta(c())}</strong>
-                <span class="num" classList={{ quente: contaLimitada(c()), fraco: !contaLimitada(c()) }}>
-                  {contaLimitada(c()) ? 'Limitado' : c().usado !== null ? `${c().usado}% usado` : c().conectada ? 'Conectada' : 'Sem login'}
-                </span>
-              </div>
-              <Show when={contaLimitada(c())}>
-                <p class="fraco sub">
-                  {NOME_AGENTE[foco()]} está no limite agora{c().volta ? ` (${tempoRestante(c().volta)})` : ''}.
-                </p>
-              </Show>
-              <Show when={!contaLimitada(c()) && c().usado !== null}>
-                <span class="uso largo" aria-hidden="true">
-                  <span style={{ width: `${c().usado}%` }} />
-                </span>
-              </Show>
-            </div>
-          )}
+        <Show when={ativaDoFoco()?.janelas?.length}>
+          <div class="uso-cartao">
+            <Janelas v={ativaDoFoco()!.janelas!} />
+          </div>
         </Show>
 
         <div class="uso-subcab">
           <span>Contas</span>
-          <span>Usado</span>
         </div>
 
         <div class="uso-contas">
@@ -186,7 +213,7 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
                 p.emConversa
                   ? loja.estado.threads.find((t) => t.id === p.emConversa!.threadId)?.conta === c.id
                   : ativaDoFoco()?.id === c.id;
-              const lim = () => contaLimitada(c);
+              const lim = () => contaLimitada(c) && !c.sem_plano;
               return (
                 <button type="button" class="uso-conta-row" aria-pressed={selecionada()} onClick={() => void escolherConta(c)}>
                   <span class="uso-check" aria-hidden="true">
@@ -204,7 +231,7 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
                       fallback={
                         <Show
                           when={c.usado !== null}
-                          fallback={<span class="fraco sub">{c.conectada ? 'Uso indisponível' : 'Sem login'}</span>}
+                          fallback={<span class="fraco sub">{c.sem_plano ? 'Sem plano' : c.conectada ? '' : 'Sem login'}</span>}
                         >
                           <span class="uso-conta-med">
                             <span class="uso mini" aria-hidden="true">
@@ -230,25 +257,6 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
               );
             }}
           </For>
-        </div>
-
-        <div class="uso-pe">
-          <button type="button" class="uso-link" onClick={abrirGestao}>
-            <span>Adicionar ou gerenciar contas</span>
-            <svg
-              width="13"
-              height="13"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M9 6l6 6-6 6" />
-            </svg>
-          </button>
         </div>
       </div>
     </div>

@@ -7,16 +7,19 @@ mod ferramentas;
 mod navegador;
 mod projeto;
 mod quadro;
+mod rotinas;
 mod saida;
 mod terminal;
+mod trazer;
 mod vigia;
-use concat_motor::{Agente, Evento, Pedido, Remoto, Sessao, abrir, achar, encerrar_remota};
+use base64::{Engine, engine::general_purpose::STANDARD as B64};
+use concat_motor::{Agente, Anexo, Evento, Modo, Pedido, Remoto, Sessao, abrir, achar, encerrar_remota};
 use concat_projeto::Lugar;
 use contas::{autenticar, casa, inspecionar};
 use estado::{Conta, Estado, Oficio, Projeto, Thread, anotar, conversa, levar_sessao};
 use serde_json::{Value, json};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
@@ -33,6 +36,8 @@ pub struct App {
     raiz: PathBuf,
     estado: Mutex<Estado>,
     abertas: Mutex<HashMap<String, Aberta>>,
+    /// Conversas com o agente trabalhando agora: ninguem troca a conta delas no meio.
+    ocupadas: Mutex<HashSet<String>>,
     vez: Mutex<u64>,
     quadro: Mutex<quadro::Quadro>,
 }
@@ -63,6 +68,16 @@ fn id() -> String {
 }
 
 impl App {
+    /// Marca se o agente esta trabalhando, tambem no disco: assim o app sabe quem ficou no meio se fechar.
+    fn ocupa(&self, thread: &str, sim: bool) {
+        if sim {
+            self.ocupadas.lock().unwrap().insert(thread.into());
+            let _ = std::fs::write(indo(&self.raiz, thread), "");
+        } else {
+            self.ocupadas.lock().unwrap().remove(thread);
+            let _ = std::fs::remove_file(indo(&self.raiz, thread));
+        }
+    }
     fn muda<T>(&self, f: impl FnOnce(&mut Estado) -> R<T>) -> R<T> {
         let mut e = self.estado.lock().unwrap();
         let r = f(&mut e)?;
@@ -81,7 +96,8 @@ impl App {
     }
 }
 
-fn conta(app: &AppHandle, thread: &str, linha: Value) {
+fn conta(app: &AppHandle, thread: &str, mut linha: Value) {
+    linha["quando"] = json!(agora());
     anotar(&app.state::<App>().raiz, thread, &linha);
     let _ = app.emit("linha", json!({ "thread": thread, "linha": linha }));
 }
@@ -96,6 +112,7 @@ fn aplica_perfil(c: &mut Conta, p: contas::Perfil) {
     }
     if p.plano.is_some() {
         c.plano = p.plano;
+        c.sem_plano = false;
     }
     if p.usado.is_some() {
         c.usado = p.usado;
@@ -110,9 +127,25 @@ fn aplica_perfil(c: &mut Conta, p: contas::Perfil) {
     }
 }
 
-const ORQUESTRA: &str = "Voce e o Orquestrador deste projeto no Concat. A pessoa fala com voce sobre o todo. Para trabalho que cabe a um especialista, veja quem ja existe com ver_projeto e use propor_agentes ou falar_com_agente; escreva pedidos completos, porque o outro agente nao ve esta conversa. Coisa pequena voce mesmo resolve. Se faltar uma decisao que muda o resultado, use perguntar. Responda curto, em portugues, comecando pelo resultado.";
-const TODOS: &str = "Voce trabalha dentro do Concat, que tem ferramentas proprias (servidor concat): perguntar a pessoa, ver o projeto e as tarefas, e um navegador que ela ve ao vivo. Para testar uma tela, use o navegador do Concat, com um balao curto em cada passo. Especificacoes ficam em .concat/specs/<nome>/ (requisitos.md, desenho.md, tarefas.md).";
+/// A barra mostra a janela mais cheia; a conta so para quando uma delas acaba.
+fn aplica_uso(c: &mut Conta, u: concat_motor::Uso) {
+    if u.janelas.is_empty() {
+        return;
+    }
+    let cheia = u.janelas.iter().max_by_key(|j| j.usado);
+    c.usado = cheia.map(|j| j.usado);
+    c.volta = cheia.filter(|j| j.usado >= 100).and_then(|j| j.volta);
+    c.janelas = u.janelas;
+}
 
+const ORQUESTRA: &str = "Voce e o Orquestrador deste projeto no Concat. A pessoa fala com voce sobre o todo. Para trabalho que cabe a um especialista, veja quem ja existe com ver_projeto e use propor_agentes ou falar_com_agente; escreva pedidos completos, porque o outro agente nao ve esta conversa. Coisa pequena voce mesmo resolve. Se faltar uma decisao que muda o resultado, use perguntar. Responda curto, em portugues, comecando pelo resultado.";
+const GERAL: &str = "Voce e o agente geral do Concat. Voce cuida do todo: os projetos da pessoa e o quadro de tarefas dela. Use ver_projetos para saber o que existe e em que pe esta, ver_tarefas, anotar_tarefa, mudar_tarefa e mover_tarefa para organizar o dia, e propor_agentes com o projeto para passar trabalho a quem mora la. Nao mude codigo de projeto daqui: passe o pedido. Antes de reorganizar muita coisa, diga o plano em poucas linhas. Use agendar para trabalho com hora marcada. Responda curto, em portugues, comecando pelo resultado.";
+const TODOS: &str = "Voce trabalha dentro do Concat, que tem ferramentas proprias (servidor concat): perguntar a pessoa, ver o projeto e as tarefas, e um navegador que ela ve ao vivo. Para testar uma tela, use o navegador do Concat, com um balao curto em cada passo. Trabalho grande ou incerto comeca por uma especificacao em .concat/specs/<nome>/ (requisitos.md, desenho.md, tarefas.md): escreva, mostre para a pessoa, combine e so entao faca, marcando cada tarefa pronta em tarefas.md. Trabalho pequeno vai direto. Quando comecar ou terminar algo que esta no quadro, mova a tarefa. O que a pessoa pedir para lembrar sempre, guarde com lembrar.";
+
+/// Existe enquanto o agente trabalha nesta conversa.
+fn indo(raiz: &std::path::Path, thread: &str) -> PathBuf {
+    raiz.join("conversas").join(format!("{thread}.indo"))
+}
 /// Marca de conversa viva na VPS: existe enquanto o agente roda la e guarda ate onde a tela leu.
 fn marca(raiz: &std::path::Path, thread: &str) -> PathBuf {
     raiz.join("conversas").join(format!("{thread}.vps"))
@@ -135,8 +168,8 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
     if s.abertas.lock().unwrap().contains_key(thread) {
         return Ok(());
     }
-    let t = s.thread(thread)?;
-    let (p, c, o) = {
+    let mut t = s.thread(thread)?;
+    let (p, c, velha, o) = {
         let e = s.estado.lock().unwrap();
         (
             e.projetos
@@ -145,11 +178,28 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
                 .cloned()
                 .ok_or("Esse projeto nao existe mais")?,
             e.conta(&t, agora()).cloned().ok_or("Nenhuma conta para este agente")?,
+            e.contas
+                .iter()
+                .find(|c| Some(&c.id) == t.conta.as_ref() && c.agente == t.agente)
+                .cloned(),
             e.oficios.iter().find(|o| o.id == t.oficio).cloned(),
         )
     };
     if p.maquina.is_none() && !p.pasta.is_dir() {
         return Err("A pasta do projeto nao existe mais".into());
+    }
+    // A conta mudou desde a ultima fala: a conversa vai junto, ou recomeca com o resumo do que ja foi dito.
+    if let (Some(v), Some(x)) = (velha.filter(|v| v.id != c.id), &t.sessao) {
+        let d = |c: &Conta| c.pasta.clone().unwrap_or_else(|| casa(c.agente));
+        if d(&v) != d(&c) && !levar_sessao(x, &d(&v), &d(&c)) {
+            t.sessao = None;
+            s.muda(|e| {
+                if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread) {
+                    t.sessao = None;
+                }
+                Ok(())
+            })?;
+        }
     }
     let vez = {
         let mut v = s.vez.lock().unwrap();
@@ -161,14 +211,26 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
     let la = remoto.is_some();
     let papel = o
         .map(|o| {
-            if o.orquestra {
+            if p.geral {
+                GERAL.to_string()
+            } else if o.orquestra {
                 ORQUESTRA.to_string()
             } else {
                 format!("Voce e {}. {}", o.nome, o.papel)
             }
         })
         .unwrap_or_default();
-    let papel = if la { papel } else { format!("{papel}\n\n{TODOS}") };
+    let memoria = std::fs::read_to_string(ferramentas::memoria(&s.raiz)).unwrap_or_default();
+    let papel = if la {
+        papel
+    } else if memoria.trim().is_empty() {
+        format!("{papel}\n\n{TODOS}")
+    } else {
+        let m: String = memoria.chars().take(8000).collect();
+        format!("{papel}\n\n{TODOS}\n\nO que a pessoa pediu para lembrar:\n{m}")
+    };
+    let anexos = s.raiz.join("anexos").join(thread);
+    let _ = std::fs::create_dir_all(&anexos);
     let sessao = abrir(
         Pedido {
             agente: t.agente,
@@ -177,7 +239,8 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
             modelo: t.modelo,
             retomar: t.sessao,
             papel: Some(papel),
-            solto: t.solto,
+            modo: t.modo,
+            anexos: (!la).then(|| anexos.to_string_lossy().into()),
             ferramentas: if la { None } else { ferramentas::para(app, thread, &s.raiz) },
             remoto,
         },
@@ -222,22 +285,126 @@ fn religar(app: AppHandle, thread: String) {
     });
 }
 
+/// Arquivo que a pessoa juntou. `caminho` completo: do projeto ou da pasta de anexos da conversa.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Juntado {
+    nome: String,
+    caminho: PathBuf,
+    #[serde(default)]
+    tipo: String,
+    /// Imagem pequena para a tela.
+    #[serde(default)]
+    miniatura: Option<String>,
+}
+/// O agente ve imagem direto; o resto ele abre pelo caminho. Na VPS, o arquivo vai antes para la.
+fn prepara(s: &App, thread: &str, v: &[Juntado]) -> R<Vec<Anexo>> {
+    const MAX: usize = 5 * 1024 * 1024;
+    if v.is_empty() {
+        return Ok(vec![]);
+    }
+    let la = {
+        let t = s.thread(thread)?;
+        let e = s.estado.lock().unwrap();
+        e.projetos.iter().find(|p| p.id == t.projeto).and_then(|p| p.maquina.clone())
+    };
+    v.iter()
+        .map(|a| {
+            let ve = matches!(a.tipo.as_str(), "image/png" | "image/jpeg" | "image/gif" | "image/webp");
+            let daqui = a.caminho.starts_with(s.raiz.join("anexos"));
+            let bytes = if ve || (la.is_some() && daqui) {
+                Some(std::fs::read(&a.caminho).map_err(|_| format!("Nao achei {}", a.nome))?)
+            } else {
+                None
+            };
+            let caminho = match (&la, &bytes, daqui) {
+                (Some(m), Some(b), true) => {
+                    let q = concat_projeto::lugar::aspas(&a.caminho.file_name().unwrap_or_default().to_string_lossy());
+                    concat_projeto::lugar::remoto(
+                        m,
+                        &format!("d=\"$HOME/.concat/anexos/{thread}\"; mkdir -p \"$d\" && cat > \"$d\"/{q} && printf %s \"$d\"/{q}"),
+                        b,
+                    )?
+                    .certa()?
+                }
+                _ => a.caminho.to_string_lossy().into(),
+            };
+            Ok(Anexo {
+                caminho,
+                tipo: a.tipo.clone(),
+                dados: bytes.filter(|b| ve && b.len() <= MAX).map(|b| B64.encode(b)),
+            })
+        })
+        .collect()
+}
+/// A conversa em texto, para um agente que nao tem a sessao dela.
+fn resumo(raiz: &std::path::Path, thread: &str) -> String {
+    let mut l: Vec<String> = conversa(raiz, thread)
+        .iter()
+        .filter(|l| l["de"] == "voce" || l["de"] == "agente")
+        .rev()
+        .take(20)
+        .map(|l| format!("{}: {}", l["de"].as_str().unwrap_or(""), l["texto"].as_str().unwrap_or("")))
+        .collect();
+    l.reverse();
+    l.join("\n\n")
+}
+
 /// Manda uma mensagem, da pessoa ou de outro agente. A primeira da nome a conversa.
-pub fn dizer_a(app: &AppHandle, thread: &str, texto: &str) -> R<()> {
+pub fn dizer_a(app: &AppHandle, thread: &str, texto: &str, juntou: &[Juntado]) -> R<()> {
     let x = texto.trim();
-    if x.is_empty() {
+    if x.is_empty() && juntou.is_empty() {
         return Ok(());
     }
     let s = app.state::<App>();
+    let anexos = prepara(&s, thread, juntou)?;
+    let antes = if s.thread(thread)?.sessao.is_none() {
+        resumo(&s.raiz, thread)
+    } else {
+        String::new()
+    };
+    troca_de_conta(&s, thread)?;
     ligar(app, thread)?;
-    conta(app, thread, json!({ "de": "voce", "texto": x }));
+    let sem_sessao = s.thread(thread)?.sessao.is_none();
+    let mut linha = json!({ "de": "voce", "texto": x });
+    if !juntou.is_empty() {
+        linha["anexos"] = json!(juntou);
+    }
+    conta(app, thread, linha);
     let _ = s.muda(|e| {
-        if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread && !t.batizada) {
-            t.nome = titulo(x);
-            t.batizada = true;
+        if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread) {
+            t.mexida = agora();
+            t.arquivada = false;
+            if !t.batizada {
+                t.nome = if x.is_empty() { juntou[0].nome.clone() } else { titulo(x) };
+                t.batizada = true;
+            }
         }
         Ok(())
     });
+    let mut pedido = x.to_string();
+    if !anexos.is_empty() {
+        let l: Vec<String> = anexos.iter().map(|a| format!("- {}", a.caminho)).collect();
+        pedido = format!("{pedido}\n\nArquivos que a pessoa juntou:\n{}", l.join("\n"));
+    }
+    if sem_sessao && !antes.is_empty() {
+        pedido = format!("Esta conversa ja vinha de antes:\n\n{antes}\n\nAgora a pessoa disse:\n{pedido}");
+    }
+    manda(app, thread, &pedido, &anexos)
+}
+/// A conta ativa mudou e a conversa esta parada: fecha para abrir de novo na conta certa.
+fn troca_de_conta(s: &App, thread: &str) -> R<()> {
+    let t = s.thread(thread)?;
+    let quer = s.estado.lock().unwrap().conta(&t, agora()).map(|c| c.id.clone());
+    let mut a = s.abertas.lock().unwrap();
+    let outra = a.get(thread).is_some_and(|x| Some(&x.conta) != quer.as_ref());
+    if outra && !s.ocupadas.lock().unwrap().contains(thread) {
+        a.remove(thread);
+    }
+    Ok(())
+}
+fn manda(app: &AppHandle, thread: &str, x: &str, anexos: &[Anexo]) -> R<()> {
+    let s = app.state::<App>();
+    s.ocupa(thread, true);
     let _ = app.emit("estado", ());
     let _ = app.emit("evento", json!({ "thread": thread, "evento": { "tipo": "comecou" } }));
     s.abertas
@@ -246,9 +413,49 @@ pub fn dizer_a(app: &AppHandle, thread: &str, texto: &str) -> R<()> {
         .get(thread)
         .ok_or("A conversa fechou. Mande de novo.")?
         .sessao
-        .dizer(x)
+        .dizer(x, anexos)
 }
-fn titulo(x: &str) -> String {
+/// Depois de um erro ou de parar: repete o pedido se nada saiu, ou manda seguir de onde estava.
+#[tauri::command(async)]
+fn tentar_de_novo(app: AppHandle, s: State<App>, thread: String) -> R<()> {
+    let l = conversa(&s.raiz, &thread);
+    let i = l.iter().rposition(|x| x["de"] == "voce").ok_or("Ainda nao ha o que repetir")?;
+    let andou = l[i..].iter().any(|x| x["de"] == "agente" || x["de"] == "acao");
+    let juntou: Vec<Juntado> = serde_json::from_value(l[i]["anexos"].clone()).unwrap_or_default();
+    let anexos = prepara(&s, &thread, &juntou)?;
+    troca_de_conta(&s, &thread)?;
+    ligar(&app, &thread)?;
+    if andou && s.thread(&thread)?.sessao.is_some() {
+        manda(&app, &thread, "Continue de onde parou.", &[])
+    } else {
+        manda(&app, &thread, l[i]["texto"].as_str().unwrap_or(""), &anexos)
+    }
+}
+/// Guarda um arquivo que a pessoa colou ou arrastou, para o agente ler.
+#[tauri::command(async)]
+fn juntar(s: State<App>, thread: String, nome: String, dados: String) -> R<PathBuf> {
+    s.thread(&thread)?;
+    let b = B64.decode(dados).map_err(|e| e.to_string())?;
+    if b.len() > 40 * 1024 * 1024 {
+        return Err("Esse arquivo e grande demais para juntar".into());
+    }
+    let limpo: String = nome
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '.' | '-' | '_') {
+                c
+            } else {
+                '-'
+            }
+        })
+        .collect();
+    let d = s.raiz.join("anexos").join(&thread);
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    let p = d.join(format!("{}-{}", id(), limpo.trim_start_matches('.')));
+    std::fs::write(&p, b).map_err(|e| e.to_string())?;
+    Ok(p)
+}
+pub fn titulo(x: &str) -> String {
     let l = x.lines().next().unwrap_or("").trim();
     if l.chars().count() <= 48 {
         return l.trim_end_matches(['.', ':']).into();
@@ -307,6 +514,7 @@ pub fn nova_conversa(
             nome: nome.map(str::trim).filter(|n| !n.is_empty()).unwrap_or("Nova conversa").into(),
             batizada: nome.is_some_and(|n| !n.trim().is_empty()),
             oficio: o.id,
+            mexida: agora(),
             origem,
             ..Default::default()
         };
@@ -329,11 +537,7 @@ pub fn avisa(app: &AppHandle, thread: &str, texto: &str) {
     let Some(t) = e.threads.iter().find(|t| t.id == thread) else {
         return;
     };
-    let nome = e
-        .oficios
-        .iter()
-        .find(|o| o.id == t.oficio)
-        .map_or("Concat", |o| if o.orquestra { "Orquestrador" } else { &o.nome });
+    let nome = e.oficios.iter().find(|o| o.id == t.oficio).map_or("Concat", |o| o.nome.as_str());
     let _ = app.notification().builder().title(format!("{nome}: {}", t.nome)).body(texto).show();
 }
 
@@ -359,7 +563,7 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
         }
         Evento::Mensagem { texto, .. } => conta(app, thread, json!({ "de": "agente", "texto": texto })),
         // As ferramentas do Concat ja aparecem na tela de outro jeito: pergunta, proposta, ponteiro.
-        Evento::Acao { nome, .. } if nome.starts_with("mcp__concat__") || nome == "concat" => {}
+        Evento::Acao { nome, .. } if nome.starts_with("mcp__concat__") || nome == "concat" || nome == "ToolSearch" => {}
         Evento::Acao { nome, alvo, id } => {
             conta(app, thread, json!({ "de": "acao", "nome": nome, "texto": alvo, "id": id }));
             if matches!(nome.as_str(), "Edit" | "Write" | "MultiEdit") {
@@ -395,19 +599,59 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
             });
             let _ = app.emit("estado", ());
         }
+        Evento::Janelas(u) => {
+            let _ = s.muda(|x| {
+                if let Some(c) = x.contas.iter_mut().find(|c| Some(&c.id) == conta_id.as_ref()) {
+                    aplica_uso(c, u.clone());
+                }
+                Ok(())
+            });
+            let _ = app.emit("estado", ());
+        }
+        Evento::Modo { modo } => {
+            let mudou = s.muda(|x| {
+                Ok(x.threads
+                    .iter_mut()
+                    .find(|t| t.id == thread && t.modo != *modo)
+                    .map(|t| t.modo = *modo)
+                    .is_some())
+            });
+            if mudou == Ok(true) {
+                let _ = app.emit("estado", ());
+            }
+        }
+        Evento::SemPlano => {
+            let _ = s.muda(|x| {
+                if let Some(c) = x.contas.iter_mut().find(|c| Some(&c.id) == conta_id.as_ref()) {
+                    c.sem_plano = true;
+                }
+                Ok(())
+            });
+            let _ = app.emit("estado", ());
+        }
         Evento::Limite { volta } => {
             let (a, t, v) = (app.clone(), thread.to_string(), *volta);
             std::thread::spawn(move || trocar(&a, &t, v));
         }
         Evento::Fim { erro } => {
+            s.ocupa(thread, false);
+            let _ = s.muda(|x| {
+                if let Some(t) = x.threads.iter_mut().find(|t| t.id == thread) {
+                    t.mexida = agora();
+                }
+                Ok(())
+            });
             if let Some(m) = erro {
-                conta(app, thread, json!({ "de": "aviso", "texto": m }));
+                conta(app, thread, json!({ "de": "aviso", "texto": m, "erro": true }));
             }
             avisa(app, thread, if erro.is_some() { "Parou com um erro" } else { "Terminou" });
         }
         Evento::Permissao { .. } => avisa(app, thread, "Espera a sua resposta"),
         Evento::Caiu { motivo, continua } => {
             let tinha = s.abertas.lock().unwrap().remove(thread);
+            if !continua {
+                s.ocupa(thread, false);
+            }
             ferramentas::soltar(app, thread);
             if *continua {
                 if let Some(a) = &tinha {
@@ -417,7 +661,7 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
             } else {
                 let _ = std::fs::remove_file(marca(&s.raiz, thread));
                 if tinha.is_some() && !motivo.is_empty() {
-                    conta(app, thread, json!({ "de": "aviso", "texto": motivo }));
+                    conta(app, thread, json!({ "de": "aviso", "texto": motivo, "erro": true }));
                 }
             }
         }
@@ -470,6 +714,7 @@ fn trocar(app: &AppHandle, thread: &str, volta: Option<i64>) {
     let _ = s.muda(|e| {
         if let Some(t) = e.threads.iter_mut().find(|t| t.id == thread) {
             t.conta = Some(p.id.clone());
+            t.fixa = false;
             if !levou {
                 t.sessao = None;
             }
@@ -481,19 +726,9 @@ fn trocar(app: &AppHandle, thread: &str, volta: Option<i64>) {
     let volta_a = if levou {
         "Continue de onde parou.".to_string()
     } else {
-        let l: Vec<String> = conversa(&s.raiz, thread)
-            .iter()
-            .filter(|l| l["de"] == "voce" || l["de"] == "agente")
-            .rev()
-            .take(20)
-            .map(|l| format!("{}: {}", l["de"].as_str().unwrap_or(""), l["texto"].as_str().unwrap_or("")))
-            .collect();
-        format!(
-            "Continue esta conversa de onde parou.\n\n{}",
-            l.into_iter().rev().collect::<Vec<_>>().join("\n\n")
-        )
+        format!("Continue esta conversa de onde parou.\n\n{}", resumo(&s.raiz, thread))
     };
-    if let Err(m) = ligar(app, thread).and_then(|_| s.abertas.lock().unwrap().get(thread).ok_or("Fechou")?.sessao.dizer(&volta_a)) {
+    if let Err(m) = ligar(app, thread).and_then(|_| manda(app, thread, &volta_a, &[])) {
         conta(app, thread, json!({ "de": "aviso", "texto": m }));
     }
 }
@@ -507,6 +742,13 @@ fn estado(s: State<App>) -> Value {
         tem.insert(a.chave().into(), Value::Bool(achar(a).is_some()));
     }
     v["tem"] = Value::Object(tem);
+    // A conta que vale para a proxima fala, e nao a da ultima.
+    let ocupadas = s.ocupadas.lock().unwrap();
+    for (t, x) in e.threads.iter().zip(v["threads"].as_array_mut().into_iter().flatten()) {
+        if !ocupadas.contains(&t.id) {
+            x["conta"] = json!(e.conta(t, agora()).map(|c| &c.id));
+        }
+    }
     v
 }
 
@@ -516,18 +758,40 @@ fn sincronizar_contas(app: AppHandle, s: State<App>) -> R<()> {
         let e = s.estado.lock().unwrap();
         e.contas.iter().map(|c| (c.id.clone(), c.agente, c.pasta.clone())).collect()
     };
-    let resultados: Vec<(String, contas::Perfil)> = lista
+    let fios: Vec<_> = lista
         .into_iter()
-        .map(|(cid, ag, pasta)| (cid, inspecionar(ag, pasta.as_deref())))
+        .map(|(cid, ag, pasta)| {
+            let app = app.clone();
+            // Cada conta pergunta ao seu agente ao mesmo tempo: uma lenta nao segura as outras.
+            std::thread::spawn(move || {
+                let p = inspecionar(ag, pasta.as_deref());
+                let conectada = p.conectada;
+                let s = app.state::<App>();
+                let poe = |f: &dyn Fn(&mut Conta)| {
+                    let _ = s.muda(|e| {
+                        if let Some(c) = e.contas.iter_mut().find(|x| x.id == cid) {
+                            f(c);
+                        }
+                        Ok(())
+                    });
+                    let _ = app.emit("estado", ());
+                };
+                poe(&|c| aplica_perfil(c, p.clone()));
+                if conectada && matches!(ag, Agente::Claude | Agente::Codex) {
+                    if let Ok(u) = concat_motor::uso(ag, pasta) {
+                        poe(&|c| {
+                            // Sem plano e sem janela nenhuma: o login existe, mas nao serve para trabalhar.
+                            c.sem_plano = ag == Agente::Claude && u.plano.is_none() && c.plano.is_none();
+                            aplica_uso(c, u.clone());
+                        });
+                    }
+                }
+            })
+        })
         .collect();
-    s.muda(|e| {
-        for (cid, perfil) in resultados {
-            if let Some(c) = e.contas.iter_mut().find(|x| x.id == cid) {
-                aplica_perfil(c, perfil);
-            }
-        }
-        Ok(())
-    })?;
+    for r in fios {
+        let _ = r.join();
+    }
     let _ = app.emit("estado", ());
     Ok(())
 }
@@ -565,23 +829,7 @@ fn abrir_projeto(app: AppHandle, s: State<App>, pasta: PathBuf, maquina: Option<
         }
         pasta
     };
-    let p = s.muda(|e| {
-        if let Some(p) = e.projetos.iter().find(|p| p.pasta == pasta && p.maquina == maquina) {
-            return Ok(p.clone());
-        }
-        let p = Projeto {
-            id: id(),
-            nome: pasta
-                .file_name()
-                .map(|n| n.to_string_lossy().into())
-                .unwrap_or_else(|| "Projeto".into()),
-            pasta,
-            maquina,
-        };
-        e.projetos.push(p.clone());
-        e.garantir_oficios();
-        Ok(p)
-    })?;
+    let p = s.muda(|e| Ok(e.junta_projeto(Projeto::novo(id(), pasta, maquina, None))))?;
     let _ = app.emit("estado", ());
     Ok(p)
 }
@@ -632,6 +880,7 @@ fn fecha_conversas(app: &AppHandle, s: &App, quais: &[String]) {
         let viva = marca(&s.raiz, t).exists();
         let _ = std::fs::remove_file(marca(&s.raiz, t));
         s.abertas.lock().unwrap().remove(t);
+        s.ocupa(t, false);
         if let (Some(r), true) = (r, viva) {
             std::thread::spawn(move || {
                 let _ = encerrar_remota(&r);
@@ -641,6 +890,9 @@ fn fecha_conversas(app: &AppHandle, s: &App, quais: &[String]) {
 }
 #[tauri::command]
 fn tirar_projeto(app: AppHandle, s: State<App>, projeto: String) -> R<()> {
+    if s.estado.lock().unwrap().projetos.iter().any(|p| p.id == projeto && p.geral) {
+        return Err("O agente geral fica".into());
+    }
     let ids: Vec<String> = s
         .estado
         .lock()
@@ -717,8 +969,23 @@ fn nova_thread(app: AppHandle, s: State<App>, projeto: String, oficio: String) -
     let _ = app.emit("estado", ());
     Ok(t)
 }
+#[derive(serde::Deserialize)]
+struct MudaThread {
+    nome: Option<String>,
+    modo: Option<Modo>,
+    modelo: Option<String>,
+    fixada: Option<bool>,
+    arquivada: Option<bool>,
+}
 #[tauri::command]
-fn mudar_thread(app: AppHandle, s: State<App>, thread: String, nome: Option<String>, solto: Option<bool>, modelo: Option<String>) -> R<()> {
+fn mudar_thread(app: AppHandle, s: State<App>, thread: String, muda: MudaThread) -> R<()> {
+    let MudaThread {
+        nome,
+        modo,
+        modelo,
+        fixada,
+        arquivada,
+    } = muda;
     s.muda(|e| {
         let t = e
             .threads
@@ -729,16 +996,30 @@ fn mudar_thread(app: AppHandle, s: State<App>, thread: String, nome: Option<Stri
             t.nome = n.into();
             t.batizada = true;
         }
-        if let Some(x) = solto {
-            t.solto = x;
+        if let Some(x) = modo {
+            t.modo = x;
+        }
+        if let Some(x) = fixada {
+            t.fixada = x;
+        }
+        if let Some(x) = arquivada {
+            t.arquivada = x;
         }
         if let Some(m) = &modelo {
             t.modelo = (!m.trim().is_empty()).then(|| m.trim().into());
         }
         Ok(())
     })?;
-    // Modo e modelo entram na linha de comando: a conversa fecha e retoma do mesmo ponto na proxima mensagem.
-    if solto.is_some() || modelo.is_some() {
+    // Modelo entra na linha de comando: a conversa fecha e retoma do mesmo ponto na proxima mensagem.
+    // O modo troca na hora em quem sabe; nos outros, do mesmo jeito que o modelo.
+    let na_hora = modo.is_none_or(|m| {
+        s.abertas
+            .lock()
+            .unwrap()
+            .get(&thread)
+            .is_none_or(|a| a.sessao.mudar_modo(m).unwrap_or(false))
+    });
+    if !na_hora || modelo.is_some() {
         fecha_conversas(&app, &s, std::slice::from_ref(&thread));
     }
     let _ = app.emit("estado", ());
@@ -747,6 +1028,9 @@ fn mudar_thread(app: AppHandle, s: State<App>, thread: String, nome: Option<Stri
 #[tauri::command]
 fn tirar_thread(app: AppHandle, s: State<App>, thread: String) -> R<()> {
     fecha_conversas(&app, &s, std::slice::from_ref(&thread));
+    if thread.chars().all(|c| c.is_ascii_alphanumeric()) {
+        let _ = std::fs::remove_dir_all(s.raiz.join("anexos").join(&thread));
+    }
     s.muda(|e| {
         e.threads.retain(|t| t.id != thread);
         Ok(())
@@ -755,16 +1039,18 @@ fn tirar_thread(app: AppHandle, s: State<App>, thread: String) -> R<()> {
     Ok(())
 }
 #[tauri::command(async)]
-fn dizer(app: AppHandle, thread: String, texto: String) -> R<()> {
-    dizer_a(&app, &thread, &texto)
+fn dizer(app: AppHandle, thread: String, texto: String, anexos: Option<Vec<Juntado>>) -> R<()> {
+    dizer_a(&app, &thread, &texto, &anexos.unwrap_or_default())
 }
 #[tauri::command]
 fn mudar_gosto(app: AppHandle, s: State<App>, gosto: Value) -> R<()> {
-    s.muda(|e| {
+    // So mexe no atalho quando ele mudou: senao um atalho tomado por outro programa viraria aviso a cada escolha.
+    let mudou = s.muda(|e| {
+        let mudou = e.gosto["atalho"] != gosto["atalho"];
         e.gosto = gosto;
-        Ok(())
+        Ok(mudou)
     })?;
-    atalhos(&app)
+    if mudou { atalhos(&app) } else { Ok(()) }
 }
 #[tauri::command]
 fn versao_do_app(app: AppHandle) -> String {
@@ -816,18 +1102,19 @@ fn captura(app: &AppHandle) -> tauri::Result<()> {
         .skip_taskbar(true)
         .center()
         .focused(true)
+        .browser_accelerator_keys(false)
         .build()
         .map(|_| ())
 }
 #[tauri::command]
-fn responder(app: AppHandle, s: State<App>, thread: String, id: String, sim: bool, texto: String) -> R<()> {
+fn responder(app: AppHandle, s: State<App>, thread: String, id: String, sim: bool, sempre: Option<bool>, texto: String) -> R<()> {
     s.abertas
         .lock()
         .unwrap()
         .get(&thread)
         .ok_or("A conversa fechou")?
         .sessao
-        .responder(&id, sim)?;
+        .responder(&id, sim, sempre.unwrap_or(false))?;
     conta(&app, &thread, json!({ "de": "resposta", "sim": sim, "texto": texto }));
     Ok(())
 }
@@ -880,10 +1167,14 @@ fn usar_conta(app: AppHandle, s: State<App>, thread: String, conta_id: String) -
     } else {
         false
     };
+    s.ocupa(&thread, false);
     s.muda(|e| {
+        // Escolher a propria conta ativa e voltar a seguir a escolha geral.
+        let segue = e.ativas.get(&alvo.agente) == Some(&alvo.id);
         if let Some(th) = e.threads.iter_mut().find(|th| th.id == thread) {
             th.agente = alvo.agente;
             th.conta = Some(alvo.id.clone());
+            th.fixa = !segue;
             if !levou {
                 th.sessao = None;
             }
@@ -925,6 +1216,8 @@ fn nova_conta(app: AppHandle, s: State<App>, agente: Agente, nome: Option<String
             pasta: Some(pasta.clone()),
             volta: perfil.volta,
             usado: perfil.usado,
+            janelas: vec![],
+            sem_plano: false,
         };
         e.contas.push(nova.clone());
         e.ativas.insert(agente, nova.id.clone());
@@ -948,6 +1241,7 @@ fn conectar_conta(app: AppHandle, s: State<App>, conta_id: String) -> R<()> {
         if let Some(c) = e.contas.iter_mut().find(|x| x.id == conta_id) {
             aplica_perfil(c, perfil);
             c.conectada = true;
+            c.sem_plano = false;
         }
         Ok(())
     })?;
@@ -1009,6 +1303,27 @@ fn remover_conta(app: AppHandle, s: State<App>, conta_id: String) -> R<()> {
     Ok(())
 }
 
+/// A pagina de um projeto abre dentro da janela, e no Windows recebe a ponte do Tauri.
+/// So a tela do Concat manda comandos: qualquer outra origem ouve nao.
+fn da_casa(origem: Option<&str>) -> bool {
+    origem.is_none_or(|o| {
+        matches!(o, "tauri://localhost" | "http://tauri.localhost" | "https://tauri.localhost")
+            || (cfg!(debug_assertions) && o == "http://localhost:1420")
+    })
+}
+fn so_do_concat(
+    faz: impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    move |i| {
+        let o = i.message.headers().get("origin").map(|v| v.to_str().unwrap_or("?").to_string());
+        if da_casa(o.as_deref()) {
+            return faz(i);
+        }
+        i.resolver.reject("Esta pagina nao pode mandar no Concat");
+        true
+    }
+}
+
 fn main() {
     // O agente abriu este programa so para falar com o app que ja esta aberto.
     if std::env::args().any(|a| a == "--ferramentas") {
@@ -1043,11 +1358,21 @@ fn main() {
                 .filter(|t| marca(&raiz, &t.id).exists())
                 .map(|t| t.id.clone())
                 .collect();
+            // Quem estava no meio do trabalho quando o app fechou diz isso, e a pessoa pode mandar seguir.
+            for t in e.threads.iter().filter(|t| indo(&raiz, &t.id).exists()) {
+                let _ = std::fs::remove_file(indo(&raiz, &t.id));
+                if !vivas.contains(&t.id) {
+                    let l = json!({ "de": "aviso", "texto": "Parou porque o Concat fechou", "erro": true, "quando": agora() });
+                    estado::anotar(&raiz, &t.id, &l);
+                }
+            }
+            app.manage(rotinas::Rotinas::ler(&raiz));
             app.manage(App {
                 estado: Mutex::new(e),
                 quadro: Mutex::new(quadro::Quadro::ler(&raiz)),
                 raiz,
                 abertas: Mutex::default(),
+                ocupadas: Mutex::default(),
                 vez: Mutex::new(0),
             });
             app.manage(atualiza::Atualiza::default());
@@ -1059,6 +1384,7 @@ fn main() {
             let h = app.handle();
             ferramentas::atender(h)?;
             quadro::vigiar(h.clone());
+            rotinas::vigiar(h.clone());
             if let Err(m) = atalhos(h) {
                 eprintln!("{m}");
             }
@@ -1080,7 +1406,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(so_do_concat(tauri::generate_handler![
             estado,
             sincronizar_contas,
             historico,
@@ -1096,6 +1422,8 @@ fn main() {
             mudar_thread,
             tirar_thread,
             dizer,
+            tentar_de_novo,
+            juntar,
             responder,
             parar,
             mudar_tema,
@@ -1125,6 +1453,12 @@ fn main() {
             quadro::quadro_tirar,
             quadro::quadro_adiar,
             quadro::quadro_colunas,
+            rotinas::rotinas,
+            rotinas::rotina_guardar,
+            rotinas::rotina_tirar,
+            trazer::orca_ver,
+            trazer::trazer,
+            trazer::trazer_do_claude,
             banco::banco_consultar,
             banco::banco_tabelas,
             banco::banco_senha,
@@ -1134,12 +1468,15 @@ fn main() {
             navegador::navegador_largar,
             navegador::navegador_ir,
             navegador::navegador_mao,
+            navegador::navegador_apontar,
             navegador::navegador_passos,
             navegador::navegador_teste,
             navegador::navegador_fechar,
             saida::exportar,
-            saida::fazer_pdf
-        ])
+            saida::abrir_no_sistema,
+            saida::ditar,
+            saida::fazer_pdf,
+        ]))
         .build(tauri::generate_context!())
         .expect("o app nao abriu")
         .run(|app, e| {
@@ -1148,4 +1485,22 @@ fn main() {
                 atualiza::ao_sair(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::da_casa;
+    #[test]
+    fn so_a_tela_do_concat_manda() {
+        assert!(da_casa(None) && da_casa(Some("tauri://localhost")) && da_casa(Some("http://tauri.localhost")));
+        for o in [
+            "null",
+            "arquivo://localhost",
+            "http://arquivo.localhost",
+            "https://exemplo.com",
+            "?",
+        ] {
+            assert!(!da_casa(Some(o)), "{o}");
+        }
+    }
 }

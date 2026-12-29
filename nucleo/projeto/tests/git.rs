@@ -12,7 +12,14 @@ fn novo(n: &str) -> (std::path::PathBuf, Lugar) {
     (d, l)
 }
 fn config(d: &std::path::Path, k: &str, v: &str) {
-    assert!(Command::new("git").args(["config", k, v]).current_dir(d).status().unwrap().success());
+    assert!(
+        Command::new("git")
+            .args(["config", k, v])
+            .current_dir(d)
+            .status()
+            .unwrap()
+            .success()
+    );
 }
 fn s(v: &[&str]) -> Vec<String> {
     v.iter().map(|x| x.to_string()).collect()
@@ -78,7 +85,10 @@ fn trecho_com_quebra_de_linha_do_windows() {
     git::salvar(&l, "base", false).unwrap();
     a::escrever(&l, "a.txt", "l1\r\nDOIS\r\nTRES\r\n", None).unwrap();
     git::trecho(&l, "--- a/a.txt\n+++ b/a.txt\n@@ -2 +2 @@\n-l2\n+DOIS\n", true, false).unwrap();
-    assert_eq!(git::lados(&l, "a.txt", None, "escolhido").unwrap().depois.as_deref(), Some("l1\nDOIS\nl3\n"));
+    assert_eq!(
+        git::lados(&l, "a.txt", None, "escolhido").unwrap().depois.as_deref(),
+        Some("l1\nDOIS\nl3\n")
+    );
     git::trecho(&l, "--- a/a.txt\n+++ b/a.txt\n@@ -3 +3 @@\n-l3\n+TRES\n", false, true).unwrap();
     assert_eq!(fs::read_to_string(d.join("a.txt")).unwrap(), "l1\r\nDOIS\r\nl3\r\n");
 }
@@ -160,4 +170,48 @@ fn envia_puxa_e_avisa_quando_ficou_para_tras() {
     assert_eq!(git::guardados(&l).unwrap(), ["depois"]);
     git::recuperar(&l, 0).unwrap();
     assert!(d.join("novo.txt").exists());
+}
+
+#[test]
+fn envia_para_o_remoto_escolhido_e_esconde_a_senha() {
+    let (d, l) = novo("remotos");
+    for n in ["origin", "casa"] {
+        let r = d.with_extension(n);
+        let _ = fs::remove_dir_all(&r);
+        assert!(
+            Command::new("git")
+                .args(["init", "-q", "--bare"])
+                .arg(&r)
+                .status()
+                .unwrap()
+                .success()
+        );
+        l.roda("git", &["remote", "add", n, r.to_str().unwrap()], b"").unwrap();
+    }
+    l.roda("git", &["remote", "add", "zweb", "https://eu:segredo@exemplo.com/a/b.git"], b"")
+        .unwrap();
+    a::escrever(&l, "a.txt", "1\n", None).unwrap();
+    git::escolher(&l, &s(&["."])).unwrap();
+    git::salvar(&l, "um", false).unwrap();
+    let st = git::situacao(&l).unwrap();
+    assert_eq!(st.remoto.as_deref(), Some("origin"));
+    assert!(
+        st.remotos.iter().any(|r| r.url == "https://exemplo.com/a/b.git"),
+        "{:?}",
+        st.remotos
+    );
+    git::enviar_para(&l, "casa").unwrap();
+    git::enviar(&l).unwrap();
+    let st = git::situacao(&l).unwrap();
+    assert_eq!(st.remota.unwrap().split('/').next(), Some("casa"));
+    assert!(git::enviar_para(&l, "nenhum").is_err());
+    // Branch que nasceu acompanhando outra ganha o lugar dela, sem escrever na de origem.
+    let base = st.branch;
+    l.roda("git", &["checkout", "-q", "-b", "nova", "--track", &format!("casa/{base}")], b"")
+        .unwrap();
+    a::escrever(&l, "b.txt", "2\n", None).unwrap();
+    git::escolher(&l, &s(&["."])).unwrap();
+    git::salvar(&l, "dois", false).unwrap();
+    git::enviar(&l).unwrap();
+    assert_eq!(git::situacao(&l).unwrap().remota.as_deref(), Some("casa/nova"));
 }

@@ -23,6 +23,19 @@ export const LISTA: [string, string, string][] = [
   ['novo3', 'Nova imagem', ''],
   ['novo4', 'Novo vídeo', ''],
   ['quadro', 'Quadro de tarefas', 'Ctrl+Shift+K'],
+  ['novaConversa', 'Nova conversa', 'Ctrl+Shift+N'],
+  ['navegador', 'Navegador', ''],
+  ['pedidos', 'Pull requests', ''],
+  ['provas', 'Testes', ''],
+  ['banco', 'Banco de dados', ''],
+  ['publicar', 'Publicação', ''],
+  ['mandarTrecho', 'Mandar o trecho escolhido para a conversa', 'Ctrl+L'],
+  ['uso', 'Uso das contas', ''],
+  ['contas', 'Contas', ''],
+  ['rotinas', 'Agendados', ''],
+  ['personalizar', 'Personalizar', ''],
+  ['memoria', 'O que os agentes lembram', ''],
+  ['trazer', 'Trazer do Orca', ''],
 ];
 const nome = (e: KeyboardEvent) =>
   `${e.ctrlKey || e.metaKey ? 'Ctrl+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.altKey ? 'Alt+' : ''}${e.code === 'Backquote' ? '`' : e.key.length === 1 ? e.key.toUpperCase() : e.key}`;

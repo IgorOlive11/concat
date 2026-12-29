@@ -1,7 +1,7 @@
 // O navegador do agente, ao vivo: a pagina, o ponteiro com o gato, o balao do que ele faz e os passos virando teste.
 import { createEffect, createResource, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { abreArquivo } from './abas';
-import { abreThread, falha, loja, tenta, threads, vivo } from './loja';
+import { abreThread, falha, juntaNaMensagem, loja, tenta, threads, vivo } from './loja';
 import { cano, ouve, pede, pj, type Passo } from './ponte';
 import { Botao, BotaoIcone, Gato, Icone, pergunta } from './partes';
 
@@ -31,6 +31,7 @@ export default function Navegador() {
     [url, poeUrl] = createSignal(''),
     [abrindo, poeAbrindo] = createSignal(false),
     [mao, assume] = createSignal(false),
+    [apontando, poeApontando] = createSignal(false),
     [pont, poePont] = createSignal<{ x: number; y: number; quem: string; diz: string; clica: number } | null>(null),
     [vez, conta] = createSignal(0),
     [passos] = createResource(
@@ -101,6 +102,12 @@ export default function Navegador() {
   const onde = (e: MouseEvent) => {
     const r = tela.getBoundingClientRect();
     return { x: Math.round(((e.clientX - r.left) / r.width) * L), y: Math.round(((e.clientY - r.top) / r.height) * A) };
+  };
+  /** Um clique vira anexo da mensagem: o que e, onde fica e o pedaco da pagina. */
+  const aponta = async (e: MouseEvent) => {
+    poeApontando(false);
+    const r = await tenta(pede<{ nome: string; texto: string } | null>('navegador_apontar', { projeto: loja.projeto, ...onde(e) }));
+    if (r) juntaNaMensagem(r);
   };
   const mouse = (type: string, e: MouseEvent) => {
     if (!mao()) return;
@@ -174,6 +181,9 @@ export default function Navegador() {
         <BotaoIcone n="lado" nome="Avançar" disabled={!aberto()} onClick={() => void ir('avancar')} />
         <BotaoIcone n="recarrega" nome="Recarregar" disabled={!aberto()} onClick={() => void ir('recarregar')} />
         <input ref={campo} class="endereco" aria-label="Endereço" placeholder="localhost:3000" spellcheck={false} />
+        <Botao compacto disabled={!aberto() || mao()} aria-pressed={apontando()} onClick={() => poeApontando(!apontando())}>
+          Apontar
+        </Botao>
         <Botao
           compacto
           disabled={!aberto()}
@@ -191,7 +201,7 @@ export default function Navegador() {
       </form>
       <div class="naveg-meio">
         <div class="naveg-palco">
-          <div class="naveg-tela" ref={caixa} classList={{ minha: mao(), fechado: !aberto() }}>
+          <div class="naveg-tela" ref={caixa} classList={{ minha: mao(), aponta: apontando(), fechado: !aberto() }}>
             <canvas
               ref={tela}
               width={L}
@@ -199,6 +209,7 @@ export default function Navegador() {
               tabindex={mao() ? 0 : -1}
               aria-label="Página aberta"
               onMouseDown={(e) => {
+                if (apontando()) return void aponta(e);
                 tela.focus();
                 mouse('mousePressed', e);
               }}

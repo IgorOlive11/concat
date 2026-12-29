@@ -4,18 +4,13 @@ import { comandos } from '../comandos';
 import { falha, loja, mexida, recarregaGit, tenta } from '../loja';
 import { pj } from '../ponte';
 import { Botao, quanto } from '../partes';
-import Arvore from './Arvore';
+import { citavel } from './citar';
 import { remendo, trechos, type Trecho } from './diferenca';
 import { abreModelo, acompanha, caminhoDe, conflitos, guardado, salva, salvaTudo, usaDisco } from './modelos';
 import { monaco, OPCOES } from './monaco';
 
-const [arvore, mostraArvore] = createSignal(lembrado('concat.arvore', true)),
-  [quem, mostraQuem] = createSignal(lembrado('concat.quem', false)),
+const [quem, mostraQuem] = createSignal(lembrado('concat.quem', false)),
   [quebra, poeQuebra] = createSignal(lembrado('concat.quebra', false));
-comandos.arvore = () => {
-  mostraArvore(!arvore());
-  lembra('concat.arvore', arvore());
-};
 comandos.autoria = () => {
   mostraQuem(!quem());
   lembra('concat.quem', quem());
@@ -154,21 +149,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
         poeAberto(partes.find((t) => l >= t.b + (t.entra.length ? 1 : 0) && l <= t.b + Math.max(1, t.entra.length)) ?? null);
       }
     });
-    ed.addAction({
-      id: 'concat.perguntar',
-      label: 'Perguntar ao agente sobre isto',
-      contextMenuGroupId: '0',
-      run: (x) => {
-        const s = x.getSelection()!,
-          t = x.getModel()!.getValueInRange(s.isEmpty() ? new monaco.Range(s.startLineNumber, 1, s.startLineNumber, 999) : s);
-        const c = document.querySelector<HTMLTextAreaElement>('.conversa textarea');
-        if (c) {
-          c.value = `${p.caminho}:${s.startLineNumber}\n\`\`\`\n${t}\n\`\`\`\n${c.value}`;
-          c.dispatchEvent(new Event('input', { bubbles: true }));
-          c.focus();
-        }
-      },
-    });
+    onCleanup(citavel(ed, () => p.caminho));
     // Ir para a definicao em outro arquivo abre a aba dele.
     const abridor = monaco.editor.registerEditorOpener({
       openCodeEditor: (_, u, s) => {
@@ -264,9 +245,6 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
   };
   return (
     <div class="codigo">
-      <Show when={arvore()}>
-        <Arvore />
-      </Show>
       <div class="codigo-meio">
         <Show when={conflito()}>
           <div class="faixa-aviso" role="alert">

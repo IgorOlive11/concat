@@ -7,6 +7,7 @@ import {
   pede,
   pj,
   type Agente,
+  type Anexo,
   type Cartao,
   type Coluna,
   type Conta,
@@ -14,6 +15,8 @@ import {
   type Evento,
   type Gosto,
   type Linha,
+  type Modo,
+  type Rotina,
   type Situacao,
   type Tema,
   type Thread,
@@ -21,9 +24,26 @@ import {
 import { PRONTOS } from '../../tema/nucleo.js';
 
 export type Vida = '' | 'trabalha' | 'espera' | 'fala' | 'dorme';
-export type Tela = 'projeto' | 'contas' | 'tema' | 'quadro' | 'gatos';
-type Vivo = { vida: Vida; pedaco: string; permissoes: Evento[]; perguntas: Evento[]; longe: boolean };
-const NOVO: Vivo = { vida: '', pedaco: '', permissoes: [], perguntas: [], longe: false };
+export type Tela = 'projeto' | 'contas' | 'tema' | 'gatos' | 'rotinas' | 'trazer';
+type Vivo = { vida: Vida; pedaco: string; permissoes: Evento[]; perguntas: Evento[]; longe: boolean; desde: number };
+const NOVO: Vivo = { vida: '', pedaco: '', permissoes: [], perguntas: [], longe: false, desde: 0 };
+/** O que a pessoa escreveu e ainda nao mandou, por conversa. Conversa que ainda nao nasceu usa o projeto. */
+export type Rascunho = { texto: string; anexos: Anexo[] };
+const VAZIO: Rascunho = { texto: '', anexos: [] };
+const le = <T>(k: string, p: T): T => {
+  try {
+    return JSON.parse(localStorage.getItem(k) ?? 'null') ?? p;
+  } catch {
+    return p;
+  }
+};
+const grava = (k: string, v: unknown) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {
+    /* cheio ou bloqueado: so nao lembra */
+  }
+};
 
 export const [loja, muda] = createStore({
   pronta: false,
@@ -53,6 +73,15 @@ export const [loja, muda] = createStore({
   quadro: { colunas: [] as Coluna[], cartoes: [] as Cartao[] },
   git: {} as Record<string, Situacao>,
   avisos: [] as Cartao[],
+  rotinas: [] as Rotina[],
+  rascunhos: le<Record<string, Rascunho>>('concat.rascunhos', {}),
+  /** Conversas que responderam enquanto a pessoa estava em outro lugar. */
+  novas: le<string[]>('concat.novas', []),
+  /** Com que modo e com que agente nasce a proxima conversa. */
+  modoNovo: le<Modo>('concat.modo', 'perguntar'),
+  oficioNovo: '',
+  /** A ultima conversa de cada projeto, para voltar nela. */
+  ultimas: le<Record<string, string>>('concat.ultimas', {}),
 });
 
 export const tema = (): Tema => loja.estado.tema ?? (PRONTOS[0] as Tema);
@@ -62,6 +91,25 @@ export const oficios = () => loja.estado.oficios.filter((o) => o.projeto === loj
 export const orquestrador = () => loja.estado.oficios.find((o) => o.projeto === loja.projeto && o.orquestra);
 export const oficioDe = (t?: Thread) => loja.estado.oficios.find((o) => o.id === t?.oficio);
 export const atual = (): Thread | undefined => loja.estado.threads.find((t) => t.id === loja.thread && t.projeto === loja.projeto);
+export const geral = () => loja.estado.projetos.find((p) => p.geral);
+export const noGeral = () => !!projeto()?.geral;
+export const projetos = () => loja.estado.projetos.filter((p) => !p.geral);
+export const chaveRascunho = () => loja.thread || `novo:${loja.projeto}`;
+export const rascunho = () => loja.rascunhos[chaveRascunho()] ?? VAZIO;
+export const mudaRascunho = (m: Partial<Rascunho>, k = chaveRascunho()) => {
+  const n = { ...(loja.rascunhos[k] ?? VAZIO), ...m };
+  muda('rascunhos', k, n.texto || n.anexos.length ? n : undefined!);
+  // A miniatura pode ser grande demais para a memoria do navegador; sem ela o anexo continua valendo.
+  grava('concat.rascunhos', loja.rascunhos);
+};
+/** Junta algo a mensagem que a pessoa esta escrevendo: um arquivo, um trecho de codigo, um pedaco da pagina. */
+export const juntaNaMensagem = (a: Anexo) => {
+  const v = rascunho().anexos;
+  if (v.some((x) => x.nome === a.nome && x.caminho === a.caminho && x.texto === a.texto)) return;
+  mudaRascunho({ anexos: [...v, a] });
+  pedeFoco();
+};
+export const [focoNaCaixa, pedeFoco] = createSignal<void>(undefined, { equals: false });
 export const projeto = () => loja.estado.projetos.find((p) => p.id === loja.projeto);
 export const gosto = (): Gosto => loja.estado.gosto ?? {};
 export const mudaGosto = async (g: Partial<Gosto>) => {
@@ -79,7 +127,7 @@ export const contaAtiva = (agente: Agente): Conta | undefined => {
   );
 };
 export const contaLimitada = (c?: Conta): boolean =>
-  !!c && (!!(c.volta && c.volta * 1000 > Date.now()) || (c.usado !== null && c.usado >= 100));
+  !!c && (!!(c.volta && c.volta * 1000 > Date.now()) || (c.usado !== null && c.usado >= 100 && !c.volta));
 export const rotuloConta = (c?: Conta): string =>
   !c ? 'Padrão do sistema' : c.padrao ? (c.email ? `Padrão do sistema: ${c.email}` : 'Padrão do sistema') : c.nome || c.email || 'Conta';
 export const rotuloCurtoConta = (c?: Conta): string =>
@@ -121,7 +169,15 @@ const ACENTO: [RegExp, string][] = [
   [/\bconferencia\b/g, 'conferência'],
 ];
 export const acentua = (t: string) => ACENTO.reduce((x, [r, n]) => x.replace(r, n), t);
-export const falha = (e: unknown) => muda('erro', acentua(e instanceof Error ? e.message : String(e)));
+let ditoAqui = '';
+export const falha = (e: unknown) => {
+  ditoAqui = loja.projeto;
+  muda('erro', acentua(e instanceof Error ? e.message : String(e)));
+};
+/** O erro e do projeto em que aconteceu: trocar de projeto leva ele embora. */
+export const limpaErro = () => {
+  if (loja.erro && ditoAqui !== loja.projeto) muda('erro', '');
+};
 /** Roda um pedido ao nucleo. O erro aparece na tela, nunca some calado. */
 export const tenta = async <T>(p: Promise<T>): Promise<T | undefined> => {
   try {
@@ -137,12 +193,16 @@ export const recarrega = async () => {
   const e = await tenta(nucleo.estado());
   if (e) {
     muda('estado', reconcile(e));
-    if (!projeto()) muda('projeto', e.projetos[0]?.id ?? '');
+    if (!projeto()) abreProjeto((e.projetos.find((p) => !p.geral) ?? e.projetos[0])?.id ?? '');
   }
 };
 export const recarregaQuadro = async () => {
   const q = await tenta(pede<{ colunas: Coluna[]; cartoes: Cartao[] }>('quadro'));
   if (q) muda('quadro', reconcile(q));
+};
+export const recarregaRotinas = async () => {
+  const r = await tenta(nucleo.rotinas());
+  if (r) muda('rotinas', reconcile(r));
 };
 export const recarregaGit = async (p = loja.projeto) => {
   if (!p) return;
@@ -162,13 +222,36 @@ export const sincronizarContas = async () => {
 
 export const abreThread = async (id: string) => {
   const t = loja.estado.threads.find((x) => x.id === id);
-  muda({ thread: id, ...(t && t.projeto !== loja.projeto ? { projeto: t.projeto } : {}), tela: 'projeto' });
+  if (t && t.projeto !== loja.projeto) {
+    void recarregaGit(t.projeto);
+    void nucleo.vigiar(t.projeto).catch(() => {});
+  }
+  muda({ thread: id, ...(t ? { projeto: t.projeto } : {}), tela: 'projeto' });
+  limpaErro();
+  muda('ultimas', loja.projeto, id);
+  grava('concat.ultimas', loja.ultimas);
+  vista(id);
   if (id && !loja.linhas[id]) muda('linhas', id, (await tenta(nucleo.historico(id))) ?? []);
 };
 export const abreProjeto = (id: string) => {
+  // Volta para a conversa em que a pessoa estava, ou para a mais recente do projeto.
+  const daqui = loja.estado.threads.filter((t) => t.projeto === id && !t.arquivada),
+    antes = daqui.find((t) => t.id === loja.ultimas[id]) ?? [...daqui].sort((a, b) => (b.mexida ?? 0) - (a.mexida ?? 0))[0];
   muda({ projeto: id, thread: '', tela: 'projeto' });
+  limpaErro();
+  if (antes && loja.ultimas[id] !== '') void abreThread(antes.id);
   void recarregaGit(id);
   void nucleo.vigiar(id).catch(() => {});
+};
+export const mudaModoNovo = (m: Modo) => {
+  muda('modoNovo', m);
+  grava('concat.modo', m);
+};
+/** A pessoa viu a resposta: tira a marca. */
+const vista = (id: string) => {
+  if (!loja.novas.includes(id)) return;
+  muda('novas', (v) => v.filter((x) => x !== id));
+  grava('concat.novas', loja.novas);
 };
 export const abreTela = (tela: Tela) => muda('tela', loja.tela === tela ? 'projeto' : tela);
 export const veste = (t: Tema) => {
@@ -176,35 +259,35 @@ export const veste = (t: Tema) => {
   void tenta(nucleo.mudarTema(JSON.parse(JSON.stringify(t))));
 };
 
-/** A conversa em que a pessoa escreve quando nenhuma esta aberta: a do orquestrador. */
-export const conversaDoOrquestrador = async (): Promise<string | undefined> => {
-  const o = orquestrador();
+/** A conversa nasce na primeira fala, com o agente escolhido na tela vazia ou o do projeto. */
+export const nasceConversa = async (): Promise<string | undefined> => {
+  const o = loja.estado.oficios.find((x) => x.id === loja.oficioNovo && x.projeto === loja.projeto) ?? orquestrador();
   if (!o) return;
-  const t = threads()
-    .filter((x) => x.oficio === o.id)
-    .at(-1);
-  if (t) return t.id;
   const n = await tenta(nucleo.novaThread(loja.projeto, o.id));
-  if (n) {
-    await recarrega();
-    return n.id;
-  }
+  if (!n) return;
+  if (loja.modoNovo !== 'perguntar') await tenta(nucleo.mudarThread(n.id, { modo: loja.modoNovo }));
+  await recarrega();
+  return n.id;
 };
-export const novaConversa = async (oficio: string) => {
-  const n = await tenta(nucleo.novaThread(loja.projeto, oficio));
-  if (n) {
-    await recarrega();
-    await abreThread(n.id);
-  }
-  return n?.id;
+/** Abre a tela vazia; nada e criado ate a pessoa falar. */
+export const novaConversa = async (oficio = '') => {
+  muda('oficioNovo', oficio);
+  await abreThread('');
+  pedeFoco();
 };
-
-export const diz = async (id: string, texto: string) => {
+export const diz = async (id: string, texto: string, anexos: Anexo[] = []) => {
   comVivo(id, (v) => {
     v.vida = 'trabalha';
+    v.desde = Date.now();
   });
   try {
-    await nucleo.dizer(id, texto);
+    // Trecho de codigo ou de pagina vai dentro da mensagem; arquivo vai pelo caminho.
+    const trechos = anexos.filter((a) => a.texto).map((a) => `${a.nome}\n\`\`\`\n${a.texto}\n\`\`\``);
+    await nucleo.dizer(
+      id,
+      [texto, ...trechos].filter(Boolean).join('\n\n'),
+      anexos.filter((a) => a.caminho).map((a) => ({ tipo: '', ...a })),
+    );
     muda('erro', '');
     return true;
   } catch (e) {
@@ -215,13 +298,23 @@ export const diz = async (id: string, texto: string) => {
     return false;
   }
 };
+export const deNovo = async (id: string) => {
+  comVivo(id, (v) => {
+    v.vida = 'trabalha';
+    v.desde = Date.now();
+  });
+  if ((await tenta(nucleo.tentarDeNovo(id).then(() => true))) === undefined)
+    comVivo(id, (v) => {
+      v.vida = '';
+    });
+};
 const vidaDe = (v: Vivo): Vida => (v.permissoes.length || v.perguntas.length ? 'espera' : 'trabalha');
-export const responde = (id: string, p: Evento, sim: boolean) => {
+export const responde = (id: string, p: Evento, sim: boolean, sempre = false) => {
   comVivo(id, (v) => {
     v.permissoes = v.permissoes.filter((x) => x.id !== p.id);
     v.vida = vidaDe(v);
   });
-  void tenta(nucleo.responder(id, p.id!, sim, p.alvo || p.nome || ''));
+  void tenta(nucleo.responder(id, p.id!, sim, p.nome === 'ExitPlanMode' ? 'o plano' : p.alvo || p.nome || '', sempre));
 };
 export const respondePergunta = (id: string, p: Evento, texto: string) => {
   comVivo(id, (v) => {
@@ -267,6 +360,7 @@ export const liga = async () => {
     }),
     ouve('estado', () => void recarrega()),
     ouve('quadro', () => void recarregaQuadro()),
+    ouve('rotinas', () => void recarregaRotinas()),
     ouve<Cartao>('lembrete', (c) => muda('avisos', (a) => [...a.filter((x) => x.id !== c.id), c])),
     ouve<Mexida>('arquivos', mexeu),
     ouve<{ thread: string; evento: Evento }>('evento', ({ thread: t, evento: e }) => {
@@ -286,6 +380,7 @@ export const liga = async () => {
           v.perguntas = v.perguntas.filter((x) => x.id !== e.id);
           if (v.vida === 'espera') v.vida = vidaDe(v);
         } else if (e.tipo === 'acao' || e.tipo === 'comecou') {
+          if (e.tipo === 'comecou' || !v.vida) v.desde = Date.now();
           if (v.vida !== 'espera') v.vida = 'trabalha';
         } else if (e.tipo === 'longe') v.longe = true;
         else if (e.tipo === 'perto') v.longe = false;
@@ -301,32 +396,20 @@ export const liga = async () => {
           v.perguntas = [];
         }
       });
+      if (e.tipo === 'fim' && (loja.thread !== t || loja.tela !== 'projeto' || !document.hasFocus()) && !loja.novas.includes(t)) {
+        muda('novas', (x) => [...x, t]);
+        grava('concat.novas', loja.novas);
+      }
     }),
   ]);
-  await Promise.all([recarrega(), recarregaQuadro()]);
-  if (loja.projeto) {
-    void recarregaGit();
-    void nucleo.vigiar(loja.projeto).catch(() => {});
-  }
+  window.addEventListener('focus', () => loja.thread && vista(loja.thread));
+  await Promise.all([recarrega(), recarregaQuadro(), recarregaRotinas()]);
   muda('pronta', true);
   // Sincroniza status real das contas em segundo plano sem travar a abertura.
   void sincronizarContas();
 };
 
-/** Pede um texto a um agente e espera ele terminar. A conversa fica no projeto, para a pessoa ver de onde veio. */
-const fins = new Map<string, ((erro: string | null) => void)[]>();
-void ouve<{ thread: string; evento: Evento }>('evento', ({ thread, evento: e }) => {
-  if (e.tipo !== 'fim' && e.tipo !== 'semConta' && !(e.tipo === 'caiu' && !e.continua)) return;
-  const f = fins.get(thread);
-  if (!f) return;
-  fins.delete(thread);
-  const erro =
-    e.tipo === 'semConta' ? 'Todas as contas estão no limite' : e.tipo === 'caiu' ? e.motivo || 'O agente fechou' : (e.erro ?? null);
-  setTimeout(() => f.forEach((x) => x(erro)), 60);
-});
-export const esperaFim = (thread: string) =>
-  new Promise<void>((ok, ruim) => fins.set(thread, [...(fins.get(thread) ?? []), (e) => (e ? ruim(new Error(e)) : ok())]));
-export const ultimaFala = async (thread: string) => (await nucleo.historico(thread)).filter((l) => l.de === 'agente').at(-1)?.texto ?? '';
+/** Uma conversa com um agente pelo nome; se ele ainda nao existe, nasce. */
 export const conversaCom = async (nome: string, papel: string, gato: number, titulo?: string): Promise<Thread> => {
   const p = loja.projeto,
     o = loja.estado.oficios.find((x) => x.projeto === p && x.nome.toLowerCase() === nome.toLowerCase());
@@ -335,11 +418,4 @@ export const conversaCom = async (nome: string, papel: string, gato: number, tit
   if (titulo) await nucleo.mudarThread(t.id, { nome: titulo });
   await recarrega();
   return loja.estado.threads.find((x) => x.id === t.id) ?? t;
-};
-export const pedeTexto = async (nome: string, papel: string, gato: number, titulo: string, pedido: string) => {
-  const t = await conversaCom(nome, papel, gato, titulo),
-    f = esperaFim(t.id);
-  if (!(await diz(t.id, pedido))) throw new Error(loja.erro || 'O agente não abriu');
-  await f;
-  return ultimaFala(t.id);
 };

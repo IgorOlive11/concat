@@ -18,5 +18,10 @@ Um bug entra aqui quando podia ter sido evitado. A última coluna é a que impor
 | 012 | 0,125 virava 125 na planilha | "0.125" parecia um número com ponto de milhar | `formula.test`, números escritos dos dois jeitos |
 | 013 | Compilava no Linux e não no Windows | `Specs.tsx` e `specs.ts` na mesma pasta | `nomes.test` |
 | 014 | Trecho do Git recusado e arquivo inteiro marcado como mudado no Windows | O Git guarda LF e a pasta tem CRLF | `git.rs`, teste com `core.autocrlf` ligado, e `diferenca.test` |
+| 015 | Abrir um `.md` reescrevia o arquivo | O editor gravava a própria versão do Markdown ao carregar | `fiel.ts` só troca o trecho mexido e trava o que não voltaria igual |
+| 016 | O vídeo ficava preto enquanto tocava | Cada quadro cancelava a pintura pedida pelo anterior | A pintura pedida não é mais cancelada em `Palco.tsx`. Falta teste |
+| 017 | Escolher um arquivo no Ctrl+P fechava a caixa e não abria nada | A ação lia uma propriedade da caixa depois de fechá-la | Olho. Falta teste no app de verdade |
+| 018 | Planilha do Excel mostrava `#NOME` e gravava isso por cima do número | Função que o Concat não conhece | `formula.test`, e o valor guardado pelo Excel continua valendo |
+| 019 | A conta ativa mudava e a conversa aberta seguia na antiga | A sessão aberta guardava a conta | Conversa parada reabre na conta ativa |
 
 Vieram de projetos anteriores e já nascem barrados por regra: conta refeita a cada leitura (11 s para abrir), imagem com sorteio na geração que nunca ficava guardada, imagem baixada duas vezes, componente desmontado a cada clique e arquivo de nome fixo com um ano de cache.

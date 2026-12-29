@@ -1,9 +1,7 @@
 // Editor de video: palco em cima, linha do tempo embaixo. O arquivo original nunca muda.
-import { createEffect, createMemo, createResource, createSignal, For, Index, onCleanup, onMount, Show } from 'solid-js';
-import { abreArquivo } from '../abas';
+import { createEffect, createMemo, createSignal, For, Index, onCleanup, onMount, Show } from 'solid-js';
 import { falha, loja, muda as mudaLoja } from '../loja';
 import { Botao, BotaoIcone, Divisa, Icone } from '../partes';
-import { pj } from '../ponte';
 import { Barra } from './Barra';
 import { arrumaItem, enderecoMidia, novoId, telaDe, comoBytes, type Cena, type Item } from './cena';
 import { teclaDesfaz, usaDocumento } from './arquivo';
@@ -49,57 +47,30 @@ const metadados = async (projeto: string, src: string, som: boolean) => {
   return r;
 };
 
-function Ver(p: { caminho: string }) {
-  const projeto = loja.projeto;
-  const [src] = createResource(() => enderecoMidia(projeto, p.caminho).catch(() => ''));
-  const edita = async () => {
-    try {
-      const c = p.caminho.replace(/\.\w+$/, '.video.json');
-      if (!(await pj(projeto, 'ler', { caminho: c }).catch(() => null))) {
-        const m = await metadados(projeto, p.caminho, false);
-        const f: Filme = {
-          ...abreFilme(''),
-          w: m.w || 1920,
-          h: m.h || 1080,
-          trilhas: [
-            {
-              id: novoId(),
-              clipes: [
-                {
-                  id: novoId(),
-                  de: 0,
-                  dura: m.dura,
-                  item: arrumaItem({ tipo: 'video', src: p.caminho, nome: pequena(p.caminho), w: m.w || 1920, h: m.h || 1080 }),
-                },
-              ],
-            },
-          ],
-        };
-        await pj(projeto, 'gravar', { caminho: c, texto: escreveJson(f), antes: null });
-      }
-      abreArquivo(c);
-    } catch (e) {
-      falha(e);
-    }
+/** Um video vira o primeiro clipe da montagem. O original nunca muda. */
+const doVideo = async (projeto: string, video: string): Promise<Filme> => {
+  const m = await metadados(projeto, video, false),
+    [w, h] = [m.w || 1920, m.h || 1080];
+  return {
+    ...abreFilme(''),
+    w,
+    h,
+    trilhas: [
+      {
+        id: novoId(),
+        clipes: [{ id: novoId(), de: 0, dura: m.dura, item: arrumaItem({ tipo: 'video', src: video, nome: pequena(video), w, h }) }],
+      },
+    ],
   };
-  return (
-    <section class="editor-v">
-      <div class="barra-ed">
-        <span class="mono cheio">{p.caminho}</span>
-        <span class="folga" />
-        <Botao compacto principal onClick={() => void edita()}>
-          Editar
-        </Botao>
-      </div>
-      <div class="ver-foto">
-        <Show when={src()}>{(u) => <video src={u()} controls />}</Show>
-      </div>
-    </section>
+};
+function Montagem(p: { caminho: string; video?: string }) {
+  const d = usaDocumento<Filme>(
+    p.caminho,
+    abreFilme,
+    escreveJson,
+    p.video ? () => doVideo(loja.projeto, p.video!) : undefined,
+    p.video && pequena(p.video),
   );
-}
-
-function Montagem(p: { caminho: string }) {
-  const d = usaDocumento<Filme>(p.caminho, abreFilme, escreveJson);
   const [agora, poeAgora] = createSignal(0);
   const [toca, poeToca] = createSignal(false);
   const [sel, escolhe] = createSignal<string[]>([]);
@@ -342,11 +313,14 @@ function Montagem(p: { caminho: string }) {
     para = false;
     poeToca(false);
     poeParte(0);
-    void exporta(`${nome}.mp4`, () =>
-      gravaFilme(d.doc()!, d.projeto, poeParte, () => para).catch((e) => {
-        if (String(e).includes('parou')) mudaLoja('aviso', '');
-        throw e;
-      }),
+    void exporta(
+      `${nome}.mp4`,
+      () =>
+        gravaFilme(d.doc()!, d.projeto, poeParte, () => para).catch((e) => {
+          if (String(e).includes('parou')) mudaLoja('aviso', '');
+          throw e;
+        }),
+      p.caminho,
     ).then(() => {
       poeParte(-1);
       if (para) mudaLoja('erro', '');
@@ -374,6 +348,7 @@ function Montagem(p: { caminho: string }) {
           return e?.videoWidth && e.readyState >= 2 ? { fonte: e, w: e.videoWidth, h: e.videoHeight } : null;
         },
         fora,
+        toca() ? [] : sel(),
       );
   });
 
@@ -533,7 +508,7 @@ function Montagem(p: { caminho: string }) {
       when={d.doc()}
       fallback={
         <div class="espera" role="status">
-          Abrindo
+          {d.espera()}
         </div>
       }
     >
@@ -546,11 +521,15 @@ function Montagem(p: { caminho: string }) {
               {
                 nome: 'Este quadro em PNG',
                 faz: () =>
-                  void exporta(`${nome}.png`, async () => {
-                    const t = await telaDe({ ...noPalco(), itens: [] }, d.projeto);
-                    pinta()(t.getContext('2d')!, 1);
-                    return comoBytes(t, 'image/png');
-                  }),
+                  void exporta(
+                    `${nome}.png`,
+                    async () => {
+                      const t = await telaDe({ ...noPalco(), itens: [] }, d.projeto);
+                      pinta()(t.getContext('2d')!, 1);
+                      return comoBytes(t, 'image/png');
+                    },
+                    p.caminho,
+                  ),
               },
             ]}
           >
@@ -642,8 +621,8 @@ function Montagem(p: { caminho: string }) {
             <Divisa nome="Altura da linha do tempo" guarda="l-tempo" padrao={210} min={120} max={520} deitada inverte />
             <div class="tempo-cab">
               <BotaoIcone
-                n={toca() ? 'para' : 'roda'}
-                nome={toca() ? 'Parar' : 'Tocar'}
+                n={toca() ? 'pausa' : 'roda'}
+                nome={toca() ? 'Pausar' : 'Tocar'}
                 disabled={!fim()}
                 onClick={() => poeToca(!toca())}
               />
@@ -739,9 +718,6 @@ function Montagem(p: { caminho: string }) {
   );
 }
 export default function Video(p: { caminho: string }) {
-  return (
-    <Show when={/\.json$/i.test(p.caminho)} fallback={<Ver caminho={p.caminho} />}>
-      <Montagem caminho={p.caminho} />
-    </Show>
-  );
+  const video = /\.json$/i.test(p.caminho) ? undefined : p.caminho;
+  return <Montagem caminho={video ? video.replace(/\.\w+$/, '.video.json') : p.caminho} video={video} />;
 }

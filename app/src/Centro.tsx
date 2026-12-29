@@ -1,46 +1,57 @@
-// O meio da tela: cada aba abre o editor certo para o que ela mostra. Nada pesado carrega antes de ser aberto.
+// O meio da tela: cada aba abre a ferramenta certa para o que ela mostra. Nada pesado carrega antes de ser aberto.
 import { createMemo, lazy, Match, Show, Suspense, Switch } from 'solid-js';
-import { abaAtual } from './abas';
-import Projeto from './Projeto';
+import { mudaAba, sujos, chaveSujo, type Aba } from './abas';
+import { comoAbre, FERRAMENTA, jeitos, lembraComo, recarrega, type Como } from './abrir';
+import { comandos } from './comandos';
+import { projeto, tenta } from './loja';
+import { BotaoIcone, Escolha } from './partes';
+import { abreNoSistema } from './ponte';
 
 const Codigo = lazy(() => import('./codigo/Codigo')),
   Mudanca = lazy(() => import('./codigo/Mudanca')),
   Busca = lazy(() => import('./codigo/Busca')),
   Versoes = lazy(() => import('./Versoes')),
   Pedidos = lazy(() => import('./Pedidos')),
-  Specs = lazy(() => import('./Specs')),
   Provas = lazy(() => import('./Provas')),
   Navegador = lazy(() => import('./Navegador')),
   Banco = lazy(() => import('./Banco')),
-  Publicar = lazy(() => import('./Publicar')),
-  Atende = lazy(() => import('./Atende')),
-  Painel = lazy(() => import('./Painel'));
+  Publicar = lazy(() => import('./Publicar'));
 const Planilha = lazy(() => import('./editores/Planilha')),
   Documento = lazy(() => import('./editores/Documento')),
   Slides = lazy(() => import('./editores/Slides')),
   Imagem = lazy(() => import('./editores/Imagem')),
-  Video = lazy(() => import('./editores/Video'));
-export const tipoDe = (c: string) =>
-  /\.slides\.json$/i.test(c)
-    ? 'slides'
-    : /\.video\.json$|\.(mp4|webm|mov)$/i.test(c)
-      ? 'video'
-      : /\.imagem\.json$|\.(png|jpe?g|webp|gif|bmp)$/i.test(c)
-        ? 'imagem'
-        : /\.(csv|tsv|xlsx)$/i.test(c)
-          ? 'planilha'
-          : /\.(docx|md)$/i.test(c)
-            ? 'documento'
-            : 'codigo';
-export default function Centro() {
-  const a = abaAtual,
-    t = createMemo(() => {
-      const x = a();
-      return !x ? '' : x.tipo === 'arquivo' ? (x.lado === 'texto' ? 'codigo' : tipoDe(x.caminho!)) : x.tipo;
-    }),
-    c = createMemo(() => a()?.caminho ?? '');
+  Video = lazy(() => import('./editores/Video')),
+  Ver = lazy(() => import('./editores/Ver'));
+
+/** Troca a ferramenta do arquivo aberto. O que ainda nao foi gravado e gravado antes, para as duas verem o mesmo. */
+export const abreCom = async (a: Aba, como: Como) => {
+  if (como === 'outro') return abreNoSistema(`${projeto()!.pasta}/${a.caminho}`);
+  if (sujos[chaveSujo(a.caminho!)]) comandos.salvar?.();
+  lembraComo(a.caminho!, como);
+  mudaAba(a.id, { como, lado: undefined });
+};
+export default function Centro(p: { aba: Aba }) {
+  const t = createMemo(() => (p.aba.tipo === 'arquivo' ? comoAbre(p.aba) : p.aba.tipo)),
+    c = createMemo(() => p.aba.caminho ?? ''),
+    v = createMemo(() => (p.aba.tipo === 'arquivo' ? jeitos(c()) : [])),
+    e = (n: string) => t() === n && c();
   return (
-    <Show when={a()} fallback={<Projeto />}>
+    <>
+      <Show when={p.aba.tipo === 'arquivo' && v().length > 1}>
+        <div class="abre-com">
+          <span class="mono fraco cheio">{c()}</span>
+          <Escolha
+            nome="Abrir com"
+            opcoes={v().map((x) => [x, FERRAMENTA[x][0]] as const)}
+            valor={t() as Como}
+            muda={(x) => void abreCom(p.aba, x)}
+          />
+          <Show when={t() === 'pagina'}>
+            <BotaoIcone n="recarrega" nome="Recarregar" onClick={() => recarrega((n) => n + 1)} />
+            <BotaoIcone n="externo" nome="Abrir no navegador" onClick={() => void tenta(abreNoSistema(`${projeto()!.pasta}/${c()}`))} />
+          </Show>
+        </div>
+      </Show>
       <Suspense
         fallback={
           <div class="espera" role="status">
@@ -50,10 +61,10 @@ export default function Centro() {
       >
         <Switch>
           <Match when={t() === 'codigo'}>
-            <Codigo caminho={c()} linha={a()!.linha} />
+            <Codigo caminho={c()} linha={p.aba.linha} />
           </Match>
           <Match when={t() === 'mudanca'}>
-            <Mudanca aba={a()!} />
+            <Mudanca aba={p.aba} />
           </Match>
           <Match when={t() === 'busca'}>
             <Busca />
@@ -63,9 +74,6 @@ export default function Centro() {
           </Match>
           <Match when={t() === 'pedidos'}>
             <Pedidos />
-          </Match>
-          <Match when={t() === 'specs'}>
-            <Specs />
           </Match>
           <Match when={t() === 'provas'}>
             <Provas />
@@ -79,29 +87,26 @@ export default function Centro() {
           <Match when={t() === 'publicar'}>
             <Publicar />
           </Match>
-          <Match when={t() === 'atende'}>
-            <Atende />
-          </Match>
-          <Match when={t() === 'painel'}>
-            <Painel />
-          </Match>
-          <Match when={t() === 'planilha' && c()} keyed>
+          <Match when={e('planilha')} keyed>
             {(x) => <Planilha caminho={x} />}
           </Match>
-          <Match when={t() === 'documento' && c()} keyed>
+          <Match when={e('documento')} keyed>
             {(x) => <Documento caminho={x} />}
           </Match>
-          <Match when={t() === 'slides' && c()} keyed>
+          <Match when={e('slides')} keyed>
             {(x) => <Slides caminho={x} />}
           </Match>
-          <Match when={t() === 'imagem' && c()} keyed>
+          <Match when={e('imagem')} keyed>
             {(x) => <Imagem caminho={x} />}
           </Match>
-          <Match when={t() === 'video' && c()} keyed>
+          <Match when={e('video')} keyed>
             {(x) => <Video caminho={x} />}
+          </Match>
+          <Match when={['pagina', 'foto', 'tocar', 'som', 'pdf', 'fonte', 'modelo', 'outro'].includes(t()) && c()} keyed>
+            {(x) => <Ver caminho={x} como={t() as Como} />}
           </Match>
         </Switch>
       </Suspense>
-    </Show>
+    </>
   );
 }

@@ -1,5 +1,6 @@
 // Editor de texto rico para Markdown e Word. O Markdown continua limpo, para o Git e os agentes lerem.
-import { Editor } from '@tiptap/core';
+import { Editor, Extension } from '@tiptap/core';
+import { Plugin } from '@tiptap/pm/state';
 import Image from '@tiptap/extension-image';
 import Placeholder from '@tiptap/extension-placeholder';
 import { TableKit } from '@tiptap/extension-table';
@@ -10,13 +11,14 @@ import StarterKit from '@tiptap/starter-kit';
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js';
 import { abre as abreAba, abreArquivo, chaveSujo, marcaSujo } from '../abas';
 import { comandos } from '../comandos';
-import { falha, loja, mexida, tenta } from '../loja';
+import { falha, loja, mexida, muda, tenta } from '../loja';
 import { Botao, BotaoIcone, Menu, pergunta, type NomeIcone } from '../partes';
 import { abreFora, fazPdf, pj } from '../ponte';
 import { Barra } from './Barra';
 import { deBase64, endereco, guardaMidia, paraBase64 } from './cena';
 import type { Foto, No } from './docx';
 import { escapaHtml, exporta, fontesCss, semFim } from './exporta';
+import { Fiel } from './fiel';
 import { Escolhe } from './Imagem';
 
 const pastaDe = (c: string) => c.split('/').slice(0, -1);
@@ -38,22 +40,13 @@ const relativo = (doc: string, alvo: string) => {
   return [...de.map(() => '..'), ...a].map(encodeURIComponent).join('/').replaceAll('%2E%2E', '..');
 };
 const solta = (src: string) => /^(https?|data|blob):/.test(src);
-/** So as palavras: serve para saber se a ida e volta perdeu alguma coisa. */
-const palavras = (t: string) =>
-  (
-    t
-      .replace(/<!--[\s\S]*?-->/g, ' x-comentario ')
-      .normalize('NFD')
-      .match(/[\p{L}\p{N}]+/gu) ?? []
-  )
-    .sort()
-    .join(' ');
 const separaTopo = (t: string): [string, string] => {
   const m = t.match(/^\ufeff?---\r?\n[\s\S]*?\r?\n---\r?\n(\r?\n)?/);
   return m ? [m[0], t.slice(m[0].length)] : ['', t];
 };
 
-const extensoes = (caminho: string, projeto: string) => [
+const extensoes = (caminho: string, projeto: string, guarda: Extension) => [
+  guarda,
   StarterKit.configure({ link: { openOnClick: false, autolink: true }, underline: false }),
   Image.extend({
     addNodeView() {
@@ -92,10 +85,35 @@ export default function Documento(p: { caminho: string }) {
   let calado = false;
   let fila = Promise.resolve();
 
-  const texto = (e: Editor) => `${topo}${e.getMarkdown().replace(/\n*$/, '\n')}`.replace(/\r?\n/g, quebra);
+  /** Abrir nunca grava. So conta como mudanca o que a pessoa fez aqui. */
+  let gravado = '';
+  const fiel = new Fiel();
+  const texto = (e: Editor) => `${topo}${fiel.texto(e)}`.replace(/\r?\n/g, quebra);
+  const guarda = Extension.create({
+    name: 'guarda',
+    addProseMirrorPlugins: () => [
+      new Plugin({
+        filterTransaction: (tr) => {
+          if (calado || word || !tr.docChanged || fiel.cabe(tr.doc)) return true;
+          muda('aviso', 'Este trecho só muda no código.');
+          return false;
+        },
+      }),
+    ],
+  });
+  const casa = (e: Editor, conteudo: string) => {
+    if (word) return;
+    // Sem mudar nada, o texto tem que sair igual ao do disco. Se nao sai, aqui so se le.
+    const bom = fiel.liga(e, conteudo.replace(/\r\n/g, '\n')) && texto(e) === topo + conteudo;
+    poeSoTexto(!bom);
+    e.setEditable(bom);
+    if (bom) gravado = texto(e);
+  };
   const poe = (e: Editor, conteudo: string, tipo: 'markdown' | 'html') => {
     calado = true;
-    e.commands.setContent(conteudo, { contentType: tipo, emitUpdate: false });
+    if (word)
+      e.chain().setMeta('addToHistory', false).setContent(conteudo, { contentType: tipo, emitUpdate: false }).setTextSelection(1).run();
+    else casa(e, conteudo);
     calado = false;
     avisa(0);
   };
@@ -121,8 +139,10 @@ export default function Documento(p: { caminho: string }) {
     const e = ed();
     if (!e || word) return;
     const t = texto(e);
+    if (soTexto() || t === gravado) return marcaSujo(chave, false);
     try {
       versao = await pj(projeto, 'gravar', { caminho: p.caminho, texto: t, antes: versao });
+      gravado = t;
     } catch (x) {
       if (!/mudou no disco/.test(String(x))) return falha(x);
       if (
@@ -138,6 +158,7 @@ export default function Documento(p: { caminho: string }) {
       }
       try {
         versao = await pj(projeto, 'gravar', { caminho: p.caminho, texto: t, antes: null });
+        gravado = t;
       } catch (y) {
         return falha(y);
       }
@@ -151,7 +172,8 @@ export default function Documento(p: { caminho: string }) {
   };
   const mudou = () => {
     avisa(0);
-    if (calado) return;
+    const e = ed();
+    if (calado || !e || soTexto() || (!word && texto(e) === gravado)) return;
     marcaSujo(chave, true);
     if (word) return;
     clearTimeout(relogio);
@@ -216,7 +238,7 @@ export default function Documento(p: { caminho: string }) {
     if (!c) return;
     const e = new Editor({
       element: alvo,
-      extensions: extensoes(p.caminho, projeto),
+      extensions: extensoes(p.caminho, projeto, guarda),
       content: c.t,
       contentType: c.tipo,
       onUpdate: mudou,
@@ -235,11 +257,7 @@ export default function Documento(p: { caminho: string }) {
         },
       },
     });
-    // Se ida e volta perdem alguma palavra (HTML solto, comentario), editar aqui estragaria o arquivo.
-    if (!word && palavras(e.getMarkdown()) !== palavras(c.t)) {
-      poeSoTexto(true);
-      e.setEditable(false);
-    }
+    casa(e, c.t);
     poeEd(e);
   };
   const recebe = (f: File[]) => {
@@ -326,7 +344,7 @@ export default function Documento(p: { caminho: string }) {
     if (u === null) return;
     if (/^(https?:|mailto:|[\w./#-]+$)/.test(u) && u !== 'https://') c().extendMarkRange('link').setLink({ href: u }).run();
   };
-  const comoTexto = () => abreAba({ tipo: 'arquivo', nome: p.caminho.split('/').at(-1)!, caminho: p.caminho, lado: 'texto' });
+  const comoTexto = () => abreAba({ tipo: 'arquivo', nome: p.caminho.split('/').at(-1)!, caminho: p.caminho, como: 'codigo' });
   return (
     <section class="editor-v">
       <Barra
@@ -346,11 +364,13 @@ export default function Documento(p: { caminho: string }) {
               }
             : undefined
         }
-        mais={word ? [] : [{ nome: 'Abrir como texto', faz: comoTexto }]}
         exporta={[
-          { nome: 'Word', faz: () => void exporta(`${nome}.docx`, docx) },
-          { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, pdf) },
-          word && { nome: 'Markdown', faz: () => void exporta(`${nome}.md`, async () => new TextEncoder().encode(ed()!.getMarkdown())) },
+          { nome: 'Word', faz: () => void exporta(`${nome}.docx`, docx, p.caminho) },
+          { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, pdf, p.caminho) },
+          word && {
+            nome: 'Markdown',
+            faz: () => void exporta(`${nome}.md`, async () => new TextEncoder().encode(texto(ed()!)), p.caminho),
+          },
         ]}
       >
         <Show when={ed() && !soTexto()}>

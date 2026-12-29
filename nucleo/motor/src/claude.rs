@@ -1,7 +1,28 @@
 //! Claude Code em `stream-json`. As permissoes chegam por `control_request`.
-use crate::{Evento, Mudanca, Passo, Pedido, Protocolo, alvo, texto};
+use crate::{Anexo, Evento, Janela, Modo, Mudanca, Passo, Pedido, Protocolo, Uso, alvo, texto};
 use serde_json::{Value, json};
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    time::{Duration, Instant},
+};
+
+const fn nome_do_modo(m: Modo) -> &'static str {
+    match m {
+        Modo::Perguntar => "default",
+        Modo::Edicoes => "acceptEdits",
+        Modo::Planejar => "plan",
+        Modo::Automatico => "auto",
+    }
+}
+fn modo_de(n: &str) -> Option<Modo> {
+    Some(match n {
+        "default" | "manual" => Modo::Perguntar,
+        "acceptEdits" => Modo::Edicoes,
+        "plan" => Modo::Planejar,
+        "auto" => Modo::Automatico,
+        _ => return None,
+    })
+}
 
 pub fn argumentos(p: &Pedido) -> Vec<String> {
     let mut a: Vec<String> = [
@@ -15,7 +36,7 @@ pub fn argumentos(p: &Pedido) -> Vec<String> {
         "--permission-prompt-tool",
         "stdio",
         "--permission-mode",
-        if p.solto { "acceptEdits" } else { "default" },
+        nome_do_modo(p.modo),
     ]
     .map(String::from)
     .to_vec();
@@ -26,12 +47,16 @@ pub fn argumentos(p: &Pedido) -> Vec<String> {
             f.guarda.to_string_lossy().into(),
             "--allowedTools".into(),
             "mcp__concat".into(),
+            // Quem pergunta e a ferramenta do Concat, que aparece na conversa.
+            "--disallowedTools".into(),
+            "AskUserQuestion".into(),
         ]);
     }
     for (k, v) in [
         ("--model", &p.modelo),
         ("--resume", &p.retomar),
         ("--append-system-prompt", &p.papel),
+        ("--add-dir", &p.anexos),
     ] {
         if let Some(v) = v {
             a.push(k.into());
@@ -44,9 +69,12 @@ pub fn argumentos(p: &Pedido) -> Vec<String> {
 #[derive(Default)]
 pub struct Claude {
     atual: String,
-    pedidos: HashMap<String, Value>,
+    pedidos: HashMap<String, (Value, Value)>,
     contador: u32,
     avisou: bool,
+    /// Aviso que o proprio Claude Code escreveu no lugar da resposta, em ingles.
+    aviso: String,
+    mediu: Option<Instant>,
 }
 
 impl Protocolo for Claude {
@@ -60,10 +88,25 @@ impl Protocolo for Claude {
             return Passo::default();
         }
         match l["type"].as_str().unwrap_or_default() {
-            "system" if l["subtype"] == "init" => vec![Evento::Pronto {
-                sessao: texto(l, "/session_id"),
-            }]
-            .into(),
+            "system" if l["subtype"] == "init" => {
+                let mut e = vec![Evento::Pronto {
+                    sessao: texto(l, "/session_id"),
+                }];
+                e.extend(modo_de(&texto(l, "/permissionMode")).map(|modo| Evento::Modo { modo }));
+                e.into()
+            }
+            "control_response" => {
+                let r = &l["response"]["response"];
+                match texto(l, "/response/request_id").split('-').next() {
+                    Some("uso") if l["response"]["subtype"] == "success" => vec![Evento::Janelas(uso_de(r))].into(),
+                    Some("modo") => modo_de(&texto(r, "/mode"))
+                        .map(|modo| Evento::Modo { modo })
+                        .into_iter()
+                        .collect::<Vec<_>>()
+                        .into(),
+                    _ => Passo::default(),
+                }
+            }
             "stream_event" => match l.pointer("/event/type").and_then(Value::as_str) {
                 Some("message_start") => {
                     self.atual = texto(l, "/event/message/id");
@@ -79,6 +122,10 @@ impl Protocolo for Claude {
             "assistant" => {
                 let id = texto(l, "/message/id");
                 let mut e = vec![];
+                if l.pointer("/message/model").is_some_and(|m| m == "<synthetic>") {
+                    self.aviso = texto(l, "/message/content/0/text");
+                    return Passo::default();
+                }
                 for b in l.pointer("/message/content").and_then(Value::as_array).into_iter().flatten() {
                     match b["type"].as_str() {
                         Some("text") => e.push(Evento::Mensagem {
@@ -127,23 +174,66 @@ impl Protocolo for Claude {
             "result" => {
                 let ruim = l["is_error"] == true;
                 let limite = std::mem::take(&mut self.avisou);
+                let aviso = std::mem::take(&mut self.aviso);
+                let mut eventos = vec![];
                 let erro = (ruim && !limite).then(|| {
                     let r = texto(l, "/result");
-                    if r.is_empty() { texto(l, "/subtype") } else { r }
+                    let r = [r, aviso.clone(), texto(l, "/subtype")]
+                        .into_iter()
+                        .find(|x| !x.is_empty())
+                        .unwrap_or_default();
+                    let (t, sem_plano) = em_portugues(&r);
+                    if sem_plano {
+                        eventos.push(Evento::SemPlano);
+                    }
+                    t
                 });
-                vec![Evento::Fim { erro }].into()
+                if erro.is_none() && !limite && !aviso.is_empty() && aviso != "No response requested." {
+                    eventos.push(Evento::Mensagem {
+                        id: "aviso".into(),
+                        texto: aviso,
+                    });
+                }
+                eventos.push(Evento::Fim { erro });
+                // A barra de uso acompanha o trabalho sem perguntar a cada instante.
+                let mandar = if self.mediu.is_none_or(|q| q.elapsed() > Duration::from_secs(60)) {
+                    self.mediu = Some(Instant::now());
+                    self.contador += 1;
+                    vec![pede_uso(&format!("uso-{}", self.contador))]
+                } else {
+                    vec![]
+                };
+                Passo { eventos, mandar }
             }
             _ => Passo::default(),
         }
     }
 
-    fn dizer(&mut self, t: &str) -> Vec<Value> {
-        vec![json!({ "type": "user", "message": { "role": "user", "content": [{ "type": "text", "text": t }] } })]
+    fn dizer(&mut self, t: &str, anexos: &[Anexo]) -> Vec<Value> {
+        let mut c: Vec<Value> = anexos
+            .iter()
+            .filter_map(|a| {
+                let d = a.dados.as_ref()?;
+                Some(json!({ "type": "image", "source": { "type": "base64", "media_type": a.tipo, "data": d } }))
+            })
+            .collect();
+        c.push(json!({ "type": "text", "text": t }));
+        vec![json!({ "type": "user", "message": { "role": "user", "content": c } })]
+    }
+    fn mudar_modo(&mut self, m: Modo) -> Option<Vec<Value>> {
+        self.contador += 1;
+        Some(vec![
+            json!({ "type": "control_request", "request_id": format!("modo-{}", self.contador), "request": { "subtype": "set_permission_mode", "mode": nome_do_modo(m) } }),
+        ])
     }
 
-    fn responder(&mut self, id: &str, sim: bool) -> Vec<Value> {
-        let Some(entrada) = self.pedidos.remove(id) else { return vec![] };
-        let r = if sim {
+    fn responder(&mut self, id: &str, sim: bool, sempre: bool) -> Vec<Value> {
+        let Some((entrada, regras)) = self.pedidos.remove(id) else {
+            return vec![];
+        };
+        let r = if sim && sempre {
+            json!({ "behavior": "allow", "updatedInput": entrada, "updatedPermissions": regras })
+        } else if sim {
             json!({ "behavior": "allow", "updatedInput": entrada })
         } else {
             json!({ "behavior": "deny", "message": "A pessoa recusou." })
@@ -177,16 +267,109 @@ impl Claude {
                 ],
             };
         }
-        self.pedidos.insert(id.clone(), r["input"].clone());
+        // A regra vale so ate a conversa fechar: nada fica escrito nas configuracoes da pessoa.
+        let regras: Vec<Value> = r["permission_suggestions"]
+            .as_array()
+            .filter(|_| r["suppress_always_allow_rule"] != true)
+            .into_iter()
+            .flatten()
+            .filter(|s| s["type"] == "addRules" || s["type"] == "addDirectories")
+            .cloned()
+            .map(|mut s| {
+                s["destination"] = json!("session");
+                s
+            })
+            .collect();
+        let sempre = !regras.is_empty();
+        self.pedidos.insert(id.clone(), (r["input"].clone(), regras.into()));
         vec![Evento::Permissao {
             id,
             nome: texto(r, "/tool_name"),
-            alvo: alvo(&r["input"]),
-            motivo: texto(r, "/decision_reason"),
+            // O plano inteiro, para a pessoa ler antes de aprovar.
+            alvo: r["input"]["plan"].as_str().map_or_else(|| alvo(&r["input"]), String::from),
+            motivo: match r["decision_reason_type"].as_str() {
+                Some("workingDir") => "Fica fora da pasta do projeto",
+                Some("sandboxOverride") => "Precisa sair da área isolada",
+                Some("safetyCheck") => "Mexe num lugar protegido",
+                Some("classifier") => "Pareceu arriscado para fazer sozinho",
+                Some("hook") => "Uma regra do projeto pediu para confirmar",
+                _ => "",
+            }
+            .into(),
             mudancas: mudancas(&r["input"]),
+            sempre,
         }]
         .into()
     }
+}
+/// O uso do plano, pelo mesmo caminho do `/usage`. O token nunca passa por aqui.
+pub(crate) fn pede_uso(id: &str) -> Value {
+    json!({ "type": "control_request", "request_id": id, "request": { "subtype": "get_usage", "skip_behaviors": true } })
+}
+pub(crate) fn uso_de(r: &Value) -> Uso {
+    let l = &r["rate_limits"];
+    let mut janelas: Vec<Janela> = [
+        ("five_hour", "5 horas"),
+        ("seven_day", "Semana"),
+        ("seven_day_opus", "Semana, Opus"),
+        ("seven_day_sonnet", "Semana, Sonnet"),
+    ]
+    .into_iter()
+    .filter_map(|(k, nome)| {
+        Some(Janela {
+            nome: nome.into(),
+            usado: l[k]["utilization"].as_f64()?.round().clamp(0.0, 100.0) as u8,
+            volta: hora(&l[k]["resets_at"]),
+        })
+    })
+    .collect();
+    janelas.dedup_by(|a, b| a.nome == b.nome);
+    Uso {
+        plano: r["subscription_type"].as_str().map(String::from),
+        janelas,
+    }
+}
+fn hora(v: &Value) -> Option<i64> {
+    chrono::DateTime::parse_from_rfc3339(v.as_str()?).ok().map(|d| d.timestamp())
+}
+/// Os avisos que o Claude Code escreve em ingles. O segundo valor diz se a conta nao tem plano.
+fn em_portugues(t: &str) -> (String, bool) {
+    let b = t.to_lowercase();
+    let tem = |v: &[&str]| v.iter().any(|x| b.contains(x));
+    if tem(&[
+        "does not have access to claude",
+        "subscription",
+        "disabled organization",
+        "no active plan",
+    ]) {
+        return (
+            "Esta conta não tem um plano que sirva para o Claude Code. Escolha outra conta.".into(),
+            true,
+        );
+    }
+    let r = if tem(&["/login", "oauth token", "invalid api key", "authentication_error", "401"]) {
+        "O login desta conta venceu. Entre de novo em Contas."
+    } else if tem(&["overloaded", "529"]) {
+        "O Claude está sobrecarregado agora. Tente de novo em instantes."
+    } else if tem(&[
+        "connection error",
+        "enotfound",
+        "econnrefused",
+        "etimedout",
+        "fetch failed",
+        "network",
+    ]) {
+        "Sem conexão com o Claude. Confira a internet e tente de novo."
+    } else if tem(&["prompt is too long", "context window"]) {
+        "A conversa ficou longa demais. Comece uma nova para seguir."
+    } else if tem(&["error_during_execution"]) {
+        "Parou no meio do trabalho."
+    } else if tem(&["error_max_turns"]) {
+        "Chegou ao máximo de passos de uma vez."
+    } else {
+        t
+    };
+    (r.into(), false)
 }
 fn mudancas(e: &Value) -> Vec<Mudanca> {
     let arquivo = texto(e, "/file_path");
@@ -263,9 +446,48 @@ mod testes {
         assert!(
             matches!(&ev(&mut c, json!({"type":"control_request","request_id":"r1","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"rm x","timeout":5}}}))[..], [Evento::Permissao { alvo, .. }] if alvo == "rm x")
         );
-        let r = c.responder("r1", true);
+        let r = c.responder("r1", true, false);
         assert_eq!(r[0]["response"]["response"]["updatedInput"]["timeout"], 5);
-        assert!(c.responder("r1", true).is_empty(), "uma resposta so por pedido");
+        assert!(c.responder("r1", true, false).is_empty(), "uma resposta so por pedido");
+    }
+    #[test]
+    fn sempre_vale_so_nesta_conversa() {
+        let mut c = Claude::default();
+        let e = ev(
+            &mut c,
+            json!({"type":"control_request","request_id":"r","request":{"subtype":"can_use_tool","tool_name":"Bash","decision_reason":"This command requires approval","input":{"command":"npm test"},"permission_suggestions":[{"type":"addRules","destination":"localSettings","behavior":"allow","rules":[]},{"type":"setMode","mode":"acceptEdits","destination":"session"}]}}),
+        );
+        assert!(
+            matches!(&e[0], Evento::Permissao { sempre: true, motivo, .. } if motivo.is_empty()),
+            "motivo em ingles nao aparece"
+        );
+        let r = &c.responder("r", true, true)[0]["response"]["response"]["updatedPermissions"];
+        assert_eq!((r.as_array().unwrap().len(), &r[0]["destination"]), (1, &json!("session")));
+    }
+    #[test]
+    fn aviso_em_ingles_vira_um_so_em_portugues() {
+        let mut c = Claude::default();
+        assert!(ev(&mut c, json!({"type":"assistant","message":{"id":"x","model":"<synthetic>","content":[{"type":"text","text":"Your account does not have access to Claude Code."}]}})).is_empty());
+        let e = ev(
+            &mut c,
+            json!({"type":"result","is_error":true,"result":"Your account does not have access to Claude Code."}),
+        );
+        assert_eq!(e[0], Evento::SemPlano);
+        assert!(matches!(&e[1], Evento::Fim { erro: Some(t) } if t.starts_with("Esta conta")));
+    }
+    #[test]
+    fn le_o_uso_do_plano() {
+        let u = uso_de(
+            &json!({"subscription_type":"max","rate_limits":{"five_hour":{"utilization":42.4,"resets_at":"2026-01-01T00:00:00+00:00"},"seven_day":{"utilization":null,"resets_at":null}}}),
+        );
+        assert_eq!(
+            u.janelas,
+            [Janela {
+                nome: "5 horas".into(),
+                usado: 42,
+                volta: Some(1_767_225_600)
+            }]
+        );
     }
     #[test]
     fn mostra_o_que_vai_mudar_antes() {

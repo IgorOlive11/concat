@@ -37,6 +37,9 @@ pub struct Cartao {
     /// Conversa que cuida desta tarefa.
     #[serde(default)]
     pub thread: Option<String>,
+    /// Projeto a que ela pertence.
+    #[serde(default)]
+    pub projeto: Option<String>,
     /// Quando avisar, em segundos desde 1970. Some depois de avisar.
     #[serde(default)]
     pub avisar: Option<i64>,
@@ -112,6 +115,7 @@ impl Quadro {
                 etiquetas: r.etiquetas,
                 nota: String::new(),
                 thread: thread.clone(),
+                projeto: None,
                 avisar: quando(r.prazo, r.hora).filter(|q| *q > agora.timestamp()),
             };
             self.cartoes.push(k.clone());

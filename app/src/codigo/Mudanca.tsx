@@ -5,6 +5,7 @@ import { falha, loja, mexida, recarregaGit, responde, tenta, vivo } from '../loj
 import { pj, type MudancaAgente } from '../ponte';
 import { Botao, Escolha } from '../partes';
 import { aplica, semCr } from './diferenca';
+import { citavel } from './citar';
 import { monaco, OPCOES } from './monaco';
 
 /** Como o arquivo fica se a pessoa aceitar. */
@@ -100,7 +101,9 @@ export default function Mudanca(p: { aba: Aba }) {
       hideUnchangedRegions: { enabled: true },
       renderOverviewRuler: false,
     });
+    const larga = citavel(ed.getModifiedEditor(), () => p.aba.caminho!, true);
     onCleanup(() => {
+      larga();
       const m = ed.getModel();
       ed.dispose();
       m?.original.dispose();

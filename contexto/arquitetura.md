@@ -6,10 +6,11 @@
 | Telas | SolidJS, TypeScript e Vite |
 | Núcleo | Rust |
 | Agentes | Claude Code, Codex, Gemini CLI, Antigravity e OpenCode oficiais, instalados na máquina da pessoa |
-| Dados | Arquivos na máquina. Quadro, conversas e contas ficam na pasta de dados do app; especificações e painel, na pasta do projeto (`.concat/`) |
+| Dados | Arquivos na máquina. Quadro, conversas, contas, agendados e a memória do agente geral ficam na pasta de dados do app; especificações, na pasta do projeto (`.concat/`) |
 | Terminal | xterm.js na tela, portable-pty no núcleo |
 | Git e GitHub | git e gh da pessoa |
 | Editores | Monaco (código) e Tiptap (texto). Planilha, slides, imagem e vídeo são nossos, em `app/src/editores/` |
+| Ver | pdf.js (PDF) e three.js (modelo 3D). Página, foto, som e fonte são do próprio WebView |
 | Exportar | DOCX, XLSX e PPTX escritos aqui com fflate, MP4 com WebCodecs e Mediabunny, PDF pelo Chrome ou Edge da máquina |
 | Navegador do agente | Chrome ou Edge sem janela, pelo protocolo de depuração |
 | Fundos | Paper Shaders |
@@ -35,6 +36,9 @@ agente ── MCP (stdio) ── concat --ferramentas ── TCP local com senha
 - **Sem chave de API.** O núcleo tira do ambiente as variáveis que fariam o Claude cobrar por uso.
 - **A tela não guarda verdade.** Ela mostra o que o núcleo diz. Fechar e abrir volta ao mesmo lugar.
 - **Editor carrega só quando abre.**
+- **Abrir não é mudar.** Documento e planilha só gravam o pedaço que a pessoa mexeu. Se um Markdown não voltaria igual, aquele trecho fica travado no editor de documento e muda no de código. Editor de foto e de vídeo só cria arquivo na primeira mudança.
+- **A conta que o Concat não sabe fazer mostra o valor que o Excel deixou** e não é regravada com erro.
+- **Quem estava trabalhando quando o app fechou diz isso** ao abrir, e a pessoa manda continuar.
 - **Todo agente trabalha com permissão.** O que ele quer fazer aparece na tela e espera, menos o que a pessoa já liberou.
 - **Um lugar, dois endereços.** `Lugar` é uma pasta daqui ou de uma VPS. Quem chama arquivos, Git ou testes não sabe a diferença. A VPS usa a chave SSH da pessoa, por uma conexão só.
 - **Na VPS o agente não depende da tela.** Ele roda solto, escreve em `~/.concat/conversas/<id>` e a tela lê de onde parou. Fechar o Concat não para o trabalho.

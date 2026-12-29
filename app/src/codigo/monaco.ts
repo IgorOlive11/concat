@@ -41,12 +41,27 @@ for (const d of [ts.typescriptDefaults, ts.javascriptDefaults]) {
     resolveJsonModule: true,
     skipLibCheck: true,
   });
-  // O Concat nao le os tipos de node_modules: calar o que so falta por isso evita erro falso.
-  d.setDiagnosticsOptions({
-    diagnosticCodesToIgnore: [2307, 2792, 2580, 2591, 2503, 2688, 2882, 7016, 7026, 2875, 17004, 7006, 7031, 2304],
-  });
+  // Sem os tipos de node_modules, quase todo erro de tipo aqui seria falso: so o de escrita aparece.
+  d.setDiagnosticsOptions({ noSemanticValidation: true, noSuggestionDiagnostics: true });
   d.setEagerModelSync(true);
 }
+const idiomas = monaco as unknown as Record<
+  string,
+  Record<string, { setDiagnosticsOptions(o: object): void; setOptions(o: object): void }> | undefined
+>;
+const outros = monaco.languages as unknown as typeof idiomas;
+// Configuracao com comentario e virgula sobrando e comum, e regra nova de CSS tambem.
+(idiomas.json ?? outros.json)?.jsonDefaults?.setDiagnosticsOptions({
+  validate: true,
+  allowComments: true,
+  trailingCommas: 'ignore',
+  schemaValidation: 'ignore',
+});
+for (const d of ['cssDefaults', 'scssDefaults', 'lessDefaults'])
+  (idiomas.css ?? outros.css)?.[d]?.setOptions({
+    validate: true,
+    lint: { unknownAtRules: 'ignore', unknownProperties: 'ignore', vendorPrefix: 'ignore' },
+  });
 createRoot(() =>
   createEffect(() => {
     const t = tema(),

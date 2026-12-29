@@ -1,22 +1,36 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { contaAtiva, contaLimitada, loja, recarrega, rotuloConta, rotuloCurtoConta, sincronizarContas, tenta } from './loja';
 import { AGENTES, INSTALAR_AGENTE, NOME_AGENTE, nucleo, type Agente, type Conta } from './ponte';
-import { Botao, horaCurta, IconeAgente, Interruptor } from './partes';
+import { Botao, horaCurta, IconeAgente, Interruptor, Menu } from './partes';
+import { Janelas } from './UsoPopover';
 
+/** Cada janela do plano com a sua barra: a de 5 horas, a da semana. */
 function BarraUso(p: { conta: Conta }) {
-  const lim = () => contaLimitada(p.conta);
+  const lim = () => contaLimitada(p.conta) && !p.conta.janelas?.length;
   return (
-    <Show when={p.conta.conectada} fallback={<span class="fraco">Não conectado</span>}>
+    <Show
+      when={p.conta.conectada && !p.conta.sem_plano}
+      fallback={
+        <span classList={{ quente: p.conta.conectada, fraco: !p.conta.conectada }}>{p.conta.conectada ? 'Sem plano' : 'Sem login'}</span>
+      }
+    >
       <Show
         when={lim()}
         fallback={
-          <Show when={p.conta.usado !== null} fallback={<span class="fraco">Uso indisponível</span>}>
-            <div class="metrica">
-              <span class="uso" aria-hidden="true">
-                <span style={{ width: `${p.conta.usado}%` }} />
-              </span>
-              <span class="num">{p.conta.usado}% usado</span>
-            </div>
+          <Show
+            when={p.conta.janelas?.length}
+            fallback={
+              <Show when={p.conta.usado !== null}>
+                <div class="metrica">
+                  <span class="uso" aria-hidden="true">
+                    <span style={{ width: `${p.conta.usado}%` }} />
+                  </span>
+                  <span class="num">{p.conta.usado}% usado</span>
+                </div>
+              </Show>
+            }
+          >
+            <Janelas v={p.conta.janelas!} />
           </Show>
         }
       >
@@ -35,7 +49,6 @@ function BarraUso(p: { conta: Conta }) {
 export default function Contas() {
   const [abertos, mudaAbertos] = createSignal<Record<string, boolean>>({ claude: true, antigravity: true, gemini: true });
   const [ocupado, poeOcupado] = createSignal<string>('');
-  const [menuConta, abreMenuConta] = createSignal<string>('');
   const [editando, poeEditando] = createSignal<{ id: string; nome: string } | null>(null);
 
   const alterna = (a: Agente) => mudaAbertos((x) => ({ ...x, [a]: !x[a] }));
@@ -51,7 +64,6 @@ export default function Contas() {
 
   const conectar = async (c: Conta) => {
     if (ocupado()) return;
-    abreMenuConta('');
     // Estes dois fazem perguntas antes de abrir o navegador: o login acontece no terminal do Concat.
     if (c.agente === 'opencode' || c.agente === 'gemini')
       return void (await import('./Terminal')).entraNoTerminal(c.agente, c.padrao ? null : c.id);
@@ -76,7 +88,6 @@ export default function Contas() {
   };
 
   const remover = async (c: Conta) => {
-    abreMenuConta('');
     await tenta(nucleo.removerConta(c.id));
     await recarrega();
   };
@@ -86,11 +97,10 @@ export default function Contas() {
       <div class="contas-tela">
         <div class="cabecalho-tela">
           <div>
-            <h1>Contas de provedores</h1>
-            <p class="fraco">Conecte contas oficiais para alternar sem perder a conversa.</p>
+            <h1>Contas</h1>
           </div>
           <Botao compacto disabled={loja.sincronizando} onClick={() => void sincronizarContas()}>
-            {loja.sincronizando ? 'Atualizando...' : 'Atualizar status'}
+            {loja.sincronizando ? 'Atualizando' : 'Atualizar'}
           </Botao>
         </div>
 
@@ -263,45 +273,14 @@ export default function Contas() {
                                   </Botao>
                                 </Show>
 
-                                <div class="menu-wrap">
-                                  <button
-                                    type="button"
-                                    class="icone-btn"
-                                    aria-label={`Ações para ${rotuloCurtoConta(c)}`}
-                                    aria-expanded={menuConta() === c.id}
-                                    onClick={() => abreMenuConta(menuConta() === c.id ? '' : c.id)}
-                                  >
-                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                      <circle cx="5" cy="12" r="1.7" />
-                                      <circle cx="12" cy="12" r="1.7" />
-                                      <circle cx="19" cy="12" r="1.7" />
-                                    </svg>
-                                  </button>
-                                  <Show when={menuConta() === c.id}>
-                                    <div class="menu-flut" role="menu">
-                                      <button
-                                        type="button"
-                                        role="menuitem"
-                                        onClick={() => {
-                                          abreMenuConta('');
-                                          poeEditando({ id: c.id, nome: c.nome });
-                                        }}
-                                      >
-                                        Renomear
-                                      </button>
-                                      <Show when={instalado()}>
-                                        <button type="button" role="menuitem" onClick={() => void conectar(c)}>
-                                          Reconectar
-                                        </button>
-                                      </Show>
-                                      <Show when={!c.padrao}>
-                                        <button type="button" role="menuitem" class="quente" onClick={() => void remover(c)}>
-                                          Remover conta
-                                        </button>
-                                      </Show>
-                                    </div>
-                                  </Show>
-                                </div>
+                                <Menu
+                                  nome={`Ações para ${rotuloCurtoConta(c)}`}
+                                  itens={[
+                                    { nome: 'Renomear', icone: 'lapis', faz: () => poeEditando({ id: c.id, nome: c.nome }) },
+                                    instalado() && { nome: 'Entrar de novo', icone: 'recarrega', faz: () => void conectar(c) },
+                                    !c.padrao && { nome: 'Remover conta', icone: 'lixo', quente: true, faz: () => void remover(c) },
+                                  ]}
+                                />
                               </div>
                             </div>
                           );

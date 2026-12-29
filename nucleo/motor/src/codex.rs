@@ -1,5 +1,5 @@
 //! Codex em `app-server`: JSON-RPC por linha, sem o campo `jsonrpc`.
-use crate::{Evento, Mudanca, Passo, Pedido, Protocolo, texto};
+use crate::{Anexo, Evento, Janela, Modo, Mudanca, Passo, Pedido, Protocolo, Uso, texto};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -8,7 +8,7 @@ pub struct Codex {
     proximo: i64,
     conversa: Option<String>,
     turno: Option<String>,
-    fila: Vec<String>,
+    fila: Vec<(String, Vec<Anexo>)>,
     pedidos: HashMap<String, Value>,
     mudancas: HashMap<String, Vec<Mudanca>>,
 }
@@ -30,15 +30,28 @@ impl Codex {
         self.proximo += 1;
         json!({ "id": self.proximo, "method": metodo, "params": params })
     }
-    fn turno(&mut self, t: &str) -> Value {
+    fn turno(&mut self, t: &str, anexos: &[Anexo]) -> Value {
         let c = self.conversa.clone();
-        self.pedir("turn/start", json!({ "threadId": c, "input": [{ "type": "text", "text": t }] }))
+        let mut e = vec![json!({ "type": "text", "text": t })];
+        e.extend(
+            anexos
+                .iter()
+                .filter(|a| a.dados.is_some())
+                .map(|a| json!({ "type": "localImage", "path": a.caminho })),
+        );
+        self.pedir("turn/start", json!({ "threadId": c, "input": e }))
     }
 }
 
 impl Protocolo for Codex {
     fn inicio(&mut self) -> Vec<Value> {
-        let mut params = json!({ "cwd": self.p.pasta, "approvalPolicy": "on-request", "sandbox": "workspace-write" });
+        let (pergunta, area) = match self.p.modo {
+            Modo::Perguntar => ("untrusted", "workspace-write"),
+            Modo::Edicoes => ("on-request", "workspace-write"),
+            Modo::Planejar => ("on-request", "read-only"),
+            Modo::Automatico => ("never", "workspace-write"),
+        };
+        let mut params = json!({ "cwd": self.p.pasta, "approvalPolicy": pergunta, "sandbox": area });
         if let Some(m) = &self.p.modelo {
             params["model"] = json!(m);
         }
@@ -69,7 +82,7 @@ impl Protocolo for Codex {
             if l["id"] == ABRIR {
                 let s = texto(l, "/result/thread/id");
                 self.conversa = Some(s.clone());
-                let mandar = std::mem::take(&mut self.fila).iter().map(|t| self.turno(t)).collect();
+                let mandar = std::mem::take(&mut self.fila).iter().map(|(t, a)| self.turno(t, a)).collect();
                 return Passo {
                     eventos: vec![Evento::Pronto { sessao: s }],
                     mandar,
@@ -100,6 +113,7 @@ impl Protocolo for Codex {
                 },
                 motivo: texto(p, "/reason"),
                 mudancas,
+                sempre: true,
             }]
             .into();
         }
@@ -180,15 +194,11 @@ impl Protocolo for Codex {
                 }
             }
             "account/rateLimits/updated" => {
-                let w = &p["rateLimits"]["primary"];
-                let volta = w["resetsAt"].as_i64();
-                match w["usedPercent"].as_i64() {
-                    Some(u) => vec![Evento::Uso {
-                        usado: u.clamp(0, 100) as u8,
-                        volta,
-                    }]
-                    .into(),
-                    None => Passo::default(),
+                let u = uso_de(p);
+                if u.janelas.is_empty() {
+                    Passo::default()
+                } else {
+                    vec![Evento::Janelas(u)].into()
                 }
             }
             "turn/completed" => {
@@ -206,18 +216,18 @@ impl Protocolo for Codex {
         }
     }
 
-    fn dizer(&mut self, t: &str) -> Vec<Value> {
+    fn dizer(&mut self, t: &str, anexos: &[Anexo]) -> Vec<Value> {
         if self.conversa.is_some() {
-            vec![self.turno(t)]
+            vec![self.turno(t, anexos)]
         } else {
-            self.fila.push(t.into());
+            self.fila.push((t.into(), anexos.to_vec()));
             vec![]
         }
     }
-    fn responder(&mut self, id: &str, sim: bool) -> Vec<Value> {
+    fn responder(&mut self, id: &str, sim: bool, sempre: bool) -> Vec<Value> {
         self.pedidos
             .remove(id)
-            .map(|n| json!({ "id": n, "result": { "decision": if sim { "accept" } else { "decline" } } }))
+            .map(|n| json!({ "id": n, "result": { "decision": if sim && sempre { "acceptForSession" } else if sim { "accept" } else { "decline" } } }))
             .into_iter()
             .collect()
     }
@@ -239,6 +249,30 @@ impl Protocolo for Codex {
     }
 }
 
+pub(crate) fn uso_de(p: &Value) -> Uso {
+    let r = &p["rateLimits"];
+    Uso {
+        plano: r["planType"].as_str().map(String::from),
+        janelas: ["primary", "secondary"]
+            .into_iter()
+            .filter_map(|k| {
+                let w = &r[k];
+                Some(Janela {
+                    usado: w["usedPercent"].as_f64()?.round().clamp(0.0, 100.0) as u8,
+                    nome: match w["windowDurationMins"].as_i64() {
+                        Some(m) if m >= 7 * 1440 => "Semana".into(),
+                        Some(m) if m >= 1440 => format!("{} dias", m / 1440),
+                        Some(m) => format!("{} horas", (m / 60).max(1)),
+                        None if k == "primary" => "Agora".into(),
+                        None => "Semana".into(),
+                    },
+                    volta: w["resetsAt"].as_i64(),
+                })
+            })
+            .collect(),
+    }
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
@@ -251,7 +285,8 @@ mod testes {
             modelo: None,
             retomar: None,
             papel: None,
-            solto: false,
+            modo: Modo::Edicoes,
+            anexos: None,
             ferramentas: None,
             remoto: None,
         })
@@ -260,7 +295,7 @@ mod testes {
     fn mensagem_antes_de_abrir_espera_na_fila() {
         let mut c = novo();
         c.inicio();
-        assert!(c.dizer("oi").is_empty());
+        assert!(c.dizer("oi", &[]).is_empty());
         let p = c.ler(&json!({"id":1,"result":{"thread":{"id":"c1"}}}));
         assert_eq!(p.eventos, [Evento::Pronto { sessao: "c1".into() }]);
         assert_eq!(p.mandar[0]["method"], "turn/start");
@@ -274,7 +309,7 @@ mod testes {
             .eventos;
         let Evento::Permissao { id, alvo, .. } = &e[0] else { panic!() };
         assert_eq!(alvo, "npm test");
-        assert_eq!(c.responder(id, false)[0], json!({"id":7,"result":{"decision":"decline"}}));
+        assert_eq!(c.responder(id, false, false)[0], json!({"id":7,"result":{"decision":"decline"}}));
     }
     #[test]
     fn limite_vira_limite() {

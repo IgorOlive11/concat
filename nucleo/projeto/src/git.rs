@@ -25,7 +25,15 @@ pub struct Situacao {
     pub mudancas: Vec<Mudanca>,
     /// `merge`, `rebase`, `cherry-pick` ou `revert` pela metade.
     pub no_meio: Option<String>,
+    /// Para onde esta branch vai quando a pessoa envia, e o endereco de la, sem usuario nem senha.
+    pub remoto: Option<String>,
     pub origem: Option<String>,
+    pub remotos: Vec<Remoto>,
+}
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Remoto {
+    pub nome: String,
+    pub url: String,
 }
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -91,7 +99,18 @@ pub fn situacao(l: &Lugar) -> R<Situacao> {
         };
     }
     let mut r = le_situacao(&s.texto());
-    r.origem = um(l, &["remote", "get-url", "origin"]);
+    r.remotos = remotos(l);
+    let quer = [
+        um(l, &["config", &format!("branch.{}.pushRemote", r.branch)]),
+        um(l, &["config", "remote.pushDefault"]),
+        um(l, &["config", &format!("branch.{}.remote", r.branch)]),
+        Some("origin".into()),
+        r.remotos.first().map(|x| x.nome.clone()),
+    ];
+    if let Some(x) = quer.into_iter().flatten().find_map(|q| r.remotos.iter().find(|x| x.nome == q)) {
+        r.remoto = Some(x.nome.clone());
+        r.origem = Some(x.url.clone());
+    }
     if let Some(d) = um(l, &["rev-parse", "--git-path", "."]) {
         let d = d.trim_end_matches("/.").trim_end_matches('.').trim_end_matches('/').to_string();
         let d = if d.is_empty() { ".git".into() } else { d };
@@ -111,6 +130,37 @@ pub fn situacao(l: &Lugar) -> R<Situacao> {
         .map(|(_, n)| n.into());
     }
     Ok(r)
+}
+fn remotos(l: &Lugar) -> Vec<Remoto> {
+    let mut v: Vec<Remoto> = vec![];
+    for x in um(l, &["remote", "-v"]).unwrap_or_default().lines() {
+        let Some((nome, r)) = x.split_once('\t') else { continue };
+        let url = r.trim_end_matches(" (fetch)").trim_end_matches(" (push)");
+        if !v.iter().any(|x| x.nome == nome) {
+            v.push(Remoto {
+                nome: nome.into(),
+                url: sem_senha(url),
+            });
+        }
+    }
+    v
+}
+/// Endereco com usuario ou token dentro nunca chega a tela.
+fn sem_senha(u: &str) -> String {
+    match u.split_once("://") {
+        Some((p, r)) if p.starts_with("http") => {
+            let (casa, resto) = r.split_once('/').unwrap_or((r, ""));
+            format!("{p}://{}/{resto}", casa.rsplit('@').next().unwrap_or(casa))
+        }
+        _ => u.into(),
+    }
+}
+/// Escolhe para onde o projeto envia. Fica na configuracao do proprio Git.
+pub fn enviar_para(l: &Lugar, n: &str) -> R<()> {
+    if !remotos(l).iter().any(|r| r.nome == n) {
+        return Err("Esse endereco nao existe mais".into());
+    }
+    git(l, &["config", "remote.pushDefault", nome(n)?]).map(|_| ())
 }
 fn le_situacao(t: &str) -> Situacao {
     let mut r = Situacao {
@@ -457,19 +507,26 @@ pub fn puxar(l: &Lugar) -> R<()> {
 }
 pub fn enviar(l: &Lugar) -> R<()> {
     let s = situacao(l)?;
-    if s.origem.is_none() {
-        return Err("Este projeto ainda nao esta no GitHub".into());
-    }
-    let r = if s.remota.is_some() {
-        l.roda("git", &["push"], b"")?
-    } else {
-        l.roda("git", &["push", "-u", "origin", nome(&s.branch)?], b"")?
+    let Some(para) = &s.remoto else {
+        return Err("Este projeto ainda nao tem para onde enviar".into());
     };
+    if s.solta {
+        return Err("Entre numa branch antes de enviar".into());
+    }
+    let b = nome(&s.branch)?;
+    // Branch nova que nasceu de outra acompanha a outra: ela ganha o lugar dela, nunca escreve na de origem.
+    let mut a = vec!["push"];
+    let dela = s.remota.as_deref().and_then(|r| r.split_once('/')).is_some_and(|(_, x)| x == b);
+    if !dela {
+        a.push("-u");
+    }
+    a.extend([para.as_str(), b]);
+    let r = l.roda("git", &a, b"")?;
     if r.codigo == 0 {
         return Ok(());
     }
     if r.erro.contains("fetch first") || r.erro.contains("non-fast-forward") {
-        return Err("O GitHub tem versoes que voce ainda nao puxou".into());
+        return Err(format!("O {para} tem versoes que voce ainda nao puxou"));
     }
     // Regra do repositorio (branch protegida, por exemplo): o GitHub explica nas linhas "remote:".
     let regra: Vec<&str> = r

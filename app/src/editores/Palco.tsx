@@ -61,8 +61,11 @@ export function Palco(p: Props) {
   };
   let pedido = 0;
   const agenda = () => {
-    cancelAnimationFrame(pedido);
-    pedido = requestAnimationFrame(pinta);
+    // Tocando, cada quadro pede outro: cancelar o que ja vinha faria a tela nunca pintar.
+    pedido ||= requestAnimationFrame(() => {
+      pedido = 0;
+      pinta();
+    });
   };
   createEffect(() => {
     itens();

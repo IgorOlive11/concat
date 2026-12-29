@@ -249,7 +249,7 @@ export default function Slides(p: { caminho: string }) {
       when={cena()}
       fallback={
         <div class="espera" role="status">
-          Abrindo
+          {d.espera()}
         </div>
       }
     >
@@ -258,10 +258,13 @@ export default function Slides(p: { caminho: string }) {
           <Barra
             d={d}
             exporta={[
-              { nome: 'PowerPoint', faz: () => void exporta(`${nome}.pptx`, pptx) },
-              { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, () => pdfDeCenas(cenas(), d.projeto)) },
-              { nome: 'Este slide em PNG', faz: () => void exporta(`${nome}-${n() + 1}.png`, () => fotoDe(c(), d.projeto, 'png', 1.5)) },
-              { nome: 'Todos em PNG', faz: () => void exporta(`${nome}.zip`, fotos) },
+              { nome: 'PowerPoint', faz: () => void exporta(`${nome}.pptx`, pptx, p.caminho) },
+              { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, () => pdfDeCenas(cenas(), d.projeto), p.caminho) },
+              {
+                nome: 'Este slide em PNG',
+                faz: () => void exporta(`${nome}-${n() + 1}.png`, () => fotoDe(c(), d.projeto, 'png', 1.5), p.caminho),
+              },
+              { nome: 'Todos em PNG', faz: () => void exporta(`${nome}.zip`, fotos, p.caminho) },
             ]}
           >
             <BotaoIcone n="texto" nome="Texto" onClick={() => poe(novoItem('texto', c()))} />
@@ -303,7 +306,6 @@ export default function Slides(p: { caminho: string }) {
               <Menu
                 nome="Novo slide"
                 classe="leve"
-                paraCima
                 itens={[
                   ...JEITOS.map(([j, t]) => ({ nome: t, faz: () => novo(novoSlide(j)) })),
                   {

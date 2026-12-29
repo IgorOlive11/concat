@@ -1,5 +1,5 @@
 import { For } from 'solid-js';
-import { abreTela, loja, muda, tenta } from './loja';
+import { abreProjeto, geral, loja, muda, tenta } from './loja';
 import { pede, type Cartao } from './ponte';
 import { Botao, Gato } from './partes';
 export default function Lembretes() {
@@ -21,7 +21,7 @@ export default function Lembretes() {
                 class="elo cheio"
                 onClick={() => {
                   some(c);
-                  if (loja.tela !== 'quadro') abreTela('quadro');
+                  abreProjeto(geral()!.id);
                 }}
               >
                 {c.titulo}

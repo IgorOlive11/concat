@@ -121,6 +121,9 @@ pub enum Pedido {
     BuscarRemoto,
     Puxar,
     Enviar,
+    EnviarPara {
+        remoto: String,
+    },
     Sincronizar,
     Guardar {
         nome: String,
@@ -311,6 +314,7 @@ pub fn atende(l: &Lugar, p: Pedido) -> R<Value> {
         BuscarRemoto => v(git::buscar(l)),
         Puxar => v(git::puxar(l)),
         Enviar => v(git::enviar(l)),
+        EnviarPara { remoto } => v(git::enviar_para(l, &remoto)),
         Sincronizar => v(git::sincronizar(l)),
         Guardar { nome } => v(git::guardar(l, &nome)),
         Guardados => v(git::guardados(l)),

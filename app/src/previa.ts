@@ -16,7 +16,7 @@ import {
 } from './ponte';
 import { paleta, PRONTOS } from '../../tema/nucleo.js';
 import { trechos } from './codigo/diferenca';
-import { tipoMime } from './Miniatura';
+import { tipoMime } from './abrir';
 
 const agora = Math.floor(Date.now() / 1000),
   conta = (id: string, agente: Conta['agente'], email: string | null, usado: number | null, o: Partial<Conta> = {}): Conta => ({
@@ -48,7 +48,18 @@ const of = (id: string, nome: string, papel: string, gato: number, agente: Ofici
     arquivo: string | null,
     agente: Thread['agente'] = 'claude',
     origem: string | null = 'torq',
-  ): Thread => ({ id, projeto: 'p1', oficio, nome, arquivo, agente, origem, conta: agente === 'claude' ? 'claude-2' : agente });
+  ): Thread => ({
+    id,
+    projeto: 'p1',
+    oficio,
+    nome,
+    arquivo,
+    agente,
+    origem,
+    modo: 'perguntar',
+    mexida: agora - (id.charCodeAt(1) % 5) * 7000,
+    conta: agente === 'claude' ? 'claude-2' : agente,
+  });
 const FRETE = `import type { Pedido, Regiao } from "./tipos";
 import { tabela } from "./tabela";
 
@@ -201,6 +212,7 @@ arquivos['midia/novidade.video.json'] = JSON.stringify({
 const base: Record<string, string> = { ...arquivos, 'src/frete/cupom.ts': arquivos['src/frete/cupom.ts'].replace('Math.max(0, ', '(') };
 const estado: Estado = {
   projetos: [
+    { id: 'geral', nome: 'Geral', pasta: 'geral', geral: true },
     { id: 'p1', nome: 'Entregas API', pasta: 'entregas-api' },
     { id: 'p2', nome: 'Central de ajuda', pasta: '/srv/ajuda', maquina: 'deploy@vps.exemplo.com' },
   ],
@@ -209,18 +221,33 @@ const estado: Estado = {
     of('back', 'Back-end', 'Cuida das regras e da API', 3),
     of('teste', 'Testes', 'Escreve testes e testa telas', 12, 'codex'),
     of('doc', 'Documentação', 'Escreve as notas da versão', 8, 'gemini'),
+    { ...of('orqg', 'Agente geral', '', 8), projeto: 'geral', orquestra: true },
     { ...of('orq2', 'Orquestrador', '', 0), projeto: 'p2', orquestra: true },
   ],
   threads: [
-    th('torq', 'orq', 'Orquestrador', null, 'claude', null),
+    { ...th('tg', 'orqg', 'Semana de entregas', null, 'claude', null), projeto: 'geral' },
+    th('torq', 'orq', 'Prepara a 2.4.1', null, 'claude', null),
     th('t1', 'back', 'Frete grátis não aplica', 'src/frete/frete.ts'),
     th('t2', 'teste', 'Testes do frete', 'src/frete/frete.test.ts', 'codex'),
     th('t3', 'doc', 'Notas da 2.4.1', 'docs/notas.md', 'gemini'),
   ],
   contas: [
-    conta('claude', 'claude', 'pessoa@exemplo.com', 100, { organizacao: 'Equipe Principal', volta: agora + 780 }),
-    conta('claude-2', 'claude', 'trabalho@exemplo.com', 17, { organizacao: 'Estúdio Exemplo' }),
-    conta('claude-3', 'claude', 'reserva@exemplo.com', null, { plano: null }),
+    conta('claude', 'claude', 'pessoa@exemplo.com', 100, {
+      organizacao: 'Equipe Principal',
+      volta: agora + 780,
+      janelas: [
+        { nome: '5 horas', usado: 100, volta: agora + 780 },
+        { nome: 'Semana', usado: 61, volta: agora + 200000 },
+      ],
+    }),
+    conta('claude-2', 'claude', 'trabalho@exemplo.com', 34, {
+      organizacao: 'Estúdio Exemplo',
+      janelas: [
+        { nome: '5 horas', usado: 17, volta: agora + 9000 },
+        { nome: 'Semana', usado: 34, volta: agora + 300000 },
+      ],
+    }),
+    conta('claude-3', 'claude', 'reserva@exemplo.com', null, { plano: null, sem_plano: true }),
     conta('codex', 'codex', 'pessoa@exemplo.com', 41),
     conta('antigravity', 'antigravity', 'pessoa@exemplo.com', 5),
     conta('gemini', 'gemini', 'pessoa@exemplo.com', 28),
@@ -236,6 +263,16 @@ const estado: Estado = {
   },
 };
 const linhas: Record<string, Linha[]> = {
+  tg: [
+    { de: 'voce', texto: 'Organiza a minha semana.', quando: agora - 900 },
+    { de: 'acao', nome: 'Read', texto: 'memoria.md' },
+    {
+      de: 'agente',
+      quando: agora - 860,
+      texto:
+        'O que vence primeiro ficou em cima:\n\n1. **Cupom maior que o pedido**, hoje\n2. **Renovar o certificado**, amanhã\n\nPassei a tarefa do frete para *Fazendo*, porque o Back-end já está nela.',
+    },
+  ],
   torq: [
     { de: 'voce', texto: 'Corrige o frete grátis e prepara a versão.' },
     { de: 'agente', texto: 'O Back-end achou a causa e espera o seu aceite. Depois dele os testes passam e a versão pode subir.' },
@@ -249,7 +286,14 @@ const linhas: Record<string, Linha[]> = {
     { de: 'voce', texto: 'Pedido de R$ 199 está pagando frete.' },
     { de: 'acao', nome: 'Read', texto: 'src/frete/frete.ts' },
     { de: 'acao', nome: 'Read', texto: 'src/frete/cupom.ts' },
-    { de: 'agente', texto: 'A regra deixava de fora quem bate exatamente o limite e ignorava o cupom. Mudei uma linha.' },
+    { de: 'acao', nome: 'Grep', texto: 'LIMITE_FRETE_GRATIS' },
+    { de: 'acao', nome: 'Bash', texto: 'npm test' },
+    {
+      de: 'agente',
+      quando: agora - 300,
+      texto:
+        'A regra deixava de fora quem bate **exatamente** o limite e ignorava o cupom. A conta está em `src/frete/frete.ts:15`:\n\n```ts\nif (total >= LIMITE_FRETE_GRATIS) {\n```\n\n| Pedido | Antes | Depois |\n|---|---:|---:|\n| R$ 199 | R$ 19 | grátis |\n| R$ 198 | R$ 19 | R$ 19 |',
+    },
   ],
   t2: [
     { de: 'voce', texto: 'Cobre o limite, o cupom e o cancelado.' },
@@ -542,7 +586,9 @@ const noProjeto = (p: Record<string, unknown>): unknown => {
         atras: 0,
         mudancas: mudancas(),
         noMeio: null,
+        remoto: 'origin',
         origem: 'https://github.com/exemplo/entregas-api.git',
+        remotos: [{ nome: 'origin', url: 'https://github.com/exemplo/entregas-api.git' }],
       };
     case 'escolher':
       for (const x of p.caminhos as string[]) escolhidos.add(x);
@@ -710,6 +756,28 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
       return copia(linhas[t] ?? []);
     case 'quadro':
       return copia(quadro);
+    case 'rotinas':
+      return [
+        {
+          id: 'r1',
+          nome: 'Resumo da manhã',
+          projeto: 'geral',
+          pedido: 'Olhe o quadro e os projetos e diga o que vem primeiro hoje.',
+          hora: '08:20',
+          dias: [1, 2, 3, 4, 5],
+          parada: false,
+        },
+      ];
+    case 'orca_ver':
+      return [
+        { nome: 'loja', pasta: '/projetos/loja', conversas: 12, tem: false },
+        { nome: 'loja', pasta: '/orca/workspaces/loja', conversas: 0, tem: false },
+        { nome: 'entregas-api', pasta: '/projetos/entregas-api', conversas: 31, tem: true },
+      ];
+    case 'trazer':
+      return 12;
+    case 'juntar':
+      return `/anexos/${a.nome as string}`;
     case 'interpretadores':
       return [
         ['PowerShell', 'pwsh'],
@@ -765,8 +833,7 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
     case 'mudar_thread': {
       const x = estado.threads.find((y) => y.id === t);
       if (x) {
-        if (a.nome) x.nome = a.nome as string;
-        if (a.solto !== null) x.solto = a.solto as boolean;
+        Object.assign(x, a.muda);
       }
       emite('estado');
       return null;
@@ -775,7 +842,7 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
       estado.threads = estado.threads.filter((x) => x.id !== t);
       return null;
     case 'dizer':
-      linha(t, { de: 'voce', texto: a.texto as string });
+      linha(t, { de: 'voce', texto: a.texto as string, anexos: a.anexos as Linha['anexos'], quando: Date.now() / 1000 });
       ev(t, { tipo: 'comecou' });
       setTimeout(() => {
         linha(t, { de: 'agente', texto: 'Este é o projeto de exemplo. No app de verdade, o agente responde aqui.' });

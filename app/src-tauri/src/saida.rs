@@ -119,6 +119,78 @@ fn imprime(programa: &std::path::Path, pasta: &std::path::Path, html: &str) -> R
     Err("O navegador nao gerou o PDF".into())
 }
 
+/// Abre com o programa padrao. So arquivo de um projeto aberto, e nunca um que o sistema executaria.
+#[tauri::command(async)]
+pub fn abrir_no_sistema(app: AppHandle, caminho: std::path::PathBuf) -> R<()> {
+    use tauri_plugin_opener::OpenerExt;
+    const RODA: [&str; 21] = [
+        "exe",
+        "com",
+        "bat",
+        "cmd",
+        "ps1",
+        "psm1",
+        "msi",
+        "msix",
+        "scr",
+        "pif",
+        "vbs",
+        "vbe",
+        "js",
+        "jse",
+        "wsf",
+        "hta",
+        "lnk",
+        "reg",
+        "jar",
+        "sh",
+        "appref-ms",
+    ];
+    let fim = caminho.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if RODA.contains(&fim.as_str()) {
+        return Err("Isso e um programa. Abra pela pasta, se confiar nele".into());
+    }
+    let real = caminho.canonicalize().map_err(|_| "Nao achei esse arquivo")?;
+    let dentro = app
+        .state::<App>()
+        .estado
+        .lock()
+        .unwrap()
+        .projetos
+        .iter()
+        .filter(|p| p.maquina.is_none())
+        .any(|p| p.pasta.canonicalize().is_ok_and(|r| real.starts_with(r)));
+    if !dentro {
+        return Err("Esse arquivo nao e de um projeto aberto".into());
+    }
+    app.opener()
+        .open_path(caminho.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+/// Chama o ditado do proprio Windows (tecla do Windows + H), que escreve onde o cursor esta.
+#[tauri::command]
+pub fn ditar() -> R<()> {
+    #[cfg(windows)]
+    {
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn keybd_event(tecla: u8, desenho: u8, sinais: u32, extra: usize);
+        }
+        const WIN: u8 = 0x5B;
+        const H: u8 = 0x48;
+        const SOLTA: u32 = 2;
+        // SAFETY: so aperta e solta duas teclas; nao le nem escreve memoria nossa.
+        unsafe {
+            for (t, s) in [(WIN, 0), (H, 0), (H, SOLTA), (WIN, SOLTA)] {
+                keybd_event(t, 0, s, 0);
+            }
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    Err("O ditado usa o do Windows. Neste sistema ainda nao da".into())
+}
+
 fn tipo(c: &str) -> &'static str {
     match c.rsplit('.').next().unwrap_or("").to_ascii_lowercase().as_str() {
         "png" => "image/png",
@@ -135,6 +207,22 @@ fn tipo(c: &str) -> &'static str {
         "m4a" => "audio/mp4",
         "ogg" => "audio/ogg",
         "flac" => "audio/flac",
+        "avif" => "image/avif",
+        "ico" => "image/x-icon",
+        "pdf" => "application/pdf",
+        "ttf" => "font/ttf",
+        "otf" => "font/otf",
+        "woff" => "font/woff",
+        "woff2" => "font/woff2",
+        "glb" => "model/gltf-binary",
+        "gltf" => "model/gltf+json",
+        "obj" | "mtl" | "stl" => "application/octet-stream",
+        // Para ver uma pagina do projeto com o estilo e o codigo dela.
+        "html" | "htm" => "text/html; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "json" | "webmanifest" => "application/json; charset=utf-8",
+        "wasm" => "application/wasm",
         _ => "",
     }
 }
@@ -150,7 +238,7 @@ pub fn trecho(h: &str, total: u64) -> Option<(u64, u64)> {
 }
 /// Cada resposta leva no maximo isto. O tocador pede o resto quando precisa.
 const PEDACO: u64 = 4 << 20;
-/// `arquivo://projeto/caminho`: so midia, e so de dentro da pasta de um projeto aberto.
+/// `arquivo://projeto/caminho`: so o que se ve ou toca, e so de dentro da pasta de um projeto aberto. `.env` e parecidos nao tem tipo e nao saem.
 pub fn arquivo<Rt: Runtime>(ctx: UriSchemeContext<'_, Rt>, pedido: Request<Vec<u8>>, responde: UriSchemeResponder) {
     let app = ctx.app_handle().clone();
     std::thread::spawn(move || {

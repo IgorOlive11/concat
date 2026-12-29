@@ -5,8 +5,8 @@
   "identifier": "br.app.concat",
   "build": { "frontendDist": "../dist", "devUrl": "http://localhost:1420", "beforeDevCommand": "npm run dev", "beforeBuildCommand": "npm run build", "beforeBundleCommand": "node src-tauri/instalador/bmp.mjs" },
   "app": {
-    "windows": [{ "title": "Concat", "width": 1360, "height": 860, "minWidth": 900, "minHeight": 600, "backgroundColor": "#07070e" }],
-    "security": { "csp": "default-src 'self'; img-src 'self' data: blob: https: arquivo: http://arquivo.localhost; media-src 'self' data: blob: arquivo: http://arquivo.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost data: blob: arquivo: http://arquivo.localhost; object-src 'none'; frame-src 'none'" }
+    "windows": [{ "title": "Concat", "width": 1360, "height": 860, "minWidth": 900, "minHeight": 600, "backgroundColor": "#07070e", "browserAcceleratorKeys": false, "dragDropEnabled": false }],
+    "security": { "csp": "default-src 'self'; img-src 'self' data: blob: https: arquivo: http://arquivo.localhost; media-src 'self' data: blob: arquivo: http://arquivo.localhost; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost data: blob: arquivo: http://arquivo.localhost; object-src 'none'; frame-src arquivo: http://arquivo.localhost" }
   },
   "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"], "windows": { "nsis": { "installMode": "currentUser", "languages": ["PortugueseBR"], "template": "instalador/instalador.nsi", "installerIcon": "icons/icon.ico" } } },
   "plugins": { "updater": { "pubkey": "", "requireSignedVersion": true, "endpoints": ["https://github.com/IgorOlive11/concat/releases/latest/download/latest.json"], "windows": { "installMode": "passive" } } }

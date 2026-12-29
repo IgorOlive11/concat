@@ -1,6 +1,6 @@
 //! Protocolo ACP (Agent Client Protocol): JSON-RPC 2.0 por linha sobre stdio.
 //! Usado por Gemini CLI (`gemini --acp`), Antigravity (`agy acp --stdio`) e OpenCode (`opencode acp`).
-use crate::{Evento, Mudanca, Passo, Pedido, Protocolo, alvo, texto};
+use crate::{Anexo, Evento, Modo, Mudanca, Passo, Pedido, Protocolo, alvo, texto};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -11,6 +11,7 @@ const ABRIR_NOVA: i64 = 2;
 struct EscolhaPermissao {
     req_id: Value,
     sim: Option<String>,
+    sempre: Option<String>,
     nao: Option<String>,
 }
 
@@ -43,6 +44,23 @@ impl Acp {
         self.proximo += 1;
         let id = self.proximo;
         (id, json!({ "jsonrpc": "2.0", "id": id, "method": metodo, "params": params }))
+    }
+
+    /// Cada agente da nomes proprios aos modos; so usa um que ele mesmo ofereceu.
+    fn modo_pedido(&mut self, l: &Value) -> Option<Value> {
+        let quer: &[&str] = match self.p.modo {
+            Modo::Edicoes | Modo::Automatico => &["autoedit", "auto_edit", "acceptedits", "accept-edits"],
+            Modo::Planejar => &["plan"],
+            Modo::Perguntar => return None,
+        };
+        let id = l
+            .pointer("/result/modes/availableModes")?
+            .as_array()?
+            .iter()
+            .map(|m| texto(m, "/id"))
+            .find(|m| quer.contains(&m.to_lowercase().as_str()))?;
+        let s = self.sessao.clone();
+        Some(self.pedir("session/set_mode", json!({ "sessionId": s, "modeId": id })).1)
     }
 
     fn abrir_sessao(&self, id: i64, tentar_retomar: bool) -> Value {
@@ -175,7 +193,8 @@ impl Protocolo for Acp {
                 };
                 self.sessao = Some(s.clone());
                 let fila = std::mem::take(&mut self.fila);
-                let mandar = fila.iter().map(|t| self.enviar_turno(t)).collect();
+                let mut mandar: Vec<Value> = self.modo_pedido(l).into_iter().collect();
+                mandar.extend(fila.iter().map(|t| self.enviar_turno(t)));
                 return Passo {
                     eventos: vec![Evento::Pronto { sessao: s }],
                     mandar,
@@ -229,7 +248,10 @@ impl Protocolo for Acp {
                     k.starts_with(prefixo).then(|| texto(o, "/optionId")).filter(|s| !s.is_empty())
                 })
             };
-            let sim = acha("allow").or_else(|| opcoes.first().map(|o| texto(o, "/optionId")).filter(|s| !s.is_empty()));
+            let sempre = acha("allow_always");
+            let sim = acha("allow_once")
+                .or_else(|| acha("allow"))
+                .or_else(|| opcoes.first().map(|o| texto(o, "/optionId")).filter(|s| !s.is_empty()));
             let nao = acha("reject").or_else(|| opcoes.last().map(|o| texto(o, "/optionId")).filter(|s| !s.is_empty()));
             let req_key = format!("acp-{}", l["id"]);
             self.pedidos.insert(
@@ -237,6 +259,7 @@ impl Protocolo for Acp {
                 EscolhaPermissao {
                     req_id: l["id"].clone(),
                     sim,
+                    sempre: sempre.clone(),
                     nao,
                 },
             );
@@ -260,6 +283,7 @@ impl Protocolo for Acp {
                 alvo: alvo_txt,
                 motivo: String::new(),
                 mudancas: mudancas(tc),
+                sempre: sempre.is_some(),
             }]
             .into();
         }
@@ -309,7 +333,7 @@ impl Protocolo for Acp {
         Passo::default()
     }
 
-    fn dizer(&mut self, t: &str) -> Vec<Value> {
+    fn dizer(&mut self, t: &str, _: &[Anexo]) -> Vec<Value> {
         if self.sessao.is_some() {
             vec![self.enviar_turno(t)]
         } else {
@@ -334,9 +358,13 @@ impl Protocolo for Acp {
         self.pedidos.contains_key(id)
     }
 
-    fn responder(&mut self, id: &str, sim: bool) -> Vec<Value> {
+    fn responder(&mut self, id: &str, sim: bool, sempre: bool) -> Vec<Value> {
         let Some(p) = self.pedidos.remove(id) else { return vec![] };
-        let escolhido = if sim { p.sim } else { p.nao };
+        let escolhido = match (sim, sempre) {
+            (true, true) => p.sempre.or(p.sim),
+            (true, false) => p.sim,
+            _ => p.nao,
+        };
         let outcome = match escolhido {
             Some(opt) => json!({ "outcome": "selected", "optionId": opt }),
             None => json!({ "outcome": "cancelled" }),
@@ -395,7 +423,8 @@ mod testes {
             modelo: None,
             retomar: None,
             papel: None,
-            solto: false,
+            modo: Modo::Perguntar,
+            anexos: None,
             ferramentas: None,
             remoto: None,
         })
@@ -405,7 +434,7 @@ mod testes {
     fn abre_sessao_e_envia_fila() {
         let mut a = novo();
         assert_eq!(a.inicio()[0]["method"], "initialize");
-        assert!(a.dizer("oi").is_empty());
+        assert!(a.dizer("oi", &[]).is_empty());
         let p1 = a.ler(&json!({"jsonrpc":"2.0","id":0,"result":{"protocolVersion":1}}));
         assert_eq!(p1.mandar[0]["method"], "session/new");
         let p2 = a.ler(&json!({"jsonrpc":"2.0","id":1,"result":{"sessionId":"s1"}}));
@@ -419,7 +448,7 @@ mod testes {
         let mut a = novo();
         a.ler(&json!({"id":0,"result":{}}));
         a.ler(&json!({"id":1,"result":{"sessionId":"s1"}}));
-        let req = a.dizer("ola");
+        let req = a.dizer("ola", &[]);
         let turno_id = req[0]["id"].as_i64().unwrap();
         let e1 = a.ler(&json!({"method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Oi "}}}})).eventos;
         let e2 = a.ler(&json!({"method":"session/update","params":{"sessionId":"s1","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"mundo"}}}})).eventos;
@@ -467,7 +496,7 @@ mod testes {
         };
         assert_eq!(nome, "Bash");
         assert_eq!(alvo, "npm test");
-        let resp = a.responder(id, true);
+        let resp = a.responder(id, true, false);
         assert_eq!(resp[0]["id"], 9);
         assert_eq!(resp[0]["result"]["outcome"]["optionId"], "allow_once");
     }
@@ -477,7 +506,7 @@ mod testes {
         let mut a = novo();
         a.ler(&json!({"id":0,"result":{}}));
         a.ler(&json!({"id":1,"result":{"sessionId":"s1"}}));
-        let turno_id = a.dizer("teste")[0]["id"].as_i64().unwrap();
+        let turno_id = a.dizer("teste", &[])[0]["id"].as_i64().unwrap();
         let ev = a
             .ler(&json!({"id":turno_id,"error":{"code":429,"message":"Quota limit exceeded"}}))
             .eventos;

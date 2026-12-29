@@ -1,7 +1,8 @@
 import { createEffect, createMemo, createResource, createSignal, For, onMount } from 'solid-js';
 import { abas, abreArquivo } from './abas';
 import { comandos, LISTA } from './comandos';
-import { loja } from './loja';
+import { juntaNaMensagem, loja, projeto } from './loja';
+import { tipoMime } from './abrir';
 import { pj } from './ponte';
 
 /** Letras na ordem, com premio para o comeco das palavras e para o nome do arquivo. */
@@ -23,8 +24,10 @@ export const nota = (o_que: string, onde: string): number => {
     }
   return i === q.length ? n - t.length / 100 : 0;
 };
-export default function Paleta(p: { modo: 'arquivos' | 'comandos'; fecha: () => void }) {
-  const [texto, poe] = createSignal(p.modo === 'comandos' ? '>' : ''),
+export default function Paleta(p: { modo: 'arquivos' | 'comandos' | 'juntar'; fecha: () => void }) {
+  // Escolher fecha a paleta, e depois disso `p.modo` ja nao existe.
+  const modo = p.modo;
+  const [texto, poe] = createSignal(modo === 'comandos' ? '>' : ''),
     [i, vai] = createSignal(0),
     [todos] = createResource(
       () => loja.projeto,
@@ -61,7 +64,10 @@ export default function Paleta(p: { modo: 'arquivos' | 'comandos'; fecha: () => 
       .map(({ c }) => ({
         nome: c.split('/').at(-1)!,
         mais: c.split('/').slice(0, -1).join('/'),
-        faz: () => abreArquivo(c, +linha || undefined),
+        faz: () =>
+          modo === 'juntar'
+            ? juntaNaMensagem({ nome: c.split('/').at(-1)!, caminho: `${projeto()!.pasta}/${c}`, tipo: tipoMime(c) })
+            : abreArquivo(c, +linha || undefined),
       }));
   });
   createEffect(() => {

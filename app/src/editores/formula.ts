@@ -37,6 +37,68 @@ const PT: Record<string, string> = {
   ARRUMAR: 'TRIM',
   PROCV: 'VLOOKUP',
   MED: 'MEDIAN',
+  HOJE: 'TODAY',
+  AGORA: 'NOW',
+  DATA: 'DATE',
+  ANO: 'YEAR',
+  MES: 'MONTH',
+  DIA: 'DAY',
+  'DIA.DA.SEMANA': 'WEEKDAY',
+  HORA: 'HOUR',
+  MINUTO: 'MINUTE',
+  DATAM: 'EDATE',
+  FIMMES: 'EOMONTH',
+  DATADIF: 'DATEDIF',
+  DIATRABALHOTOTAL: 'NETWORKDAYS',
+  'CONT.SES': 'COUNTIFS',
+  SOMASES: 'SUMIFS',
+  MEDIASE: 'AVERAGEIF',
+  MEDIASES: 'AVERAGEIFS',
+  MAXIMOSES: 'MAXIFS',
+  MINIMOSES: 'MINIFS',
+  'CONTAR.VAZIO': 'COUNTBLANK',
+  LIN: 'ROW',
+  COL: 'COLUMN',
+  LINS: 'ROWS',
+  COLS: 'COLUMNS',
+  INDICE: 'INDEX',
+  CORRESP: 'MATCH',
+  PROCX: 'XLOOKUP',
+  PROCH: 'HLOOKUP',
+  SES: 'IFS',
+  PARAMETRO: 'SWITCH',
+  'EXT.TEXTO': 'MID',
+  LOCALIZAR: 'SEARCH',
+  PROCURAR: 'FIND',
+  SUBSTITUIR: 'SUBSTITUTE',
+  VALOR: 'VALUE',
+  TEXTO: 'TEXT',
+  UNIRTEXTO: 'TEXTJOIN',
+  'PRI.MAIUSCULA': 'PROPER',
+  REPT: 'REPT',
+  SOMARPRODUTO: 'SUMPRODUCT',
+  MULT: 'PRODUCT',
+  DESVPAD: 'STDEV',
+  'DESVPAD.A': 'STDEV',
+  'STDEV.S': 'STDEV',
+  VAR: 'VAR',
+  MAIOR: 'LARGE',
+  MENOR: 'SMALL',
+  ORDEM: 'RANK',
+  'ORDEM.EQ': 'RANK',
+  'RANK.EQ': 'RANK',
+  'E.CEL.VAZIA': 'ISBLANK',
+  ECELVAZIA: 'ISBLANK',
+  ENUM: 'ISNUMBER',
+  ETEXTO: 'ISTEXT',
+  EERROS: 'ISERROR',
+  EERRO: 'ISERROR',
+  SINAL: 'SIGN',
+  TETO: 'CEILING',
+  ARREDMULTB: 'FLOOR',
+  TRUNCAR: 'TRUNC',
+  NAODISP: 'NA',
+  NAO_DISP: 'NA',
 };
 const semAcento = (t: string) =>
   t
@@ -118,7 +180,247 @@ const casas = (n: number, c: number, f: (x: number) => number) => {
   const p = 10 ** c;
   return f(+(n * p).toPrecision(15)) / p;
 };
+const DIA = 864e5,
+  ZERO = Date.UTC(1899, 11, 30);
+/** Dias desde 1900, como o Excel conta. Texto de data tambem serve. */
+const dia = (v: Valor): Date => {
+  const m = typeof v === 'string' ? v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/) : null,
+    iso = typeof v === 'string' ? v.match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
+  return m
+    ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]))
+    : iso
+      ? new Date(Date.UTC(+iso[1], +iso[2] - 1, +iso[3]))
+      : new Date(ZERO + num(v) * DIA);
+};
+const serie = (d: Date) => (+d - ZERO) / DIA;
+const agora = () => {
+  const d = new Date();
+  return (+d - d.getTimezoneOffset() * 6e4 - ZERO) / DIA;
+};
+const mesDepois = (d: Date, n: number, fim: boolean) => {
+  const alvo = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n + 1, 0));
+  return fim ? alvo : new Date(Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth(), Math.min(d.getUTCDate(), alvo.getUTCDate())));
+};
+/** As posicoes em que todos os criterios valem. */
+const passam = (pares: Arg[]): number[] => {
+  if (!pares.length || pares.length % 2) throw new ErroConta('#VALOR');
+  const v = Array.from({ length: pares.length / 2 }, (_, i) => [plano([pares[i * 2]]), criterio(um(pares[i * 2 + 1]))] as const);
+  return v[0][0].flatMap((_, i) => (v.every(([c, ok]) => ok(c[i] ?? null)) ? [i] : []));
+};
+const escolhidos = (s: Arg, pares: Arg[]) => {
+  const v = plano([s]);
+  return passam(pares).flatMap((i) => (typeof v[i] === 'number' ? [v[i]] : typeof v[i] === 'string' ? (numeroDe(v[i]) ?? []) : []));
+};
+const media = (n: number[]) => {
+  if (!n.length) throw new ErroConta('#DIV/0!');
+  return n.reduce((a, b) => a + b, 0) / n.length;
+};
+const variancia = (n: number[]) => {
+  if (n.length < 2) throw new ErroConta('#DIV/0!');
+  const m = media(n);
+  return n.reduce((a, x) => a + (x - m) ** 2, 0) / (n.length - 1);
+};
+const acha = (o: Valor, v: Valor[]) => {
+  const i = v.findIndex((x) => x !== null && compara(x, o) === 0);
+  if (i < 0) throw new ErroConta('#N/D');
+  return i;
+};
+const emTexto = (v: Valor, f: string) => {
+  if (/[dmy]|aa/i.test(f) && !/[#0]/.test(f)) {
+    const d = dia(v),
+      p = (n: number, k: number) => String(n).padStart(k, '0');
+    return f
+      .replace(/a{4}|y{4}/gi, String(d.getUTCFullYear()))
+      .replace(/a{2}|y{2}/gi, p(d.getUTCFullYear() % 100, 2))
+      .replace(/m{4}/gi, d.toLocaleDateString('pt-BR', { month: 'long', timeZone: 'UTC' }))
+      .replace(/m{3}/gi, d.toLocaleDateString('pt-BR', { month: 'short', timeZone: 'UTC' }).replace('.', ''))
+      .replace(/d{4}/gi, d.toLocaleDateString('pt-BR', { weekday: 'long', timeZone: 'UTC' }))
+      .replace(/\bm{1,2}\b/gi, (x) => p(d.getUTCMonth() + 1, x.length))
+      .replace(/\bd{1,2}\b/gi, (x) => p(d.getUTCDate(), x.length));
+  }
+  const pct = f.includes('%'),
+    n = num(v) * (pct ? 100 : 1),
+    casas0 = f.match(/[.,](0+)\D*$/)?.[1].length ?? 0,
+    t = n.toLocaleString('pt-BR', {
+      minimumFractionDigits: casas0,
+      maximumFractionDigits: casas0,
+      useGrouping: /#[.,]##/.test(f),
+      minimumIntegerDigits: Math.max(1, f.match(/^0+/)?.[0].length ?? 1),
+    });
+  return `${/R\$/.test(f) ? 'R$ ' : ''}${t}${pct ? '%' : ''}`;
+};
 const FAZ: Record<string, (v: Arg[]) => Valor> = {
+  TODAY: () => Math.floor(agora()),
+  NOW: agora,
+  DATE: ([a, m, d]) => serie(new Date(Date.UTC(num(um(a)), num(um(m)) - 1, num(um(d))))),
+  YEAR: ([a]) => dia(um(a)).getUTCFullYear(),
+  MONTH: ([a]) => dia(um(a)).getUTCMonth() + 1,
+  DAY: ([a]) => dia(um(a)).getUTCDate(),
+  HOUR: ([a]) => dia(um(a)).getUTCHours(),
+  MINUTE: ([a]) => dia(um(a)).getUTCMinutes(),
+  WEEKDAY: ([a, t]) => {
+    const d = dia(um(a)).getUTCDay();
+    return t !== undefined && num(um(t)) === 2 ? d || 7 : t !== undefined && num(um(t)) === 3 ? (d + 6) % 7 : d + 1;
+  },
+  EDATE: ([a, n]) => serie(mesDepois(dia(um(a)), num(um(n)), false)),
+  EOMONTH: ([a, n]) => serie(mesDepois(dia(um(a)), num(um(n)), true)),
+  DATEDIF: ([a, b, u]) => {
+    const [x, y] = [dia(um(a)), dia(um(b))],
+      meses = (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + y.getUTCMonth() - x.getUTCMonth() - Number(y.getUTCDate() < x.getUTCDate());
+    if (+y < +x) throw new ErroConta('#NUM');
+    const q = String(um(u) ?? 'D').toUpperCase();
+    return q === 'Y' || q === 'A' ? Math.floor(meses / 12) : q === 'M' ? meses : Math.floor((+y - +x) / DIA);
+  },
+  NETWORKDAYS: ([a, b, f]) => {
+    const [x, y] = [Math.floor(serie(dia(um(a)))), Math.floor(serie(dia(um(b))))],
+      fora = new Set(f === undefined ? [] : plano([f]).flatMap((v) => (v === null ? [] : [Math.floor(serie(dia(v)))])));
+    let n = 0;
+    for (let d = Math.min(x, y); d <= Math.max(x, y); d++) if (![0, 6].includes(new Date(ZERO + d * DIA).getUTCDay()) && !fora.has(d)) n++;
+    return x <= y ? n : -n;
+  },
+  COUNTIFS: (v) => passam(v).length,
+  SUMIFS: ([s, ...c]) =>
+    +escolhidos(s, c)
+      .reduce((a, b) => a + b, 0)
+      .toPrecision(15),
+  AVERAGEIFS: ([s, ...c]) => media(escolhidos(s, c)),
+  AVERAGEIF: ([f, c, s]) => media(escolhidos(s ?? f, [f, c])),
+  MAXIFS: ([s, ...c]) => escolhidos(s, c).reduce((a, b) => Math.max(a, b), -Infinity),
+  MINIFS: ([s, ...c]) => escolhidos(s, c).reduce((a, b) => Math.min(a, b), Infinity),
+  COUNTBLANK: (v) => plano(v).filter((x) => x === null || x === '').length,
+  ROWS: ([a]) => (Array.isArray(a) ? a.length : 1),
+  COLUMNS: ([a]) => (Array.isArray(a) ? a[0].length : 1),
+  INDEX: ([f, l, c]) => {
+    if (!Array.isArray(f)) return um(f);
+    const n = num(um(l)),
+      k = c === undefined ? 0 : num(um(c));
+    const x = f.length === 1 && c === undefined ? f[0][n - 1] : f[Math.max(n, 1) - 1]?.[Math.max(k, 1) - 1];
+    if (x === undefined) throw new ErroConta('#REF');
+    return x;
+  },
+  MATCH: ([o, f, t]) => {
+    const v = plano([f]),
+      k = um(o),
+      modo = t === undefined ? 1 : num(um(t));
+    if (!modo) return acha(k, v) + 1;
+    let i = -1;
+    v.forEach((x, n) => {
+      if (x !== null && (modo > 0 ? compara(x, k) <= 0 : compara(x, k) >= 0)) i = n;
+    });
+    if (i < 0) throw new ErroConta('#N/D');
+    return i + 1;
+  },
+  XLOOKUP: ([o, f, r, senao]) => {
+    const v = plano([f]),
+      i = v.findIndex((x) => x !== null && compara(x, um(o)) === 0);
+    if (i < 0) {
+      if (senao === undefined) throw new ErroConta('#N/D');
+      return um(senao);
+    }
+    return plano([r])[i] ?? null;
+  },
+  HLOOKUP: ([o, f, l, perto]) => {
+    if (!Array.isArray(f)) throw new ErroConta('#VALOR');
+    const k = um(o),
+      exato = perto !== undefined && !certo(um(perto));
+    let i = -1;
+    f[0].forEach((x, n) => {
+      if (x !== null && (exato ? i < 0 && compara(x, k) === 0 : compara(x, k) <= 0)) i = n;
+    });
+    if (i < 0) throw new ErroConta('#N/D');
+    return f[num(um(l)) - 1]?.[i] ?? null;
+  },
+  IFS: (v) => {
+    for (let i = 0; i + 1 < v.length; i += 2) if (certo(um(v[i]))) return um(v[i + 1]);
+    throw new ErroConta('#N/D');
+  },
+  SWITCH: ([o, ...v]) => {
+    for (let i = 0; i + 1 < v.length; i += 2) if (compara(um(o), um(v[i])) === 0) return um(v[i + 1]);
+    if (v.length % 2) return um(v.at(-1)!);
+    throw new ErroConta('#N/D');
+  },
+  MID: ([a, i, n]) => String(mostra(um(a))).substr(num(um(i)) - 1, num(um(n))),
+  FIND: ([a, b, i]) => {
+    const n = mostra(um(b)).indexOf(mostra(um(a)), i === undefined ? 0 : num(um(i)) - 1);
+    if (n < 0) throw new ErroConta('#VALOR');
+    return n + 1;
+  },
+  SEARCH: ([a, b, i]) => {
+    const n = mostra(um(b))
+      .toLowerCase()
+      .indexOf(mostra(um(a)).toLowerCase(), i === undefined ? 0 : num(um(i)) - 1);
+    if (n < 0) throw new ErroConta('#VALOR');
+    return n + 1;
+  },
+  SUBSTITUTE: ([a, de, para, qual]) => {
+    const [t, x, y] = [mostra(um(a)), mostra(um(de)), mostra(um(para))];
+    if (!x) return t;
+    if (qual === undefined) return t.replaceAll(x, y);
+    let n = 0;
+    return t.replaceAll(x, (z) => (++n === num(um(qual)) ? y : z));
+  },
+  VALUE: ([a]) => num(um(a)),
+  TEXT: ([a, f]) => emTexto(um(a), mostra(um(f))),
+  TEXTJOIN: ([s, vazio, ...v]) =>
+    plano(v)
+      .map(mostra)
+      .filter((x) => x || !certo(um(vazio)))
+      .join(mostra(um(s))),
+  PROPER: ([a]) =>
+    mostra(um(a))
+      .toLowerCase()
+      .replace(/(^|[^\p{L}])(\p{L})/gu, (_, x: string, y: string) => x + y.toUpperCase()),
+  REPT: ([a, n]) => mostra(um(a)).repeat(Math.min(5000, Math.max(0, num(um(n))))),
+  SUMPRODUCT: (v) => {
+    const c = v.map((x) => plano([x]));
+    return c[0].reduce<number>(
+      (t, _, i) => t + c.reduce<number>((p, x) => p * (typeof x[i] === 'number' ? x[i] : (numeroDe(String(x[i] ?? '')) ?? 0)), 1),
+      0,
+    );
+  },
+  PRODUCT: (v) => numeros(v).reduce((a, b) => a * b, 1),
+  STDEV: (v) => Math.sqrt(variancia(numeros(v))),
+  VAR: (v) => variancia(numeros(v)),
+  LARGE: ([f, k]) => {
+    const x = numeros([f]).sort((a, b) => b - a)[num(um(k)) - 1];
+    if (x === undefined) throw new ErroConta('#NUM');
+    return x;
+  },
+  SMALL: ([f, k]) => {
+    const x = numeros([f]).sort((a, b) => a - b)[num(um(k)) - 1];
+    if (x === undefined) throw new ErroConta('#NUM');
+    return x;
+  },
+  RANK: ([a, f, sobe]) => {
+    const x = num(um(a)),
+      crescente = sobe !== undefined && certo(um(sobe));
+    return numeros([f]).filter((y) => (crescente ? y < x : y > x)).length + 1;
+  },
+  ISBLANK: ([a]) => um(a) === null || um(a) === '',
+  ISNUMBER: ([a]) => typeof um(a) === 'number',
+  ISTEXT: ([a]) => typeof um(a) === 'string',
+  SIGN: ([a]) => Math.sign(num(um(a))),
+  TRUNC: ([a, b]) => {
+    const n = num(um(a));
+    return Math.sign(n) * casas(Math.abs(n), b === undefined ? 0 : num(um(b)), Math.floor);
+  },
+  CEILING: ([a, b]) => {
+    const p = b === undefined ? 1 : num(um(b));
+    return p ? +(Math.ceil(+(num(um(a)) / p).toPrecision(14)) * p).toPrecision(15) : 0;
+  },
+  FLOOR: ([a, b]) => {
+    const p = b === undefined ? 1 : num(um(b));
+    return p ? +(Math.floor(+(num(um(a)) / p).toPrecision(14)) * p).toPrecision(15) : 0;
+  },
+  EXP: ([a]) => Math.exp(num(um(a))),
+  LN: ([a]) => Math.log(num(um(a))),
+  LOG10: ([a]) => Math.log10(num(um(a))),
+  LOG: ([a, b]) => Math.log(num(um(a))) / Math.log(b === undefined ? 10 : num(um(b))),
+  PI: () => Math.PI,
+  RAND: () => Math.random(),
+  NA: () => {
+    throw new ErroConta('#N/D');
+  },
   SUM: (v) =>
     +numeros(v)
       .reduce((a, b) => a + b, 0)
@@ -205,7 +507,7 @@ const FAZ: Record<string, (v: Arg[]) => Valor> = {
   },
 };
 /** Faz a conta. `le` devolve o valor de uma celula; `=` no comeco ja foi tirado. */
-export const calcula = (texto: string, le: (l: number, c: number) => Valor): Valor => {
+export const calcula = (texto: string, le: (l: number, c: number) => Valor, aqui?: [number, number]): Valor => {
   const v = separa(texto);
   let i = 0;
   const onde = (t: string) => {
@@ -244,6 +546,13 @@ export const calcula = (texto: string, le: (l: number, c: number) => Valor): Val
       i++;
       const n = emIngles(p.v);
       const args: Arg[] = [];
+      // LIN e COL querem o lugar da celula, e nao o que ha nela.
+      if (n === 'ROW' || n === 'COLUMN') {
+        const p2 = v[i]?.t === 'cel' || v[i]?.t === 'faixa' ? onde(v[i++].v.split(':')[0]) : aqui;
+        if (!p2) throw new ErroConta('#VALOR');
+        if (v[i++]?.t !== 'fecha') throw new ErroConta('#ESCRITA');
+        return p2[n === 'ROW' ? 0 : 1] + 1;
+      }
       const pula = () => {
         let fundo = 0;
         while (i < v.length) {
@@ -264,7 +573,7 @@ export const calcula = (texto: string, le: (l: number, c: number) => Valor): Val
         } else if (n === 'IF' && k === 2 && certo(um(args[0]))) {
           pula();
           args.push(null);
-        } else if (n === 'IFERROR' && k === 0) {
+        } else if ((n === 'IFERROR' || n === 'ISERROR') && k === 0) {
           const de = i;
           try {
             args.push(junta());
@@ -281,6 +590,7 @@ export const calcula = (texto: string, le: (l: number, c: number) => Valor): Val
       if (v[i++]?.t !== 'fecha') throw new ErroConta('#ESCRITA');
       if (n === 'IF') return certo(um(args[0])) ? um(args[1]) : args.length > 2 ? um(args[2]) : false;
       if (n === 'IFERROR') return Array.isArray(args[0]) && !args[0].length ? um(args[1]) : um(args[0]);
+      if (n === 'ISERROR') return Array.isArray(args[0]) && !args[0].length;
       if (!FAZ[n]) throw new ErroConta('#NOME');
       return FAZ[n](args);
     }

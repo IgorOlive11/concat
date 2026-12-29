@@ -5,6 +5,7 @@ mod contas;
 mod estado;
 mod ferramentas;
 mod navegador;
+mod planilha;
 mod projeto;
 mod quadro;
 mod rotinas;
@@ -1380,6 +1381,7 @@ fn main() {
             app.manage(vigia::Vigia::default());
             app.manage(quadro::Lembretes::default());
             app.manage(navegador::Navegadores::default());
+            app.manage(planilha::Planilhas::default());
             app.manage(ferramentas::Perguntas::default());
             let h = app.handle();
             ferramentas::atender(h)?;
@@ -1475,6 +1477,7 @@ fn main() {
             saida::exportar,
             saida::abrir_no_sistema,
             saida::ditar,
+            planilha::planilha,
             saida::fazer_pdf,
         ]))
         .build(tauri::generate_context!())

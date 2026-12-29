@@ -1,5 +1,6 @@
 [workspace]
 resolver = "3"
+exclude = ["gridcraft"]
 members = ["motor", "planilha", "projeto", "spec", "tarefas"]
 
 [workspace.package]
@@ -12,3 +13,8 @@ publish = false
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock", "serde"] }
+
+# Duas pecas pequenas do GridCraft com o texto em portugues: `"Total "&A1` e TEXTO saem com virgula, como no Excel daqui.
+[patch."https://github.com/storytold/gridcraft"]
+gridcraft-core = { path = "gridcraft/core" }
+gridcraft-numfmt = { path = "gridcraft/numfmt" }

@@ -20,5 +20,4 @@ nome.video.json (segundos)
   { "de": 0, "dura": 8, "volume": 40, "som": "midia/trilha.mp3" } ] }] }
 A primeira trilha fica na frente. Clipes da mesma trilha nao se cruzam. "corta" e onde comeca dentro do arquivo.
 
-Planilha: .csv com contas em texto (=SOMA(B2:B9)). Documento: .md. A pessoa exporta para Excel, Word, PowerPoint, PDF, PNG e MP4 pelo botao Exportar.
-Painel: .concat/painel.json { "blocos": [{ "titulo": "Vendas", "tipo": "numero|barras|linha|tabela", "csv": "dados/vendas.csv", "x": "mes", "y": "valor", "conta": "soma|media|conta" }] }
+Planilha: .xlsx ou .csv, pelas ferramentas planilha_*. Para comecar uma nova, grave um .csv simples ou use planilha_fazer num .xlsx que ja existe. Formula em portugues ou ingles. Documento: .md. A pessoa exporta para Excel, Word, PowerPoint, PDF, PNG e MP4 pelo botao Exportar.

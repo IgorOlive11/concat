@@ -104,7 +104,7 @@ const arquivos: Record<string, string> = {
   'dados/pedidos.csv':
     'mes,regiao,pedidos,frete\nago,Sudeste,812,15230.50\nago,Sul,340,7120.00\nset,Sudeste,901,16880.10\nset,Sul,372,7704.90\nout,Sudeste,1043,18950.00\nout,Sul,418,8610.30\nnov,Sudeste,1310,22400.75\nnov,Sul,520,10220.00\n',
   'dados/custos.csv':
-    'item,quantidade,valor,total\nCaixa pequena,1200,1.35,=B2*C2\nCaixa grande,430,2.80,=B3*C3\nFita,90,6.10,=B4*C4\nTotal,=SUM(B2:B4),,=SUM(D2:D4)\n',
+    'item,quantidade,valor,total\nCaixa pequena,1200,1.35,=B2*C2\nCaixa grande,430,2.80,=B3*C3\nFita,90,6.10,=B4*C4\nTotal,=SOMA(B2:B4),,=SOMA(D2:D4)\n',
   'atendimento.csv':
     'id,nome,assunto,mensagem\n101,Marina,Cobraram frete com 199 reais,"Oi! Meu pedido deu R$ 199,00 e cobrou frete. Não era grátis a partir desse valor?"\n102,Rafael,Prazo para o Norte,Quantos dias demora para chegar em Belém?\n103,Lúcia,Trocar endereço,Mudei de casa e o pedido já saiu. Dá para trocar?\n',
   '.concat/painel.json': JSON.stringify({
@@ -516,6 +516,98 @@ const TELA_FALSA = async () => {
   return (await c.convertToBlob({ type: 'image/jpeg' })).arrayBuffer();
 };
 
+// Uma planilha de mentira para a previa: so o bastante para desenhar a tela. A de verdade e o motor em nucleo/planilha.
+const folhaAberta: Record<string, { q: string[][]; larguras: Record<number, number>; sujo: boolean; versao: number }> = {};
+const naPlanilha = (caminho: string, p: Record<string, unknown>): unknown => {
+  const f = (folhaAberta[caminho] ??= {
+    q: (arquivos[caminho] ?? '')
+      .trimEnd()
+      .split('\n')
+      .map((l) => [...l.matchAll(/(?:^|,)(?:"([^"]*)"|([^,]*))/g)].map((m) => m[1] ?? m[2])),
+    larguras: {},
+    sujo: false,
+    versao: 1,
+  });
+  const larga = (c: number) => (f.larguras[c] ??= Math.min(320, Math.max(72, ...f.q.map((l) => (l[c]?.length ?? 0) * 7 + 16)))),
+    esquerda = (c: number) => Array.from({ length: c }, (_, i) => larga(i)).reduce((a, b) => a + b, 0);
+  const cel = (x: string) => valor(+x.slice(1) - 1, x.charCodeAt(0) - 65);
+  const valor = (l: number, c: number): number => {
+    const t = f.q[l]?.[c] ?? '';
+    const soma = t.match(/^=SOMA\(([A-Z])(\d+):[A-Z](\d+)\)$/),
+      vezes = t.match(/^=([A-Z]\d+)\*([A-Z]\d+)$/);
+    if (soma) return f.q.slice(+soma[2] - 1, +soma[3]).reduce((n, _, i) => n + cel(`${soma[1]}${+soma[2] + i}`), 0);
+    return vezes ? cel(vezes[1]) * cel(vezes[2]) : +t || 0;
+  };
+  const estado = () => ({
+    folhas: [
+      {
+        nome: caminho
+          .split('/')
+          .at(-1)!
+          .replace(/\.\w+$/, ''),
+        cor: null,
+        oculta: false,
+      },
+    ],
+    atual: 0,
+    sujo: f.sujo,
+    desfaz: f.sujo,
+    refaz: false,
+    versao: f.versao,
+    soLe: false,
+    paleta: [...new Set(PRONTOS.map((x) => x.cor))],
+  });
+  switch (p.faz) {
+    case 'ver': {
+      const t = f.q.map((l, i) =>
+        l.map((x, c) => (x[0] === '=' ? valor(i, c).toLocaleString('pt-BR') : x.replace(/^(\d+)\.(\d+)$/, '$1,$2'))),
+      );
+      return {
+        versao: f.versao,
+        linhas: Array.from({ length: 80 }, (_, i) => [i, i * 21, 21]),
+        colunas: Array.from({ length: 26 }, (_, i) => [i, esquerda(i), larga(i)]),
+        alto: 80 * 21,
+        largo: esquerda(26),
+        nL: 80,
+        nC: 26,
+        usada: [f.q.length, f.q[0].length],
+        preso: { l: 0, c: 0, alto: 0, largo: 0 },
+        grade: true,
+        estilos: [null, { n: true }],
+        celulas: t.flatMap((l, i) => l.map((x, c) => [i, c, x, i ? 0 : 1, /^[\d.,]+$/.test(x) ? 1 : 0])),
+        juntas: [],
+        objetos: [],
+      };
+    }
+    case 'celula':
+      return {
+        texto: f.q[p.l as number]?.[p.c as number] ?? '',
+        nota: null,
+        elo: null,
+        opcoes: null,
+        formato: 'General',
+        junta: null,
+        estilo: { n: p.l === 0, i: false, s: false, t: false, z: 11, h: null, w: false, c: null, f: null },
+      };
+    case 'escreve':
+      while (f.q.length <= (p.l as number)) f.q.push([]);
+      f.q[p.l as number][p.c as number] = p.texto as string;
+      f.sujo = true;
+      f.versao++;
+      return estado();
+    case 'resumo':
+      return { cheias: 0, numeros: 0, soma: 0, media: null, min: 0, max: 0 };
+    case 'funcoes':
+      return ['SOMA', 'SOMASE', 'SOMASES', 'MÉDIA', 'SE', 'PROCV', 'CONT.SE', 'HOJE'];
+    case 'salvar':
+      f.sujo = false;
+      return estado();
+    case 'pula':
+      return [p.l, p.c];
+    default:
+      return p.faz === 'fechar' ? null : estado();
+  }
+};
 const noProjeto = (p: Record<string, unknown>): unknown => {
   const c = p.caminho as string;
   switch (p.faz) {
@@ -748,6 +840,8 @@ const noProjeto = (p: Record<string, unknown>): unknown => {
 export const atende = async (comando: string, a: Record<string, unknown>): Promise<unknown> => {
   const t = a.thread as string;
   switch (comando) {
+    case 'planilha':
+      return copia(naPlanilha(a.caminho as string, a.pedido as Record<string, unknown>));
     case 'projeto':
       return copia(noProjeto(a.pedido as Record<string, unknown>));
     case 'estado':

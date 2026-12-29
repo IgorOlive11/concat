@@ -254,6 +254,7 @@ dependencies = [
  "gridcraft-pdf",
  "serde",
  "serde_json",
+ "zip",
 ]
 
 [[package]]
@@ -840,10 +841,8 @@ dependencies = [
 [[package]]
 name = "gridcraft-core"
 version = "0.20.0"
-source = "git+https://github.com/storytold/gridcraft?rev=62c8582939ce6075146e50decd190b2e40c366e0#62c8582939ce6075146e50decd190b2e40c366e0"
 dependencies = [
  "chrono",
- "js-sys",
  "serde",
  "thiserror 2.0.27",
 ]
@@ -929,7 +928,6 @@ dependencies = [
 [[package]]
 name = "gridcraft-numfmt"
 version = "0.20.0"
-source = "git+https://github.com/storytold/gridcraft?rev=62c8582939ce6075146e50decd190b2e40c366e0#62c8582939ce6075146e50decd190b2e40c366e0"
 dependencies = [
  "gridcraft-core",
 ]

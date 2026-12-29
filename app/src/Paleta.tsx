@@ -34,7 +34,12 @@ export default function Paleta(p: { modo: 'arquivos' | 'comandos' | 'juntar'; fe
       (x) => (x ? pj(x, 'todos', {}).catch(() => []) : []),
     );
   let caixa!: HTMLDialogElement, lista!: HTMLDivElement;
-  onMount(() => caixa.showModal());
+  onMount(() => {
+    caixa.showModal();
+    // O WebKit deixa o cursor antes do `>`, e o que se digita sai na frente dele.
+    const campo = caixa.querySelector('input')!;
+    campo.setSelectionRange(campo.value.length, campo.value.length);
+  });
   const comando = () => texto().startsWith('>');
   const itens = createMemo<{ nome: string; mais: string; faz: () => void }[]>(() => {
     if (comando()) {

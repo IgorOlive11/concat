@@ -2,6 +2,7 @@
 //! que cabe na tela, e a pessoa e o agente mexem pelos mesmos comandos.
 mod csv;
 mod desenho;
+mod molde;
 pub mod nomes;
 
 use base64::{Engine as _, engine::general_purpose::STANDARD as B64};
@@ -26,6 +27,8 @@ pub struct Planilha {
     /// Como o CSV estava escrito. O que a pessoa nao mexeu volta com as mesmas letras.
     cru: Option<csv::Cru>,
     fim: String,
+    /// O molde do TEXTO se grava em portugues, menos num arquivo que ja veio em ingles.
+    molde_pt: bool,
 }
 /// O pedaco que a tela quer ver, em pontos a partir do canto da folha.
 #[derive(Deserialize, Clone, Copy)]
@@ -98,6 +101,28 @@ fn tem_caminho(p: &Json) -> bool {
         _ => false,
     }
 }
+/// As dez cores fixas do seletor do Excel.
+const PADRAO: [&str; 10] = [
+    "#c00000", "#ff0000", "#ffc000", "#ffff00", "#92d050", "#00b050", "#00b0f0", "#0070c0", "#002060", "#7030a0",
+];
+/// Os realces prontos do Excel, pelo nome: `ruim`, `atencao` e `bom`.
+fn realce(p: &mut Json) {
+    let Some(r) = p.get_mut("rule") else { return };
+    let (letra, fundo) = match r["style"].as_str() {
+        Some("ruim") => ("#9C0006", "#FFC7CE"),
+        Some("atencao") => ("#9C5700", "#FFEB9C"),
+        Some("bom") => ("#006100", "#C6EFCE"),
+        _ => {
+            if r["type"] == "colorScale" && r["colors"].is_null() {
+                r["colors"] = json!(["#F8696B", "#FFEB84", "#63BE7B"]);
+            } else if r["type"] == "dataBar" && r["color"].is_null() {
+                r["color"] = json!("#638EC6");
+            }
+            return;
+        }
+    };
+    r["style"] = json!({ "font": { "color": letra }, "fill": fundo });
+}
 /// O recado do motor vem em ingles. Os que a pessoa encontra no dia a dia tem frase propria.
 fn recado(e: &g::EngineError) -> String {
     let t = e.to_string();
@@ -132,23 +157,41 @@ impl Planilha {
         s.set_region("pt-BR").map_err(|e| e.to_string())?;
         // Sem isto as colunas se ajustariam por uma conta aproximada.
         s.text_width = Some(std::sync::Arc::new(|t, f: &g::model::Font, _| {
-            let qual = if f.bold { gridcraft_pdf::Font::HelveticaBold } else { gridcraft_pdf::Font::Helvetica };
+            let qual = if f.bold {
+                gridcraft_pdf::Font::HelveticaBold
+            } else {
+                gridcraft_pdf::Font::Helvetica
+            };
             gridcraft_pdf::text_width(qual, f.size, t)
         }));
         if matches!(f.as_str(), "csv" | "tsv") {
             let cru = csv::Cru::abrir(&mut s, nome, bytes, f == "tsv")?;
-            return Ok(Planilha { s, cru: Some(cru), fim: f });
+            return Ok(Planilha {
+                s,
+                cru: Some(cru),
+                fim: f,
+                molde_pt: true,
+            });
         }
-        s.execute_headless("file.open", json!({ "name": nome, "base64": B64.encode(bytes) }))
-            .map_err(|e| {
-                let t = e.to_string().to_lowercase();
-                if t.contains("password") {
-                    "Esta planilha tem senha".to_string()
-                } else {
-                    "Não consegui ler esta planilha".into()
-                }
-            })?;
-        Ok(Planilha { s, cru: None, fim: f })
+        let (novo, molde_pt) = molde::ao_abrir(bytes);
+        s.execute_headless(
+            "file.open",
+            json!({ "name": nome, "base64": B64.encode(novo.as_deref().unwrap_or(bytes)) }),
+        )
+        .map_err(|e| {
+            let t = e.to_string().to_lowercase();
+            if t.contains("password") {
+                "Esta planilha tem senha".to_string()
+            } else {
+                "Não consegui ler esta planilha".into()
+            }
+        })?;
+        Ok(Planilha {
+            s,
+            cru: None,
+            fim: f,
+            molde_pt,
+        })
     }
     fn doc(&self) -> &g::DocState {
         // Uma planilha sempre tem o documento que abriu: nenhum comando que fecha passa por `pode`.
@@ -179,6 +222,7 @@ impl Planilha {
             "refaz": !d.redo.is_empty(),
             "versao": d.revision,
             "soLe": self.so_le(),
+            "paleta": d.wb.theme.colors.iter().take(10).map(|c| format!("#{c:06x}")).chain(PADRAO.iter().map(|c| (*c).into())).collect::<Vec<String>>(),
         })
     }
 
@@ -457,8 +501,54 @@ impl Planilha {
                 .execute_headless("selection.set", json!({ "range": r.a1(), "active": r.start.a1() }))
                 .map_err(|e| recado(&e))?;
         }
-        let p = traduz(params);
+        let mut p = traduz(params);
+        realce(&mut p);
         self.s.execute_headless(comando, p).map_err(|e| recado(&e))
+    }
+    /// Onde a selecao para com Ctrl e seta: na ponta dos dados.
+    pub fn pula(&mut self, l: u32, c: u32, dl: i32, dc: i32) -> R<[u32; 2]> {
+        let at = CellRef::new(l, c).a1();
+        self.s
+            .execute_headless("selection.set", json!({ "range": at }))
+            .map_err(|e| recado(&e))?;
+        self.s
+            .execute_headless("selection.move", json!({ "dr": dl, "dc": dc, "jump": true }))
+            .map_err(|e| recado(&e))?;
+        let a = self.doc().selection.active;
+        Ok([a.row, a.col])
+    }
+    /// Os valores de uma coluna com filtro, para a pessoa marcar os que ficam.
+    pub fn filtro(&self, l: u32, c: u32) -> R<Json> {
+        let (wb, _, sh) = self.folha();
+        let at = CellRef::new(l, c);
+        let r = (sh.autofilter.as_ref().map(|f| f.range))
+            .filter(|r| r.start.row == l && r.contains(at))
+            .or_else(|| sh.table_at(at).map(|t| t.range))
+            .ok_or("Esta coluna não tem filtro")?;
+        let fim = r.end.row.min(sh.used_range().map_or(r.end.row, |u| u.end.row));
+        let mut v: Vec<(String, bool)> = vec![];
+        let mut visto: HashMap<String, usize> = HashMap::new();
+        for i in l + 1..=fim {
+            let t = mostra(wb, sh, CellRef::new(i, c));
+            let fica = !sh.is_row_filtered(i);
+            match visto.get(&t) {
+                Some(k) => v[*k].1 |= fica,
+                None if v.len() < 2000 => {
+                    visto.insert(t.clone(), v.len());
+                    v.push((t, fica));
+                }
+                None => {}
+            }
+        }
+        Ok(json!({ "coluna": g::core::col_to_letters(c), "valores": v }))
+    }
+    /// Uma planilha em branco, pronta para gravar.
+    pub fn nova() -> R<Vec<u8>> {
+        let mut s = g::Session::new();
+        s.execute_headless("file.new", json!({})).map_err(|e| e.to_string())?;
+        s.execute_headless("sheet.rename", json!({ "name": "Planilha1" }))
+            .map_err(|e| e.to_string())?;
+        g::io::save_bytes(&s.documents()[0].wb, "nova.xlsx").map_err(|e| e.to_string())
     }
     /// Cola um quadro de textos a partir de uma celula, como se a pessoa tivesse digitado cada um.
     pub fn cola(&mut self, l: u32, c: u32, quadro: &[Vec<String>]) -> R<()> {
@@ -521,7 +611,10 @@ impl Planilha {
                 let _ = std::fs::remove_file(&d);
                 r.and(b)
             }
-            _ => g::io::save_bytes(&self.doc().wb, nome).map_err(|e| recado(&e)),
+            _ => {
+                let b = g::io::save_bytes(&self.doc().wb, nome).map_err(|e| recado(&e))?;
+                Ok(if self.molde_pt { molde::ao_salvar(b) } else { b })
+            }
         }
     }
     /// Marca que o que esta na tela e o que esta no disco.
@@ -579,6 +672,15 @@ fn digitado(wb: &Workbook, t: &str) -> String {
         "VERDADEIRO" => return "TRUE".into(),
         "FALSO" => return "FALSE".into(),
         _ => {}
+    }
+    // `3.5` e `0.125` sao numeros quebrados, nao 3 de maio nem 125. `1.234` continua sendo mil e tanto.
+    if let Some((i, d)) = limpo.trim_start_matches('-').split_once('.')
+        && !i.is_empty()
+        && !d.is_empty()
+        && i.bytes().chain(d.bytes()).all(|b| b.is_ascii_digit())
+        && (d.len() != 3 || i.len() > 3 || i.starts_with('0'))
+    {
+        return limpo.into();
     }
     g::core::parse::canonical_typed_input(t, wb.date_system, wb.region).unwrap_or_else(|| t.into())
 }

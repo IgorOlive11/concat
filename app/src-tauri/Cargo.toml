@@ -14,6 +14,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 concat-motor = { path = "../../nucleo/motor" }
+concat-planilha = { path = "../../nucleo/planilha" }
 concat-projeto = { path = "../../nucleo/projeto" }
 concat-spec = { path = "../../nucleo/spec" }
 concat-tarefas = { path = "../../nucleo/tarefas" }
@@ -42,3 +43,8 @@ lto = "thin"
 codegen-units = 1
 strip = true
 opt-level = "s"
+
+# Duas pecas pequenas do GridCraft com o texto em portugues: `"Total "&A1` e TEXTO saem com virgula, como no Excel daqui.
+[patch."https://github.com/storytold/gridcraft"]
+gridcraft-core = { path = "../../nucleo/gridcraft/core" }
+gridcraft-numfmt = { path = "../../nucleo/gridcraft/numfmt" }

@@ -79,7 +79,7 @@ pub fn erro(t: &str) -> &str {
 }
 
 #[derive(Debug, PartialEq)]
-enum Peca<'a> {
+pub(crate) enum Peca<'a> {
     /// Texto entre aspas, nome de folha ou coluna de tabela: passa como esta.
     Crua(&'a str),
     Nome(&'a str),
@@ -87,7 +87,7 @@ enum Peca<'a> {
     Outro(char),
 }
 /// Separa uma formula em pedacos. `virgula`: a virgula entre dois algarismos e parte do numero.
-fn pecas(t: &str, virgula: bool) -> Vec<Peca<'_>> {
+pub(crate) fn pecas(t: &str, virgula: bool) -> Vec<Peca<'_>> {
     let (mut v, mut i) = (vec![], 0);
     let resto = |i: usize| t[i..].chars();
     while let Some(c) = resto(i).next() {
@@ -196,7 +196,11 @@ pub fn para_motor(texto: &str) -> String {
             }
         }
     }
-    r
+    if em_ingles {
+        r
+    } else {
+        format!("={}", crate::molde::para_motor(&r[1..]))
+    }
 }
 /// O caminho de volta: o que a pessoa ve na barra de formula.
 pub fn para_pessoa(texto: &str) -> String {
@@ -224,7 +228,7 @@ pub fn para_pessoa(texto: &str) -> String {
             }
         }
     }
-    r
+    format!("={}", crate::molde::para_pessoa(&r[1..]))
 }
 /// Todos os nomes, para completar enquanto a pessoa digita.
 pub fn todos() -> impl Iterator<Item = (&'static str, &'static str)> {

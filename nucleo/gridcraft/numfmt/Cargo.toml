@@ -1,0 +1,10 @@
+[package]
+name = "gridcraft-numfmt"
+version = "0.20.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Copia do GridCraft com texto e numero em portugues. As mudancas estao marcadas com `Concat:`"
+
+[dependencies]
+gridcraft-core = { path = "../core" }

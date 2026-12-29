@@ -12,6 +12,8 @@ pub struct Cru {
     /// Como o motor escreveria cada campo logo depois de abrir.
     motor: Vec<Vec<String>>,
     /// O mesmo valor sempre foi escrito do mesmo jeito: vale mesmo se a linha mudou de lugar.
+    /// Onde estava cada linha. Nenhum quando duas iguais foram escritas de jeitos diferentes.
+    linhas: HashMap<Vec<String>, Option<usize>>,
     jeito: HashMap<String, Option<String>>,
     marca: bool,
     quebra: &'static str,
@@ -154,7 +156,18 @@ impl Cru {
                 })
                 .or_insert_with(|| Some(a.clone()));
         }
+        let mut linhas: HashMap<Vec<String>, Option<usize>> = HashMap::new();
+        for (i, l) in motor.iter().enumerate() {
+            let c = chave(l.iter().cloned());
+            if !c.is_empty() {
+                linhas
+                    .entry(c)
+                    .and_modify(|x| *x = x.filter(|j| campos[*j] == campos[i]))
+                    .or_insert(Some(i));
+            }
+        }
         Cru {
+            linhas,
             sep,
             campos,
             motor,
@@ -185,6 +198,12 @@ fn campo(wb: &Workbook, sh: &Sheet, at: CellRef, sep: char) -> String {
         _ => String::new(),
     }
 }
+/// Uma linha para achar de novo, sem as vazias do fim.
+fn chave(l: impl Iterator<Item = String>) -> Vec<String> {
+    let mut v: Vec<String> = l.collect();
+    v.truncate(v.iter().rposition(|t| !t.is_empty()).map_or(0, |i| i + 1));
+    v
+}
 pub fn escreve(wb: &Workbook, sh: &Sheet, cru: Option<&Cru>, sep: char) -> Vec<u8> {
     let u = sh.used_range();
     let quebra = cru.map_or("\n", |c| c.quebra);
@@ -195,8 +214,9 @@ pub fn escreve(wb: &Workbook, sh: &Sheet, cru: Option<&Cru>, sep: char) -> Vec<u
         let cheio = u.map_or(0, |r| r.end.col as usize + 1);
         let tinha = cru.and_then(|c| c.campos.get(l)).map_or(cheio, Vec::len);
         let mut r: Vec<String> = (0..cheio.max(tinha))
-            .map(|c| {
-                let t = campo(wb, sh, CellRef::new(l as u32, c as u32), sep);
+            .map(|c| campo(wb, sh, CellRef::new(l as u32, c as u32), sep))
+            .enumerate()
+            .map(|(c, t)| {
                 let Some(k) = cru else { return t };
                 if k.motor.get(l).and_then(|x| x.get(c)) == Some(&t) {
                     return k.campos[l][c].clone();
@@ -206,6 +226,14 @@ pub fn escreve(wb: &Workbook, sh: &Sheet, cru: Option<&Cru>, sep: char) -> Vec<u
             .collect();
         while r.len() > tinha && r.last().is_some_and(String::is_empty) {
             r.pop();
+        }
+        // Linha inteira que so mudou de lugar volta com as letras que tinha.
+        if let Some(k) = cru
+            && let Some(&Some(i)) = k
+                .linhas
+                .get(&chave((0..cheio).map(|c| campo(wb, sh, CellRef::new(l as u32, c as u32), sep))))
+        {
+            r = k.campos[i].clone();
         }
         let aspas = |t: &String| {
             if t.contains([sep, '"', '\n', '\r']) {

@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/IgorOlive11/concat/compare/v0.2.0...v0.3.0) (2026-12-29)
+
+
+### Novidades
+
+* editores de verdade, conversa com fila e comparação, VPS, quadro e configurações ([#12](https://github.com/IgorOlive11/concat/issues/12)) ([acacc80](https://github.com/IgorOlive11/concat/commit/acacc80879d7f16da1463558177b783057c700e6))
+
 ## [0.2.0](https://github.com/IgorOlive11/concat/compare/v0.1.0...v0.2.0) (2026-12-29)
 
 

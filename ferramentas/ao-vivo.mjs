@@ -32,19 +32,25 @@ if (roda('git', ['branch', '--show-current']).sai !== branch) {
 }
 mkdirSync(casa, { recursive: true });
 
-/** As dependencias so se instalam de novo quando a lista muda. */
+/** As dependencias so se instalam de novo quando a lista muda. A raiz tem os desenhos do fundo; `app`, o resto. */
 const instala = () => {
-  const agora = createHash('sha256')
-      .update(readFileSync(join(app, 'package-lock.json')))
-      .digest('hex'),
-    marca = join(casa, 'dependencias');
-  if (existsSync(join(app, 'node_modules')) && existsSync(marca) && readFileSync(marca, 'utf8') === agora) return false;
-  diz('Instalando as dependências');
-  // No Windows o npm e um .cmd, que so abre pelo shell. Nada de fora entra nesta linha.
-  const r = spawnSync('npm ci --no-audit --no-fund', { cwd: app, shell: true, stdio: 'inherit' });
-  if (r.status !== 0) para('O npm falhou');
-  writeFileSync(marca, agora);
-  return true;
+  let mudou = false;
+  for (const [nome, pasta, extra] of [
+    ['raiz', raiz, ' --ignore-scripts'],
+    ['app', app, ''],
+  ]) {
+    const agora = createHash('sha256')
+        .update(readFileSync(join(pasta, 'package-lock.json')))
+        .digest('hex'),
+      marca = join(casa, `dependencias-${nome}`);
+    if (existsSync(join(pasta, 'node_modules')) && existsSync(marca) && readFileSync(marca, 'utf8') === agora) continue;
+    diz('Instalando as dependências');
+    // No Windows o npm e um .cmd, que so abre pelo shell. Nada de fora entra nesta linha.
+    if (spawnSync(`npm ci --no-audit --no-fund${extra}`, { cwd: pasta, shell: true, stdio: 'inherit' }).status !== 0) para('O npm falhou');
+    writeFileSync(marca, agora);
+    mudou = true;
+  }
+  return mudou;
 };
 let tela;
 const abreTela = () => {

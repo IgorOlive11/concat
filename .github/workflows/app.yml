@@ -52,7 +52,7 @@ jobs:
           key: windows-${{ hashFiles('app/src-tauri/Cargo.lock') }}
           restore-keys: windows-
       # Tudo no mesmo pedido: os testes usam as mesmas pecas que o app monta logo depois.
-      - run: cargo test --locked --release -p concat -p concat-documento -p concat-filme -p concat-imagem -p concat-motor -p concat-pdf -p concat-planilha -p concat-projeto -p concat-slides -p concat-spec -p concat-tarefas
+      - run: cargo test --locked --release -p concat -p concat-documento -p concat-filme -p concat-imagem -p concat-motor -p concat-pdf -p concat-planilha -p concat-projeto -p concat-slides -p concat-spec -p concat-tarefas -p rsa
         working-directory: app/src-tauri
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always() && !inputs.tag && steps.guardado.outputs.cache-hit != 'true'

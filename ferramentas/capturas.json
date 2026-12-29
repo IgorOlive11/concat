@@ -13,7 +13,7 @@
   {"nome": "PDF", "vista": "arquivo:docs/proposta.pdf", "espera": 2500},
   {"nome": "Slides", "vista": "arquivo:midia/novidade.pptx", "espera": 2500},
   {"nome": "Imagem", "vista": "arquivo:midia/post.psd", "espera": 2500},
-  {"nome": "Vídeo", "vista": "arquivo:midia/novidade.video.json", "espera": 2500, "clica": ["Tocar", "Pausar"]},
+  {"nome": "Vídeo", "vista": "arquivo:midia/novidade.video.json", "espera": 2500, "clica": ["Tocar (Espaço)", "Pausar (Espaço)"]},
   {"nome": "Quadro", "vista": "quadro"},
   {"nome": "Banco", "vista": "ver:banco", "espera": 2500, "clica": ["Ver dados"]},
   {"nome": "Publicação", "vista": "ver:publicar"},

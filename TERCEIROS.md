@@ -33,6 +33,7 @@ Vêm do npm e do crates.io, com versão presa no arquivo de trava.
 | Nota em Markdown para Word | fflate, para o zip | MIT |
 | Vídeo | FilmCraft (motor de corte, efeitos, texto e gravação), revisão `ac0624e` | MIT ou Apache 2.0, usado sem mudança |
 | Ouvir os sons do vídeo | Symphonia | MPL 2.0, usado sem mudança |
+| Conferir assinatura em PDF | A metade pública do `rsa` (RustCrypto), em `nucleo/rsa` | MIT |
 | Banco | rusqlite, rust-postgres | MIT |
 | Navegador do agente | tungstenite | MIT ou Apache 2.0 |
 | Senha do banco | keyring | MIT ou Apache 2.0 |

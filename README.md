@@ -6,7 +6,7 @@
 
 <h3 align="center"><a href="https://claude.ai/artifact/5MJLCGeiY8x1kQjQhmvxEG">Abrir o protótipo</a></h3>
 
-<p align="center"><img src="docs/imagens/abertura.jpg" alt="Tela de projeto do Concat, com os agentes, as partes do trabalho e a conversa" width="960"></p>
+<p align="center"><img src="docs/imagens/abertura.jpg" alt="Tela de projeto do Concat, com os agentes, os arquivos e a conversa" width="960"></p>
 
 ## Recursos
 
@@ -46,7 +46,7 @@ A conversa passa para a sua próxima conta e avisa.
 
 ### Editores dentro do app
 
-Código, imagem, vídeo, documento, planilha e slides. Tudo sai em formato comum.
+Excel, Word, PowerPoint, PDF, Photoshop, vídeo e código. Você e o agente no mesmo arquivo aberto.
 
 </td>
 <td width="50%"><img src="docs/imagens/editores.jpg" alt="Tela do Concat: editores dentro do app" width="100%" /></td>
@@ -95,12 +95,7 @@ Cores, fundos animados e letras, no claro e no escuro.
 
 ## Desenvolver
 
-```sh
-npm install
-npm run prototipo
-```
-
-O app, com Rust instalado:
+Com Node e Rust instalados:
 
 ```sh
 cd app

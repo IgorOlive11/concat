@@ -2400,7 +2400,8 @@ button.checagem:hover {
   padding-bottom: 20px;
 }
 .coluna-q {
-  flex: 1 0 200px;
+  flex: 1 1 200px;
+  min-width: 184px;
   max-width: 360px;
   min-height: 0;
   display: flex;
@@ -2417,8 +2418,20 @@ button.checagem:hover {
   flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 5px;
   padding: 8px 6px 4px 14px;
+}
+.coluna-q > header h2 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.coluna-q > header .icone-btn {
+  width: 28px;
+}
+.coluna-q > header .icone-btn + * {
+  margin-left: -6px;
 }
 .cartoes {
   flex: 1;
@@ -3432,6 +3445,11 @@ input[type='range']::-webkit-slider-thumb {
   gap: 4px;
   font-size: 13px;
   color: var(--mu);
+}
+:where(.campo-n > select) {
+  min-height: 38px;
+  padding-left: 12px;
+  font-size: 14px;
 }
 .cor-ed {
   display: grid;
@@ -5690,22 +5708,27 @@ button.passo:hover {
   color: var(--t2);
   flex: none;
 }
+/* O nome que nao cabe desce para a linha de baixo, que nao aparece: fica so o desenho, nunca meia letra. */
 .seletor-conta {
   flex: 0 1 auto;
   overflow: hidden;
-  min-height: 34px;
+  height: 34px;
+  min-width: 31px;
   margin-right: auto;
   padding: 0 8px;
   border-radius: 4px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 7px;
+  gap: 34px 7px;
   font-size: 14px;
   transition: background-color 160ms;
 }
-.seletor-conta:hover,
-.seletor-conta[aria-expanded='true'] {
-  background: rgba(var(--ar), var(--as));
+.seletor-conta > :first-child {
+  height: 34px;
+}
+.seletor-conta > .cheio {
+  max-width: 120px;
 }
 .enviar-btn {
   flex: none;

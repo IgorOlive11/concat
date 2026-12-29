@@ -1,0 +1,17 @@
+# So a metade publica do `rsa` 0.10.0-rc.18: a conta que confere uma assinatura. A metade da chave privada, que tem uma
+# falha conhecida e sem conserto (RUSTSEC-2023-0071), nao vem junto. Quem assina aqui e outra biblioteca.
+[package]
+name = "rsa"
+version = "0.10.0-rc.18"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+default = ["std"]
+std = []
+hazmat = []
+encoding = []
+
+[dependencies]
+crypto-bigint = { version = "0.7.11", default-features = false, features = ["alloc"] }

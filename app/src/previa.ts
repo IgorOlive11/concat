@@ -185,6 +185,7 @@ const linhas: Record<string, Linha[]> = {
   ],
   torq: [
     { de: 'voce', texto: 'Corrige o frete grátis e prepara a versão.' },
+    { de: 'acao', nome: 'Write', texto: '.concat/specs/frete-gratis/tarefas.md' },
     { de: 'agente', texto: 'O Back-end achou a causa e espera o seu aceite. Depois dele os testes passam e a versão pode subir.' },
     {
       de: 'proposta',
@@ -310,7 +311,8 @@ const spec = (): Spec => ({
     '# Frete grátis no limite\n\nHoje quem compra exatamente o valor do limite paga frete.\n\n## 1. Cálculo\n- 1.1 Quando o total com desconto chega a R$ 199, o sistema deve cobrar frete zero.\n- 1.2 Quando o total fica abaixo de R$ 199, o sistema deve cobrar a tabela da região.\n\n## 2. Exceções\n- 2.1 Quando o pedido é cancelado, o sistema deve cobrar frete zero.\n- 2.2 Quando não há faixa para a região, o sistema deve avisar e não fechar o pedido.\n',
   desenho:
     '## O que muda\n\nA conta usa o total com desconto, não o subtotal.\n\n- `frete.ts`: compara o total com o limite\n- `cupom.ts`: desconto nunca passa do subtotal\n\n## Como testar\n\nUm teste por critério, com o número dele no nome.\n',
-  tarefasMd: 'x',
+  tarefasMd:
+    '# Tarefas\n\n- [x] Usar o total com desconto na conta\n- [ ] Limitar o cupom ao valor do pedido\n- [ ] Testar os quatro critérios\n',
   criterios: [
     { id: '1.1', quando: 'o total com desconto chega a R$ 199', deve: 'cobrar frete zero' },
     { id: '1.2', quando: 'o total fica abaixo de R$ 199', deve: 'cobrar a tabela da região' },
@@ -363,6 +365,12 @@ const spec = (): Spec => ({
   problemas: [],
   estado: { titulo: 'Frete grátis no limite', modo: 'direto', thread: 'torq' },
 });
+for (const [n, x] of [
+  ['requisitos', spec().requisitos],
+  ['desenho', spec().desenho],
+  ['tarefas', spec().tarefasMd],
+])
+  arquivos[`.concat/specs/frete-gratis/${n}.md`] = x ?? '';
 const passou = (n: string) => ({ name: n, status: 'COMPLETED', conclusion: 'SUCCESS' }),
   pr = (number: number, title: string, headRefName: string, o: Partial<PedidoGh> = {}): PedidoGh => ({
     number,

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-exclude = ["gridcraft"]
+exclude = ["gridcraft", "rsa"]
 members = ["documento", "filme", "imagem", "motor", "pdf", "planilha", "projeto", "slides", "spec", "tarefas"]
 
 [workspace.package]
@@ -21,6 +21,8 @@ gridcraft-numfmt = { path = "gridcraft/numfmt" }
 
 # Os motores contam com os consertos que o craft-libs fez nestas pecas de desenho e de PDF.
 [patch.crates-io]
+# A metade privada do rsa tem uma falha sem conserto e ninguem aqui usa: fica so a que confere assinatura.
+rsa = { path = "rsa" }
 hayro = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
 hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
 hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }

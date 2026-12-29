@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.2.0](https://github.com/IgorOlive11/concat/compare/v0.1.0...v0.2.0) (2026-12-29)
+
+
+### Novidades
+
+* **app:** instalador próprio e atualização automática ([#8](https://github.com/IgorOlive11/concat/issues/8)) ([4df88a0](https://github.com/IgorOlive11/concat/commit/4df88a0094ca714266546c2ff24cadbf5a2bf8f1))
+* **app:** múltiplos agentes, tela de contas e popover de uso ([#6](https://github.com/IgorOlive11/concat/issues/6)) ([b17aa5b](https://github.com/IgorOlive11/concat/commit/b17aa5b95c0500d72fa5542c6e11515d70e4840e))
+* **app:** o app chega ao protótipo ([#7](https://github.com/IgorOlive11/concat/issues/7)) ([68ef7ba](https://github.com/IgorOlive11/concat/commit/68ef7babc14f52cb8ba441a80a60541ac0b999d4))
+* **app:** primeira conversa real com Claude e Codex ([#5](https://github.com/IgorOlive11/concat/issues/5)) ([31fffb0](https://github.com/IgorOlive11/concat/commit/31fffb043d6f3c5c0747529adcc3c7172b760da0))
+* **app:** tela nova, abrir com e correções da rodada de testes ([#10](https://github.com/IgorOlive11/concat/issues/10)) ([ccd9bb3](https://github.com/IgorOlive11/concat/commit/ccd9bb306ced64c9f6e5b14580ec1ed1afad7230))
+* protótipo, regras e verificadores ([a12119a](https://github.com/IgorOlive11/concat/commit/a12119a3fdf40407d4fc99b9f44f39f882e246e1))
+
+
+### Correções
+
+* **tela:** escolha mostra o resultado, e o repositório fica sem método de especificação ([#4](https://github.com/IgorOlive11/concat/issues/4)) ([9ffbc08](https://github.com/IgorOlive11/concat/commit/9ffbc088260125dba1f2270918f0faa738f0127c))
+
 ## 0.1.0 (2026-12-28)
 
 

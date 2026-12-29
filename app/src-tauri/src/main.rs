@@ -1303,6 +1303,27 @@ fn remover_conta(app: AppHandle, s: State<App>, conta_id: String) -> R<()> {
     Ok(())
 }
 
+/// A pagina de um projeto abre dentro da janela, e no Windows recebe a ponte do Tauri.
+/// So a tela do Concat manda comandos: qualquer outra origem ouve nao.
+fn da_casa(origem: Option<&str>) -> bool {
+    origem.is_none_or(|o| {
+        matches!(o, "tauri://localhost" | "http://tauri.localhost" | "https://tauri.localhost")
+            || (cfg!(debug_assertions) && o == "http://localhost:1420")
+    })
+}
+fn so_do_concat(
+    faz: impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static,
+) -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
+    move |i| {
+        let o = i.message.headers().get("origin").map(|v| v.to_str().unwrap_or("?").to_string());
+        if da_casa(o.as_deref()) {
+            return faz(i);
+        }
+        i.resolver.reject("Esta pagina nao pode mandar no Concat");
+        true
+    }
+}
+
 fn main() {
     // O agente abriu este programa so para falar com o app que ja esta aberto.
     if std::env::args().any(|a| a == "--ferramentas") {
@@ -1385,7 +1406,7 @@ fn main() {
                 }
             }
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(so_do_concat(tauri::generate_handler![
             estado,
             sincronizar_contas,
             historico,
@@ -1454,8 +1475,8 @@ fn main() {
             saida::exportar,
             saida::abrir_no_sistema,
             saida::ditar,
-            saida::fazer_pdf
-        ])
+            saida::fazer_pdf,
+        ]))
         .build(tauri::generate_context!())
         .expect("o app nao abriu")
         .run(|app, e| {
@@ -1464,4 +1485,22 @@ fn main() {
                 atualiza::ao_sair(app);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::da_casa;
+    #[test]
+    fn so_a_tela_do_concat_manda() {
+        assert!(da_casa(None) && da_casa(Some("tauri://localhost")) && da_casa(Some("http://tauri.localhost")));
+        for o in [
+            "null",
+            "arquivo://localhost",
+            "http://arquivo.localhost",
+            "https://exemplo.com",
+            "?",
+        ] {
+            assert!(!da_casa(Some(o)), "{o}");
+        }
+    }
 }

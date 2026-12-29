@@ -1,9 +1,10 @@
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
 import { abre, abreArquivo, lembra, lembrado } from '../abas';
 import { comandos } from '../comandos';
-import { falha, loja, mexida, recarregaGit, tenta } from '../loja';
+import { aqui, loja, mexida, recarregaGit, tenta } from '../loja';
 import { pj } from '../ponte';
 import { Botao, quanto } from '../partes';
+import { Abrindo } from '../editores/Abrindo';
 import { citavel } from './citar';
 import { remendo, trechos, type Trecho } from './diferenca';
 import { abreModelo, acompanha, caminhoDe, conflitos, guardado, salva, salvaTudo, usaDisco } from './modelos';
@@ -61,7 +62,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
   const leBase = async () => {
     const c = p.caminho;
     try {
-      const l = loja.git[loja.projeto]?.tem ? await pj(loja.projeto, 'lados', { caminho: c, de: null, lado: 'mudou' }) : null;
+      const l = loja.git[aqui()]?.tem ? await pj(aqui(), 'lados', { caminho: c, de: null, lado: 'mudou' }) : null;
       if (c !== p.caminho) return;
       base = l?.antes ?? null;
       pintaMargem();
@@ -70,7 +71,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
     }
     if (quem())
       try {
-        autoria = await pj(loja.projeto, 'autoria', { caminho: c });
+        autoria = await pj(aqui(), 'autoria', { caminho: c });
       } catch {
         autoria = [];
       }
@@ -113,6 +114,8 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
       ed!.setModel(g.modelo);
       poeIdioma(monaco.languages.getLanguages().find((l) => l.id === g.modelo.getLanguageId())?.aliases?.[0] ?? g.modelo.getLanguageId());
       if (g.vista) ed!.restoreViewState(g.vista);
+      // Pinta ja: sem isto passa um quadro vazio entre um arquivo e outro.
+      ed!.render(true);
       if (p.linha) {
         ed!.revealLineInCenter(p.linha);
         ed!.setPosition({ lineNumber: p.linha, column: 1 });
@@ -123,8 +126,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
       ed!.focus();
     } catch (e) {
       ed?.setModel(null);
-      poeNao('');
-      falha(e);
+      poeNao(String(e));
     }
   };
   onMount(() => {
@@ -154,7 +156,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
     const abridor = monaco.editor.registerEditorOpener({
       openCodeEditor: (_, u, s) => {
         const c = caminhoDe(u);
-        if (c.projeto !== loja.projeto) return false;
+        if (c.projeto !== aqui()) return false;
         abreArquivo(c.caminho, s ? ('startLineNumber' in s ? s.startLineNumber : s.lineNumber) : undefined);
         return true;
       },
@@ -185,7 +187,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
   });
   createEffect(
     on(
-      () => [p.caminho, loja.projeto] as const,
+      () => [p.caminho, aqui()] as const,
       ([c]) => void poe(c),
     ),
   );
@@ -206,7 +208,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
     on(
       mexida,
       (m) => {
-        if (m.projeto === loja.projeto) void acompanha(m.projeto, m.caminhos).then(leBase);
+        if (m.projeto === aqui()) void acompanha(m.projeto, m.caminhos).then(leBase);
       },
       { defer: true },
     ),
@@ -234,7 +236,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
   const escolhe = async (t: Trecho) => {
     const m = ed!.getModel()!;
     if (m.getAlternativeVersionId() !== guardado(p.caminho)!.gravada && !(await salva(p.caminho))) return;
-    await tenta(pj(loja.projeto, 'trecho', { remendo: remendo(p.caminho, t, base!, m.getValue()), indice: true, contrario: false }));
+    await tenta(pj(aqui(), 'trecho', { remendo: remendo(p.caminho, t, base!, m.getValue()), indice: true, contrario: false }));
     poeAberto(null);
     await recarregaGit();
     await leBase();
@@ -255,7 +257,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
           </div>
         </Show>
         <Show when={nao()}>
-          <div class="espera">{nao()}</div>
+          <Abrindo caminho={p.caminho} erro={nao()} deNovo={() => void poe(p.caminho)} />
         </Show>
         <div class="monaco" ref={alvo} classList={{ some: !!nao() }} />
         <Show when={aberto()}>
@@ -292,10 +294,10 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
         </Show>
         <footer class="rodape-ed">
           <button type="button" class="elo" onClick={() => comandos.versoes?.()}>
-            {loja.git[loja.projeto]?.branch ?? ''}
+            {loja.git[aqui()]?.branch ?? ''}
           </button>
           <span>{idioma()}</span>
-          <Show when={loja.git[loja.projeto]?.mudancas.some((m) => m.caminho === p.caminho)}>
+          <Show when={loja.git[aqui()]?.mudancas.some((m) => m.caminho === p.caminho)}>
             <button
               type="button"
               class="elo"

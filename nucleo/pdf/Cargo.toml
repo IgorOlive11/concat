@@ -1,0 +1,13 @@
+[package]
+name = "concat-pdf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64 = "0.22"
+serde_json.workspace = true
+# O motor do PdfCraft, sem a tela dele: desenha, comenta, preenche, assina, troca texto, junta e protege.
+pdfcraft-automation = { git = "https://github.com/storytold/pdfcraft", rev = "244fae6726afc565496fced0dbc1e99b696cb9d6" }
+pdfcraft-engine = { git = "https://github.com/storytold/pdfcraft", rev = "244fae6726afc565496fced0dbc1e99b696cb9d6" }

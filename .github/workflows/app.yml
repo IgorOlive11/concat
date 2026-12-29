@@ -21,8 +21,10 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     env:
+      # A criptografia que os motores usam traz a parte em assembly pronta.
+      AWS_LC_SYS_PREBUILT_NASM: 1
       CHAVE_PUBLICA: ${{ vars.TAURI_CHAVE_PUBLICA }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,10 +36,29 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm ci
         working-directory: app
-      - run: cargo test --locked
-        working-directory: nucleo
-      - run: cargo test --locked --release
+      # Os motores dos editores sao grandes: o que ja foi compilado com as mesmas versoes nao se compila de novo.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: guardado
+        # O que vai assinado se compila do zero.
+        if: ${{ !inputs.tag }}
+        with:
+          path: &compilado |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            app/src-tauri/target/release/build
+            app/src-tauri/target/release/deps
+            app/src-tauri/target/release/.fingerprint
+          key: windows-${{ hashFiles('app/src-tauri/Cargo.lock') }}
+          restore-keys: windows-
+      # Tudo no mesmo pedido: os testes usam as mesmas pecas que o app monta logo depois.
+      - run: cargo test --locked --release -p concat -p concat-documento -p concat-filme -p concat-imagem -p concat-motor -p concat-pdf -p concat-planilha -p concat-projeto -p concat-slides -p concat-spec -p concat-tarefas -p rsa
         working-directory: app/src-tauri
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always() && !inputs.tag && steps.guardado.outputs.cache-hit != 'true'
+        with:
+          path: *compilado
+          key: windows-${{ hashFiles('app/src-tauri/Cargo.lock') }}
       # Uma copia so para a prova: chave descartavel, criada aqui, e versoes servidas por esta maquina.
       - name: Montar a copia da prova
         shell: bash
@@ -61,15 +82,17 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: prova-instalador, path: relatorios/instalador, retention-days: 7, if-no-files-found: ignore }
-      # A copia que a pessoa recebe. Com a chave publica, ela se atualiza; sem, avisa que nao.
+      # A copia que a pessoa recebe, com a chave publica dentro. So na release: no pull request, a copia da prova ja mostra que monta.
       - name: Montar o instalador
+        if: inputs.tag || github.event_name == 'workflow_dispatch'
         shell: bash
         working-directory: app
         run: |
           jq -n --arg k "$CHAVE_PUBLICA" '{plugins: {updater: {pubkey: $k}}}' > "$RUNNER_TEMP/config.json"
           npx tauri build --config "$RUNNER_TEMP/config.json"
           mv src-tauri/target/release/bundle/nsis/*-setup.exe "$RUNNER_TEMP/Concat-setup.exe"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: inputs.tag || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: concat-windows
           path: ${{ runner.temp }}/Concat-setup.exe

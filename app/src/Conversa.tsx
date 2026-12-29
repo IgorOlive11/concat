@@ -5,6 +5,7 @@ import { Conversas } from './Conversas';
 import Compositor from './Compositor';
 import { calada, Fala, Passos, Pergunta, Permissao, veMudanca } from './Falas';
 import {
+  aqui,
   abreThread,
   atual,
   deNovo,
@@ -23,9 +24,10 @@ import {
   threads,
   vivo,
 } from './loja';
+import { FaixaDoLugar } from './Levar';
 import { Marcado } from './Marcado';
 import { nucleo, pj, type Linha } from './ponte';
-import { BotaoIcone, Divisa, estadoTexto, Gato, Icone, Menu, pergunta } from './partes';
+import { BotaoIcone, Divisa, estadoTexto, Gato, Icone, Menu, rodaDeLado } from './partes';
 
 const MAX_ABERTAS = 8;
 const duracao = (s: number) => (s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`);
@@ -66,7 +68,7 @@ function Especificacao(p: { linhas: Linha[] }) {
     ),
   );
   const [s] = createResource(
-    () => (nome() ? ([loja.projeto, nome(), vez()] as const) : null),
+    () => (nome() ? ([aqui(), nome(), vez()] as const) : null),
     ([pr, n]) => pj(pr, 'especificacao', { nome: n }).catch(() => null),
   );
   const partes = (): [string, string, string | null | undefined][] => [
@@ -108,14 +110,23 @@ function Especificacao(p: { linhas: Linha[] }) {
   );
 }
 
+const NO_PROJETO = ['Explica este projeto', 'O que mudou por último?', 'Roda os testes e conserta o que falhar'];
+/** Pasta que acabou de nascer: o comeco da frase, para a pessoa terminar. */
+const DO_ZERO = ['Monta uma apresentação sobre ', 'Cria uma planilha para ', 'Faz um site para '];
 const SUGESTOES = ['O que faço primeiro?', 'Organiza as minhas tarefas de hoje', 'O que ficou parado nos projetos?'];
 function Vazia() {
   const todos = () => [orquestrador()!, ...oficios()].filter(Boolean),
-    o = () => todos().find((x) => x.id === loja.oficioNovo) ?? todos()[0];
+    o = () => todos().find((x) => x.id === loja.oficioNovo) ?? todos()[0],
+    [raiz] = createResource(
+      () => !noGeral() && aqui(),
+      (p) => pj(p, 'listar', { dir: '' }).catch(() => null),
+    ),
+    doZero = () => raiz()?.every((x) => /^(\.|AGENTS\.md$|CLAUDE\.md$)/.test(x.nome)),
+    ideias = () => (noGeral() ? SUGESTOES : raiz.loading ? [] : doZero() ? DO_ZERO : NO_PROJETO);
   return (
     <div class="vazia">
       <Gato gato={o()?.gato ?? 0} lado={104} />
-      <Show when={todos().length > 1}>
+      <Show when={todos().length > 1} fallback={<strong>{o()?.nome}</strong>}>
         <div class="escolhe-agente" role="radiogroup" aria-label="Com quem falar">
           <For each={todos()}>
             {(x) => (
@@ -126,9 +137,9 @@ function Vazia() {
           </For>
         </div>
       </Show>
-      <Show when={noGeral()}>
+      <Show when={noGeral() || !threads().length}>
         <div class="sugestoes">
-          <For each={SUGESTOES}>
+          <For each={ideias()}>
             {(s) => (
               <button
                 type="button"
@@ -137,7 +148,7 @@ function Vazia() {
                   pedeFoco();
                 }}
               >
-                {s}
+                {s.trim()}
               </button>
             )}
           </For>
@@ -219,16 +230,6 @@ export default function Conversa() {
       },
     ),
   );
-  const modelo = async () => {
-    const m = await pergunta({
-      titulo: 'Modelo',
-      texto: 'Vazio usa o padrão do agente.',
-      campo: ' ',
-      valor: t()!.modelo ?? '',
-      sim: 'Usar',
-    });
-    if (m !== null) await tenta(nucleo.mudarThread(id(), { modelo: m })).then(recarrega);
-  };
   const origem = () => loja.estado.threads.find((x) => x.id === t()?.origem);
   let fios!: HTMLDivElement;
   // A conversa aberta fica sempre a vista, tambem quando a coluna estreita.
@@ -244,7 +245,7 @@ export default function Conversa() {
       <Divisa nome="Largura da conversa" guarda="l-conversa" padrao={400} min={320} max={760} inverte />
       <header>
         <BotaoIcone n="lista" nome="Conversas" aria-expanded={lista()} onClick={() => abreLista(!lista())} />
-        <div class="fios" role="tablist" aria-label="Conversas abertas" ref={fios}>
+        <div class="fios" role="tablist" aria-label="Conversas abertas" ref={fios} onWheel={rodaDeLado}>
           <For each={abertas()}>
             {(x) => (
               <button
@@ -280,7 +281,6 @@ export default function Conversa() {
                 icone: 'alfinete',
                 faz: () => void tenta(nucleo.mudarThread(id(), { fixada: !t()!.fixada })).then(recarrega),
               },
-              { nome: 'Escolher modelo', icone: 'ajustes', faz: () => void modelo() },
               {
                 nome: 'Arquivar',
                 icone: 'caixa',
@@ -299,6 +299,7 @@ export default function Conversa() {
           Sem conexão com a VPS. O agente continua lá.
         </div>
       </Show>
+      <FaixaDoLugar />
       <div class="conversa-meio">
         <Show when={lista()}>
           <Conversas fecha={() => abreLista(false)} />

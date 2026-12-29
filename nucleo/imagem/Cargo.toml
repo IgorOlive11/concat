@@ -1,0 +1,19 @@
+[package]
+name = "concat-imagem"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+# O motor do PhotoCraft, sem a tela dele: camadas, pincel, selecao, texto, forma, ajuste, filtro, efeito e PSD.
+photocraft-automation = { git = "https://github.com/storytold/photocraft", rev = "3550f44e76d353e0eb32c4361adfefda46347385" }
+photocraft-compose = { git = "https://github.com/storytold/photocraft", rev = "3550f44e76d353e0eb32c4361adfefda46347385" }
+photocraft-doc = { git = "https://github.com/storytold/photocraft", rev = "3550f44e76d353e0eb32c4361adfefda46347385" }
+photocraft-engine = { git = "https://github.com/storytold/photocraft", rev = "3550f44e76d353e0eb32c4361adfefda46347385" }
+photocraft-geom = { git = "https://github.com/storytold/photocraft", rev = "3550f44e76d353e0eb32c4361adfefda46347385" }
+photocraft-io = { git = "https://github.com/storytold/photocraft", rev = "3550f44e76d353e0eb32c4361adfefda46347385" }
+photocraft-raster = { git = "https://github.com/storytold/photocraft", rev = "3550f44e76d353e0eb32c4361adfefda46347385" }

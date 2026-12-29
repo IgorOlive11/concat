@@ -5,7 +5,7 @@
   "bump-minor-pre-major": true,
   "initial-version": "0.1.0",
   "pull-request-title-pattern": "chore: lançar ${version}",
-  "pull-request-header": "Entrar com este pull request cria a versão e a release.",
+  "pull-request-header": "Aberto e fechado pelo release.yml, que cria a versão e a release.",
   "changelog-sections": [
     { "type": "feat", "section": "Novidades" },
     { "type": "fix", "section": "Correções" },

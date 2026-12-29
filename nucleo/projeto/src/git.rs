@@ -61,7 +61,9 @@ pub struct Lados {
 }
 
 fn git(l: &Lugar, a: &[&str]) -> R<String> {
-    l.roda("git", a, b"")?.certa()
+    // Sem isto, ate o `status` cria e apaga uma trava em `.git`, e quem vigia a pasta acha que o projeto mudou.
+    let a: Vec<&str> = std::iter::once("--no-optional-locks").chain(a.iter().copied()).collect();
+    l.roda("git", &a, b"")?.certa()
 }
 fn um(l: &Lugar, a: &[&str]) -> Option<String> {
     git(l, a).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
@@ -90,7 +92,18 @@ fn limpos(c: &[String]) -> R<Vec<String>> {
 }
 
 pub fn situacao(l: &Lugar) -> R<Situacao> {
-    let s = l.roda("git", &["status", "--porcelain=v2", "--branch", "--untracked-files=all", "-z"], b"")?;
+    let s = l.roda(
+        "git",
+        &[
+            "--no-optional-locks",
+            "status",
+            "--porcelain=v2",
+            "--branch",
+            "--untracked-files=all",
+            "-z",
+        ],
+        b"",
+    )?;
     if s.codigo != 0 {
         return if s.erro.contains("not a git repository") {
             Ok(Situacao::default())

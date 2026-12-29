@@ -4,7 +4,7 @@ pub mod acp;
 pub mod claude;
 pub mod codex;
 mod sessao;
-pub use sessao::{Sessao, abrir, achar, encerrar_remota, uso};
+pub use sessao::{Sessao, abrir, achar, caminho_de_la, encerrar_remota, ler_saida, pedido_solto, uso};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -143,6 +143,11 @@ pub enum Evento {
     Modo {
         modo: Modo,
     },
+    /// O que da para pedir a este agente: comandos de barra e modelos. Lista vazia: ele nao disse agora.
+    Sabe {
+        comandos: Vec<Opcao>,
+        modelos: Vec<Opcao>,
+    },
     /// A conta entrou, mas nao tem plano que sirva para este agente.
     SemPlano,
     Fim {
@@ -153,6 +158,25 @@ pub enum Evento {
         motivo: String,
         continua: bool,
     },
+}
+
+/// Algo que a pessoa pode escolher, com o nome que o agente entende.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Opcao {
+    pub id: String,
+    pub nome: String,
+    pub sobre: String,
+}
+/// Le uma lista de opcoes do agente, cada um com os seus nomes de campo.
+pub(crate) fn opcoes(l: &Value, id: &str, nome: &str, sobre: &str) -> Vec<Opcao> {
+    (l.as_array().into_iter().flatten())
+        .map(|x| Opcao {
+            id: texto(x, id),
+            nome: texto(x, nome),
+            sobre: texto(x, sobre),
+        })
+        .filter(|x| !x.id.is_empty())
+        .collect()
 }
 
 /// Traduz as linhas de um agente. Um por conversa.

@@ -6,6 +6,7 @@ const CASOS = [
   ['camada-solta', 'app/x.css', '.a{z-index:99}', '.a{z-index:var(--camada-aviso)}'],
   ['foco-apagado', 'app/x.css', ':focus{outline:none}', ':focus-visible{outline:2px solid var(--tx)}'],
   ['desfoque-de-fundo', 'app/x.css', '.a{backdrop-filter:blur(8px)}', '.a{background:var(--pn)}'],
+  ['contorno-fino', 'app/src/x.css', '.a{border: 1px solid var(--l2)}', '.a{background: var(--s2)}'],
   ['redesenho-no-mouse', 'app/x.js', "addEventListener('pointermove', (e) => { this.setState({ x: e.clientX }); })", "addEventListener('pointermove', (e) => { alvo.x = e.clientX; }, { passive: true })"],
   ['laco-em-tabela', 'app/x.html', '<table><sc-for list="{{ l }}">', '<x-table><sc-for list="{{ l }}">'],
   ['svg-sem-cor', 'marca/letreiro.svg', '<svg stroke="currentColor">', '<svg stroke="#ffffff">'],

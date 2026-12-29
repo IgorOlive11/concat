@@ -1,5 +1,6 @@
 //! A pasta do projeto: arquivos, busca, Git, GitHub e testes. Funciona igual na maquina da pessoa e numa VPS por SSH.
 pub mod arquivos;
+pub mod copia;
 pub mod git;
 pub mod github;
 pub mod lugar;

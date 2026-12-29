@@ -1,7 +1,7 @@
 // O painel de versoes: o que mudou, o que entra, salvar, branches, sincronizar, historico e o caminho ate o GitHub.
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
 import { abre, abreArquivo, abreFerramenta } from './abas';
-import { falha, loja, mexida, recarregaGit, tenta } from './loja';
+import { aqui, falha, loja, mexida, recarregaGit, tenta } from './loja';
 import { noGithub, abreFora, paginaDePedido, pj, type Mudanca, type Versao } from './ponte';
 import { Botao, BotaoIcone, Icone, Menu, pergunta, quanto } from './partes';
 
@@ -90,8 +90,8 @@ function Trilho(p: { n: No; largura: number }) {
 const marcas = (v: string[]) => v.filter((m) => !m.endsWith('/HEAD'));
 const nomeMarca = (m: string) => m.replace('HEAD -> ', '').replace('tag: ', '');
 export default function Versoes() {
-  const g = () => loja.git[loja.projeto],
-    ch = () => `${loja.projeto}:${g()?.branch}`,
+  const g = () => loja.git[aqui()],
+    ch = () => `${aqui()}:${g()?.branch}`,
     msg = () => mensagens()[ch()] ?? '',
     [indo, vai] = createSignal(''),
     [emenda, poeEmenda] = createSignal(false),
@@ -103,7 +103,7 @@ export default function Versoes() {
     soltas = createMemo(() => (g()?.mudancas ?? []).filter((m) => !m.escolhido && m.tipo !== 'U')),
     brigas = createMemo(() => (g()?.mudancas ?? []).filter((m) => m.tipo === 'U'));
   const [historico] = createResource(
-      () => (g()?.tem ? ([loja.projeto, quantas(), tudo(), vez()] as const) : null),
+      () => (g()?.tem ? ([aqui(), quantas(), tudo(), vez()] as const) : null),
       ([p, n, t]) =>
         pj(p, 'historico', { quantas: n, pula: 0, arquivo: null, tudo: t }).catch((e) => {
           falha(e);
@@ -111,30 +111,30 @@ export default function Versoes() {
         }),
     ),
     [ramos] = createResource(
-      () => (g()?.tem ? ([loja.projeto, vez(), g()?.branch] as const) : null),
+      () => (g()?.tem ? ([aqui(), vez(), g()?.branch] as const) : null),
       ([p]) => pj(p, 'ramos', {}).catch(() => []),
     ),
     [guardados] = createResource(
-      () => (g()?.tem ? ([loja.projeto, vez()] as const) : null),
+      () => (g()?.tem ? ([aqui(), vez()] as const) : null),
       ([p]) => pj(p, 'guardados', {}).catch(() => []),
     );
-  const [arquivos] = createResource(dentro, (v) => (v ? pj(loja.projeto, 'arquivosDa', { versao: v }).catch(() => []) : [])),
+  const [arquivos] = createResource(dentro, (v) => (v ? pj(aqui(), 'arquivosDa', { versao: v }).catch(() => []) : [])),
     [meu] = createResource(
-      () => (noGithub(g()?.origem) && g()?.branch ? ([loja.projeto, g()!.branch, vez()] as const) : null),
+      () => (noGithub(g()?.origem) && g()?.branch ? ([aqui(), g()!.branch, vez()] as const) : null),
       ([p, r]) => pj(p, 'ghDaBranch', { ramo: r }).catch(() => null),
     );
   createEffect(
     on(
       mexida,
       (m) => {
-        if (m.projeto === loja.projeto && m.git) conta((n) => n + 1);
+        if (m.projeto === aqui() && m.git) conta((n) => n + 1);
       },
       { defer: true },
     ),
   );
   createEffect(
     on(
-      () => loja.projeto,
+      () => aqui(),
       () => {
         void recarregaGit();
         abreVersao('');
@@ -151,15 +151,15 @@ export default function Versoes() {
   };
   const salva = async (depois?: 'enviar') => {
     if (!prontas().length && !emenda() && soltas().length)
-      if (!(await faz('salvar', () => pj(loja.projeto, 'escolher', { caminhos: soltas().map((m) => m.caminho) })))) return;
-    const q = await pj(loja.projeto, 'quem', {});
+      if (!(await faz('salvar', () => pj(aqui(), 'escolher', { caminhos: soltas().map((m) => m.caminho) })))) return;
+    const q = await pj(aqui(), 'quem', {});
     if (!q.nome || !q.email) {
       const n = await pergunta({ titulo: 'Seu nome nas versões', campo: 'Nome', valor: q.nome ?? '', sim: 'Seguir' });
       if (!n) return;
       const e = await pergunta({ titulo: 'Seu e-mail nas versões', campo: 'E-mail', valor: q.email ?? '', sim: 'Salvar' });
-      if (!e || !(await faz('salvar', () => pj(loja.projeto, 'sou', { nome: n, email: e })))) return;
+      if (!e || !(await faz('salvar', () => pj(aqui(), 'sou', { nome: n, email: e })))) return;
     }
-    if (await faz('salvar', () => pj(loja.projeto, 'salvar', { mensagem: msg(), emendar: emenda() }))) {
+    if (await faz('salvar', () => pj(aqui(), 'salvar', { mensagem: msg(), emendar: emenda() }))) {
       poeMensagem((m) => ({ ...m, [ch()]: '' }));
       poeEmenda(false);
       if (depois) await sincroniza();
@@ -167,7 +167,7 @@ export default function Versoes() {
   };
   /** Bitbucket e GitLab: o pedido se abre na pagina deles, ja com a branch escolhida. */
   const pagina = () => paginaDePedido(g()?.origem, g()?.branch ?? '');
-  const sincroniza = () => faz('sincronizar', () => pj(loja.projeto, 'sincronizar', {}));
+  const sincroniza = () => faz('sincronizar', () => pj(aqui(), 'sincronizar', {}));
   const descarta = async (v: Mudanca[]) => {
     if (
       (await pergunta({
@@ -176,7 +176,7 @@ export default function Versoes() {
         sim: 'Descartar',
       })) !== null
     )
-      await faz('descartar', () => pj(loja.projeto, 'descartar', { caminhos: v.map((m) => m.caminho) }));
+      await faz('descartar', () => pj(aqui(), 'descartar', { caminhos: v.map((m) => m.caminho) }));
   };
   const publica = async () => {
     const n = await pergunta({
@@ -190,7 +190,7 @@ export default function Versoes() {
         .replace(/[^a-z0-9._-]+/g, '-'),
       sim: 'Publicar',
     });
-    if (n) await faz('publicar', () => pj(loja.projeto, 'ghPublicar', { nome: n, privado: true }));
+    if (n) await faz('publicar', () => pj(aqui(), 'ghPublicar', { nome: n, privado: true }));
   };
   const novaBranch = async (de: string | null = null) => {
     const n = await pergunta({
@@ -199,9 +199,9 @@ export default function Versoes() {
       campo: 'Nome',
       sim: 'Criar',
     });
-    if (n) await faz('ir', () => pj(loja.projeto, 'ir', { ramo: n.replace(/\s+/g, '-'), novo: true, de }));
+    if (n) await faz('ir', () => pj(aqui(), 'ir', { ramo: n.replace(/\s+/g, '-'), novo: true, de }));
   };
-  const vaiRamo = (r: string) => void faz('ir', () => pj(loja.projeto, 'ir', { ramo: r, novo: false, de: null }));
+  const vaiRamo = (r: string) => void faz('ir', () => pj(aqui(), 'ir', { ramo: r, novo: false, de: null }));
   const cadaRamo = createMemo(() => {
     const v = ramos.latest ?? [],
       locais = new Set(v.filter((r) => !r.remoto).map((r) => r.nome));
@@ -239,14 +239,14 @@ export default function Versoes() {
               <BotaoIcone
                 n="mais"
                 nome="Escolher"
-                onClick={() => void faz('', () => pj(loja.projeto, 'escolher', { caminhos: [m().caminho] }))}
+                onClick={() => void faz('', () => pj(aqui(), 'escolher', { caminhos: [m().caminho] }))}
               />
             </Show>
             <Show when={m().escolhido}>
               <BotaoIcone
                 n="fecha"
                 nome="Tirar da escolha"
-                onClick={() => void faz('', () => pj(loja.projeto, 'soltar', { caminhos: [m().caminho] }))}
+                onClick={() => void faz('', () => pj(aqui(), 'soltar', { caminhos: [m().caminho] }))}
               />
             </Show>
           </Show>
@@ -264,8 +264,8 @@ export default function Versoes() {
       faz: () => void abreFora(`${noGithub(g()!.origem)}/commit/${v.id}`),
     },
     { nome: 'Nova branch daqui', faz: () => void novaBranch(v.id) },
-    { nome: 'Trazer para esta branch', faz: () => void faz('trazer', () => pj(loja.projeto, 'trazer', { versao: v.id })) },
-    { nome: 'Desfazer só esta', faz: () => void faz('reverter', () => pj(loja.projeto, 'reverter', { versao: v.id })) },
+    { nome: 'Trazer para esta branch', faz: () => void faz('trazer', () => pj(aqui(), 'trazer', { versao: v.id })) },
+    { nome: 'Desfazer só esta', faz: () => void faz('reverter', () => pj(aqui(), 'reverter', { versao: v.id })) },
     {
       nome: 'Voltar o projeto para esta',
       faz: async () => {
@@ -276,7 +276,7 @@ export default function Versoes() {
             sim: 'Voltar',
           })) !== null
         )
-          await faz('voltar', () => pj(loja.projeto, 'voltar', { versao: v.id, arquivo: null }));
+          await faz('voltar', () => pj(aqui(), 'voltar', { versao: v.id, arquivo: null }));
       },
     },
     { nome: 'Copiar código', faz: () => void navigator.clipboard.writeText(v.id) },
@@ -288,7 +288,7 @@ export default function Versoes() {
         fallback={
           <div class="espera">
             <p>Esta pasta ainda não guarda versões.</p>
-            <Botao principal onClick={() => void faz('comecar', () => pj(loja.projeto, 'comecar', {}))}>
+            <Botao principal onClick={() => void faz('comecar', () => pj(aqui(), 'comecar', {}))}>
               Começar a guardar
             </Botao>
           </div>
@@ -345,7 +345,7 @@ export default function Versoes() {
                   itens={g()!.remotos.map((r) => ({
                     nome: `${r.nome}: ${r.url.replace(/^\w+:\/\/|^git@|\.git$/g, '')}`,
                     certo: r.nome === g()!.remoto,
-                    faz: () => void faz('para', () => pj(loja.projeto, 'enviarPara', { remoto: r.nome })),
+                    faz: () => void faz('para', () => pj(aqui(), 'enviarPara', { remoto: r.nome })),
                   }))}
                 >
                   <Icone n="envia" />
@@ -356,20 +356,20 @@ export default function Versoes() {
               <Menu
                 nome="Mais ações do Git"
                 itens={[
-                  { nome: 'Buscar novidades', faz: () => void faz('buscar', () => pj(loja.projeto, 'buscarRemoto', {})) },
-                  { nome: 'Só puxar', faz: () => void faz('puxar', () => pj(loja.projeto, 'puxar', {})) },
-                  { nome: 'Só enviar', faz: () => void faz('enviar', () => pj(loja.projeto, 'enviar', {})) },
+                  { nome: 'Buscar novidades', faz: () => void faz('buscar', () => pj(aqui(), 'buscarRemoto', {})) },
+                  { nome: 'Só puxar', faz: () => void faz('puxar', () => pj(aqui(), 'puxar', {})) },
+                  { nome: 'Só enviar', faz: () => void faz('enviar', () => pj(aqui(), 'enviar', {})) },
                   {
                     nome: 'Guardar mudanças para depois',
                     desligado: !g()!.mudancas.length,
                     faz: async () => {
                       const n = await pergunta({ titulo: 'Guardar para depois', campo: 'Nome', valor: g()!.branch, sim: 'Guardar' });
-                      if (n) await faz('guardar', () => pj(loja.projeto, 'guardar', { nome: n }));
+                      if (n) await faz('guardar', () => pj(aqui(), 'guardar', { nome: n }));
                     },
                   },
                   ...(guardados.latest ?? []).slice(0, 5).map((n, i) => ({
                     nome: `Recuperar “${n}”`,
-                    faz: () => void faz('recuperar', () => pj(loja.projeto, 'recuperar', { qual: i })),
+                    faz: () => void faz('recuperar', () => pj(aqui(), 'recuperar', { qual: i })),
                   })),
                   {
                     nome: 'Desfazer a última versão',
@@ -381,21 +381,21 @@ export default function Versoes() {
                           sim: 'Desfazer',
                         })) !== null
                       )
-                        await faz('desfazer', () => pj(loja.projeto, 'desfazerUltima', {}));
+                        await faz('desfazer', () => pj(aqui(), 'desfazerUltima', {}));
                     },
                   },
                   {
                     nome: 'Renomear branch',
                     faz: async () => {
                       const n = await pergunta({ titulo: 'Nome da branch', campo: 'Nome', valor: g()!.branch, sim: 'Renomear' });
-                      if (n) await faz('ramo', () => pj(loja.projeto, 'renomearRamo', { nome: n }));
+                      if (n) await faz('ramo', () => pj(aqui(), 'renomearRamo', { nome: n }));
                     },
                   },
                   {
                     nome: 'Juntar outra branch nesta',
                     faz: async () => {
                       const n = await pergunta({ titulo: `Juntar em ${g()!.branch}`, campo: 'Branch', sim: 'Juntar' });
-                      if (n) await faz('juntar', () => pj(loja.projeto, 'juntar', { ramo: n }));
+                      if (n) await faz('juntar', () => pj(aqui(), 'juntar', { ramo: n }));
                     },
                   },
                   {
@@ -403,7 +403,7 @@ export default function Versoes() {
                     quente: true,
                     faz: async () => {
                       const n = await pergunta({ titulo: 'Apagar branch', campo: 'Branch', sim: 'Apagar' });
-                      if (n) await faz('tirar', () => pj(loja.projeto, 'tirarRamo', { ramo: n, forcar: false }));
+                      if (n) await faz('tirar', () => pj(aqui(), 'tirarRamo', { ramo: n, forcar: false }));
                     },
                   },
                 ]}
@@ -415,15 +415,11 @@ export default function Versoes() {
                 <Botao
                   compacto
                   disabled={!!brigas().length}
-                  onClick={() => void faz('terminar', () => pj(loja.projeto, 'terminar', { desistir: false }))}
+                  onClick={() => void faz('terminar', () => pj(aqui(), 'terminar', { desistir: false }))}
                 >
                   Terminar
                 </Botao>
-                <button
-                  type="button"
-                  class="elo"
-                  onClick={() => void faz('terminar', () => pj(loja.projeto, 'terminar', { desistir: true }))}
-                >
+                <button type="button" class="elo" onClick={() => void faz('terminar', () => pj(aqui(), 'terminar', { desistir: true }))}>
                   Desistir
                 </button>
               </div>
@@ -459,14 +455,14 @@ export default function Versoes() {
                       ? `Salvar ${prontas().length} ${prontas().length === 1 ? 'arquivo' : 'arquivos'}`
                       : 'Salvar versão'}
                 </button>
-                <Show when={g()!.origem}>
-                  <Botao disabled={!!indo() || !msg().trim()} onClick={() => void salva('enviar')}>
-                    Salvar e enviar
-                  </Botao>
-                </Show>
                 <Menu
                   nome="Mais jeitos de salvar"
-                  itens={[{ nome: emenda() ? 'Versão nova' : 'Corrigir a última versão', faz: () => poeEmenda(!emenda()) }]}
+                  itens={[
+                    ...(g()!.origem
+                      ? [{ nome: 'Salvar e enviar', desligado: !!indo() || !msg().trim(), faz: () => void salva('enviar') }]
+                      : []),
+                    { nome: emenda() ? 'Versão nova' : 'Corrigir a última versão', faz: () => poeEmenda(!emenda()) },
+                  ]}
                 />
               </div>
             </form>
@@ -481,7 +477,7 @@ export default function Versoes() {
                   <button
                     type="button"
                     class="elo sub"
-                    onClick={() => void faz('', () => pj(loja.projeto, 'soltar', { caminhos: prontas().map((m) => m.caminho) }))}
+                    onClick={() => void faz('', () => pj(aqui(), 'soltar', { caminhos: prontas().map((m) => m.caminho) }))}
                   >
                     Tirar todas
                   </button>
@@ -494,7 +490,7 @@ export default function Versoes() {
                   <button
                     type="button"
                     class="elo sub"
-                    onClick={() => void faz('', () => pj(loja.projeto, 'escolher', { caminhos: soltas().map((m) => m.caminho) }))}
+                    onClick={() => void faz('', () => pj(aqui(), 'escolher', { caminhos: soltas().map((m) => m.caminho) }))}
                   >
                     Escolher todas
                   </button>
@@ -541,7 +537,7 @@ export default function Versoes() {
               <For each={nos()} fallback={<p class="fraco">Nenhuma versão ainda.</p>}>
                 {(n) => (
                   <>
-                    <div class="versao" classList={{ aberta: dentro() === n.v.id }}>
+                    <div class="versao" data-menu classList={{ aberta: dentro() === n.v.id }}>
                       <Trilho n={n} largura={larg()} />
                       <button
                         type="button"
@@ -591,7 +587,7 @@ export default function Versoes() {
                               <BotaoIcone
                                 n="volta"
                                 nome="Voltar só este arquivo"
-                                onClick={() => void faz('voltar', () => pj(loja.projeto, 'voltar', { versao: n.v.id, arquivo: a.caminho }))}
+                                onClick={() => void faz('voltar', () => pj(aqui(), 'voltar', { versao: n.v.id, arquivo: a.caminho }))}
                               />
                             </div>
                           )}

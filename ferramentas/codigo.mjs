@@ -15,6 +15,7 @@ export const REGRAS = [
   { id: 'camada-solta', em: (f) => TELA.test(f) && !TEMA.test(f), acha: todos(/z-index\s*:\s*-?\d+/gi), diz: 'Camada tem nome, nao numero (regras/layout.md).' },
   { id: 'foco-apagado', em: (f) => TELA.test(f), acha: todos(/outline\s*:\s*(?:none|0)\b/gi), diz: 'O foco do teclado precisa aparecer (regras/acessibilidade.md).' },
   { id: 'desfoque-de-fundo', em: (f) => TELA.test(f), acha: todos(/backdrop-filter\s*:/gi), diz: 'Desfoque sobre fundo animado repinta a tela inteira (regras/desempenho.md).' },
+  { id: 'contorno-fino', em: (f) => /^app\/src\/.*\.(css|tsx)$/.test(f), acha: todos(/\bborder\s*:\s*1(?:\.5)?px (?:solid|dashed) var\(--l\d\)/g), diz: 'Contorno fino em volta de tudo. Separe por tom e espaco: --s1, --s2, --fl (regras/componentes.md).' },
   { id: 'redesenho-no-mouse', em: (f) => TELA.test(f), acha: noMouse, diz: 'Ouvinte de mouse nao redesenha nem mede a tela (regras/movimento.md, bug 002).' },
   { id: 'laco-em-tabela', em: (f) => /\.html$/.test(f), acha: todos(/<(?:table|tbody|tr|select)\b[^>]*>\s*<sc-for/gi), diz: 'O navegador joga o laco para fora da tabela. Use x-table (regras/componentes.md, bug 003).' },
   { id: 'svg-sem-cor', em: (f) => /^prototipo\/.*\.svg$|^marca\/letreiro(-claro)?\.svg$/.test(f), acha: todos(/currentColor/g), diz: 'currentColor vira preto dentro de <img> (regras/tema.md, bug 004).' },

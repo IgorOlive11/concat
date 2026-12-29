@@ -1,13 +1,13 @@
 import { createEffect, createResource, createSignal, For, on, Show } from 'solid-js';
 import { abaAtual, abre, abreArquivo, lembra, lembrado, poeAoLado, renomeiaAbas } from '../abas';
 import { comandos } from '../comandos';
-import { falha, juntaNaMensagem, loja, mexida, projeto, tenta } from '../loja';
-import { abreNoSistema, mostraNaPasta, pj, type Entrada, type Mudanca } from '../ponte';
-import { FERRAMENTA, jeitos, lembraComo, nomeVisivel, tipoMime, type Como } from '../abrir';
+import { aqui, falha, juntaNaMensagem, loja, lugar, mexida, projeto, tenta } from '../loja';
+import { abreNoSistema, mostraNaPasta, pede, pj, type Entrada, type Mudanca } from '../ponte';
+import { FERRAMENTA, jeitos, nomeVisivel, tipoMime, type Como } from '../abrir';
 import { BotaoIcone, Icone, Itens, Menu, pergunta, type ItemMenu } from '../partes';
 
 const [abertas, abrePastas] = createSignal<Record<string, boolean>>(lembrado('concat.pastas', {}));
-const chave = (c: string) => `${loja.projeto}:${c}`,
+const chave = (c: string) => `${aqui()}:${c}`,
   aberta = (c: string) => !!abertas()[chave(c)];
 const alterna = (c: string, v = !aberta(c)) => {
   abrePastas((x) => ({ ...x, [chave(c)]: v }));
@@ -15,10 +15,11 @@ const alterna = (c: string, v = !aberta(c)) => {
 };
 const [vez, conta] = createSignal(0);
 const MODELOS: [string, string, string][] = [
-  ['Novo documento', 'documento.md', ''],
-  ['Nova planilha', 'planilha.csv', ''],
-  ['Nova apresentação', 'apresentacao.slides.json', ''],
-  ['Nova imagem', 'arte.imagem.json', ''],
+  ['Novo documento', 'documento.docx', ''],
+  ['Nova nota', 'nota.md', ''],
+  ['Nova planilha', 'planilha.xlsx', ''],
+  ['Nova apresentação', 'apresentacao.pptx', ''],
+  ['Nova imagem', 'imagem.psd', ''],
   ['Novo vídeo', 'corte.video.json', ''],
 ];
 
@@ -33,8 +34,10 @@ const cria = async (dir: string, pasta: boolean, sugestao = '', texto = '') => {
   if (!n) return;
   const c = dir ? `${dir}/${n}` : n;
   try {
-    await pj(loja.projeto, 'criar', { caminho: c, pasta });
-    if (texto) await pj(loja.projeto, 'gravar', { caminho: c, texto, antes: null });
+    if (!pasta && /\.xlsx$/i.test(c)) await pede('planilha', { projeto: aqui(), caminho: c, pedido: { faz: 'nova' } });
+    else if (!pasta && /\.(pptx|docx|psd|pdf)$/i.test(c)) await pede('oficina', { projeto: aqui(), caminho: c, pedido: { faz: 'novo' } });
+    else await pj(aqui(), 'criar', { caminho: c, pasta });
+    if (texto) await pj(aqui(), 'gravar', { caminho: c, texto, antes: null });
     if (dir) alterna(dir, true);
     conta((x) => x + 1);
     if (pasta) alterna(c, true);
@@ -43,14 +46,14 @@ const cria = async (dir: string, pasta: boolean, sugestao = '', texto = '') => {
     falha(e);
   }
 };
-const aqui = () => abaAtual()?.caminho?.split('/').slice(0, -1).join('/') ?? '';
-comandos.novoArquivo = () => void cria(aqui(), false);
-for (const [i, [, s, t]] of MODELOS.entries()) comandos[`novo${i}`] = () => void cria(aqui(), false, s, t);
+const pastaDaAba = () => abaAtual()?.caminho?.split('/').slice(0, -1).join('/') ?? '';
+comandos.novoArquivo = () => void cria(pastaDaAba(), false);
+for (const [i, [, s, t]] of MODELOS.entries()) comandos[`novo${i}`] = () => void cria(pastaDaAba(), false, s, t);
 const renomeia = async (e: Entrada) => {
   const n = await pergunta({ titulo: 'Renomear ou mover', campo: 'Caminho', valor: e.caminho, sim: 'Renomear' });
   if (!n || n === e.caminho) return;
   try {
-    await pj(loja.projeto, 'renomear', { de: e.caminho, para: n });
+    await pj(aqui(), 'renomear', { de: e.caminho, para: n });
     renomeiaAbas(e.caminho, n);
     conta((x) => x + 1);
   } catch (x) {
@@ -60,7 +63,7 @@ const renomeia = async (e: Entrada) => {
 const apaga = async (e: Entrada) => {
   if ((await pergunta({ titulo: `Mandar ${e.nome} para a lixeira?`, sim: 'Mandar' })) === null) return;
   try {
-    await pj(loja.projeto, 'apagar', { caminho: e.caminho });
+    await pj(aqui(), 'apagar', { caminho: e.caminho });
     renomeiaAbas(e.caminho, null);
     conta((x) => x + 1);
   } catch (x) {
@@ -69,7 +72,7 @@ const apaga = async (e: Entrada) => {
 };
 /** A marca do Git ao lado do nome: a letra do arquivo, ou um ponto na pasta que tem mudanca dentro. */
 const marca = (e: Entrada): Mudanca | undefined =>
-  loja.git[loja.projeto]?.mudancas.find((m) => m.caminho === e.caminho || (e.pasta && m.caminho.startsWith(`${e.caminho}/`)));
+  loja.git[aqui()]?.mudancas.find((m) => m.caminho === e.caminho || (e.pasta && m.caminho.startsWith(`${e.caminho}/`)));
 
 /** Nome comprido corta no meio: o comeco e o fim, que e onde os nomes parecidos mudam. */
 function Nome(p: { n: string }) {
@@ -83,10 +86,12 @@ function Nome(p: { n: string }) {
 }
 function Ramo(p: { dir: string; nivel: number; menu: (e: Entrada, x: number, y: number) => void }) {
   const [v] = createResource(
-    () => [loja.projeto, p.dir, vez()] as const,
-    async ([pr, dir]) => {
+    () => [aqui(), p.dir, vez()] as const,
+    async ([pr, dir], { value }: { value: Entrada[] | undefined }): Promise<Entrada[]> => {
       try {
-        return await pj(pr, 'listar', { dir });
+        // Quem continua igual fica com a mesma linha: refazer a lista a cada gravacao fazia a arvore piscar e fechar os ramos.
+        const antes = new Map((value ?? []).map((e) => [`${e.pasta}:${e.caminho}`, e]));
+        return (await pj(pr, 'listar', { dir })).map((e) => antes.get(`${e.pasta}:${e.caminho}`) ?? e);
       } catch (e) {
         if (!dir) falha(e);
         return [];
@@ -153,7 +158,7 @@ export default function Arvore() {
     on(
       mexida,
       (m) => {
-        if (m.projeto === loja.projeto && m.caminhos.length) conta((n) => n + 1);
+        if (m.projeto === aqui() && m.caminhos.length) conta((n) => n + 1);
       },
       { defer: true },
     ),
@@ -172,13 +177,12 @@ export default function Arvore() {
     ),
   );
   const abreCom = (e: Entrada, como: Como) => {
-    if (como === 'outro') return void tenta(abreNoSistema(`${projeto()!.pasta}/${e.caminho}`));
-    lembraComo(e.caminho, como);
+    if (como === 'outro') return void tenta(abreNoSistema(`${lugar().pasta}/${e.caminho}`));
     abre({ tipo: 'arquivo', nome: nomeVisivel(e.nome), caminho: e.caminho, como });
   };
   const itens = (e: Entrada): ItemMenu[] => {
     const d = e.pasta ? e.caminho : e.caminho.split('/').slice(0, -1).join('/'),
-      inteiro = `${projeto()!.pasta}/${e.caminho}`,
+      inteiro = `${lugar().pasta}/${e.caminho}`,
       j = e.pasta ? [] : jeitos(e.caminho);
     return [
       ...(e.pasta
@@ -186,7 +190,7 @@ export default function Arvore() {
         : [
             { nome: 'Abrir com', titulo: true, faz: () => {} },
             ...j.map((c) => ({ nome: FERRAMENTA[c][0], icone: FERRAMENTA[c][1], faz: () => abreCom(e, c) })),
-            !projeto()?.maquina &&
+            !lugar().maquina &&
               !j.includes('outro') && { nome: 'Outro programa', icone: 'externo' as const, faz: () => abreCom(e, 'outro') },
             {
               nome: 'Abrir ao lado',
@@ -207,7 +211,7 @@ export default function Arvore() {
       ...(e.pasta ? MODELOS.map(([n, s, t]) => ({ nome: n, icone: 'mais' as const, faz: () => void cria(d, false, s, t) })) : []),
       !!e.caminho && { nome: 'Renomear ou mover', icone: 'lapis', faz: () => void renomeia(e) },
       !!e.caminho && { nome: 'Copiar caminho', icone: 'frente', faz: () => void navigator.clipboard.writeText(e.caminho) },
-      !projeto()?.maquina && { nome: 'Mostrar na pasta', icone: 'externo', faz: () => void mostraNaPasta(inteiro) },
+      !lugar().maquina && { nome: 'Mostrar na pasta', icone: 'externo', faz: () => void mostraNaPasta(inteiro) },
       !!e.caminho && { nome: 'Mandar para a lixeira', icone: 'lixo', quente: true, faz: () => void apaga(e) },
     ];
   };
@@ -221,8 +225,8 @@ export default function Arvore() {
           n="mais"
           itens={[
             { nome: 'Novo arquivo', faz: () => comandos.novoArquivo() },
-            { nome: 'Nova pasta', faz: () => void cria(aqui(), true) },
-            ...MODELOS.map(([nome, s, t]) => ({ nome, faz: () => void cria(aqui(), false, s, t) })),
+            { nome: 'Nova pasta', faz: () => void cria(pastaDaAba(), true) },
+            ...MODELOS.map(([nome, s, t]) => ({ nome, faz: () => void cria(pastaDaAba(), false, s, t) })),
           ]}
         />
       </div>

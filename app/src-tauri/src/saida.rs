@@ -54,6 +54,23 @@ pub fn exportar(app: AppHandle, pedido: Pedido<'_>) -> R<Option<String>> {
     Ok(Some(p.file_name().map_or(nome, |n| n.to_string_lossy().into_owned())))
 }
 
+/// So escolhe o lugar. Serve para o que demora a ficar pronto, como um video.
+#[tauri::command(async)]
+pub fn onde_salvar(app: AppHandle, nome: String) -> Option<String> {
+    let fim = nome.rsplit('.').next().unwrap_or("").to_string();
+    let p = match std::env::var_os("CONCAT_SAIDA") {
+        Some(p) => Some(std::path::PathBuf::from(p).join(&nome)),
+        None => app
+            .dialog()
+            .file()
+            .set_file_name(&nome)
+            .add_filter(fim.to_uppercase(), &[&fim])
+            .blocking_save_file()
+            .and_then(|p| p.into_path().ok()),
+    };
+    p.map(|p| p.to_string_lossy().into_owned())
+}
+
 /// PDF com texto de verdade, feito pelo Chrome ou Edge que ja esta na maquina.
 #[tauri::command(async)]
 pub fn fazer_pdf(app: AppHandle, html: String) -> R<Resposta> {
@@ -151,15 +168,17 @@ pub fn abrir_no_sistema(app: AppHandle, caminho: std::path::PathBuf) -> R<()> {
         return Err("Isso e um programa. Abra pela pasta, se confiar nele".into());
     }
     let real = caminho.canonicalize().map_err(|_| "Nao achei esse arquivo")?;
-    let dentro = app
-        .state::<App>()
-        .estado
-        .lock()
-        .unwrap()
-        .projetos
-        .iter()
-        .filter(|p| p.maquina.is_none())
-        .any(|p| p.pasta.canonicalize().is_ok_and(|r| real.starts_with(r)));
+    let dentro = {
+        let s = app.state::<App>();
+        let e = s.estado.lock().unwrap();
+        let meus = e.projetos.iter().filter(|p| p.maquina.is_none()).map(|p| p.pasta.clone());
+        let copias = e
+            .threads
+            .iter()
+            .filter_map(|t| t.copia.as_ref().filter(|c| c.maquina.is_none()))
+            .map(|c| std::path::PathBuf::from(&c.pasta));
+        meus.chain(copias).any(|p| p.canonicalize().is_ok_and(|r| real.starts_with(r)))
+    };
     if !dentro {
         return Err("Esse arquivo nao e de um projeto aberto".into());
     }
@@ -259,16 +278,7 @@ fn serve<Rt: Runtime>(app: &AppHandle<Rt>, pedido: &Request<Vec<u8>>) -> Result<
     if t.is_empty() {
         return Err(StatusCode::FORBIDDEN);
     }
-    let lugar = app
-        .state::<App>()
-        .estado
-        .lock()
-        .unwrap()
-        .projetos
-        .iter()
-        .find(|p| p.id == projeto)
-        .map(|p| p.lugar())
-        .ok_or(StatusCode::NOT_FOUND)?;
+    let lugar = crate::projeto::lugar(&app.state::<App>(), projeto).map_err(|_| StatusCode::NOT_FOUND)?;
     let faixa = pedido.headers().get(header::RANGE).and_then(|v| v.to_str().ok());
     let base = Response::builder()
         .header(header::CONTENT_TYPE, t)

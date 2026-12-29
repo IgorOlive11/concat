@@ -43,6 +43,18 @@ pub struct Cartao {
     /// Quando avisar, em segundos desde 1970. Some depois de avisar.
     #[serde(default)]
     pub avisar: Option<i64>,
+    /// Os passos da tarefa, para riscar um a um.
+    #[serde(default)]
+    pub itens: Vec<Item>,
+    /// Quando ficou pronta, em segundos desde 1970.
+    #[serde(default)]
+    pub feito: Option<i64>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Item {
+    pub texto: String,
+    #[serde(default)]
+    pub feito: bool,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Quadro {
@@ -99,7 +111,7 @@ impl Quadro {
     }
     pub fn anotar(&mut self, texto: &str, coluna: Option<&str>, thread: Option<String>) -> Vec<Cartao> {
         let agora = Local::now();
-        let mut novos = vec![];
+        let mut novos: Vec<usize> = vec![];
         for (n, r) in frase::interpretar(texto, agora.naive_local()).into_iter().enumerate() {
             let c = coluna
                 .map(String::from)
@@ -117,11 +129,31 @@ impl Quadro {
                 thread: thread.clone(),
                 projeto: None,
                 avisar: quando(r.prazo, r.hora).filter(|q| *q > agora.timestamp()),
+                itens: vec![],
+                feito: None,
             };
-            self.cartoes.push(k.clone());
-            novos.push(k);
+            self.cartoes.push(k);
+            novos.push(self.cartoes.len() - 1);
         }
-        novos
+        // O que acabou de entrar fica a vista, no alto da coluna e na ordem em que foi escrito.
+        let ids: Vec<String> = novos.iter().map(|&n| self.cartoes[n].id.clone()).collect();
+        for id in &ids {
+            let coluna = self
+                .cartoes
+                .iter()
+                .find(|c| c.id == *id)
+                .map(|c| c.coluna.clone())
+                .unwrap_or_default();
+            let velho = (self.cartoes.iter().filter(|c| c.coluna == coluna && !ids.contains(&c.id)))
+                .min_by(|a, b| (&a.ordem, &a.id).cmp(&(&b.ordem, &b.id)))
+                .map(|c| c.id.clone());
+            if velho.is_some() {
+                let _ = self.mover(id, &coluna, velho.as_deref());
+            }
+        }
+        ids.iter()
+            .filter_map(|id| self.cartoes.iter().find(|c| c.id == *id).cloned())
+            .collect()
     }
     pub fn mover(&mut self, cartao: &str, coluna: &str, antes_de: Option<&str>) -> R<()> {
         if !self.colunas.iter().any(|c| c.id == coluna) {
@@ -146,6 +178,9 @@ impl Quadro {
         c.ordem = o;
         if feito {
             c.avisar = None;
+            c.feito = c.feito.or(Some(Local::now().timestamp()));
+        } else {
+            c.feito = None;
         }
         Ok(())
     }
@@ -265,6 +300,19 @@ pub fn quadro_tirar(app: AppHandle, cartao: String) -> R<()> {
         Ok(())
     })
 }
+/// Desfaz o apagar: a tarefa volta como era.
+#[tauri::command]
+pub fn quadro_repor(app: AppHandle, cartao: Cartao) -> R<()> {
+    muda(&app, |q| {
+        if !q.colunas.iter().any(|c| c.id == cartao.coluna) {
+            return Err("Essa coluna nao existe mais".into());
+        }
+        if !q.cartoes.iter().any(|c| c.id == cartao.id) {
+            q.cartoes.push(cartao);
+        }
+        Ok(())
+    })
+}
 #[tauri::command]
 pub fn quadro_adiar(app: AppHandle, cartao: String, minutos: i64) -> R<()> {
     muda(&app, |q| {
@@ -301,6 +349,9 @@ mod testes {
         assert!(q.cartoes[1].ordem < q.cartoes[0].ordem);
         q.mover(&a, "p", None).unwrap();
         assert!(q.cartoes[0].avisar.is_none(), "tarefa feita nao avisa");
+        assert!(q.cartoes[0].feito.is_some());
+        q.mover(&a, "f", None).unwrap();
+        assert!(q.cartoes[0].feito.is_none(), "voltou a ser feita");
         assert!(q.mover(&a, "x", None).is_err());
     }
 }

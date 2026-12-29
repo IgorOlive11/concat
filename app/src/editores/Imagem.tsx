@@ -1,275 +1,355 @@
-// Editor de imagem por camadas. A foto original nunca muda: editar cria um .imagem.json ao lado dela.
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { falha, loja } from '../loja';
-import { BotaoIcone, Icone, Itens } from '../partes';
-import { tipoMime } from '../abrir';
-import { pj } from '../ponte';
-import { Barra } from './Barra';
-import { arrumaItem, carrega, cores, novoId, type Cena, type Item } from './cena';
-import { teclaDesfaz, usaDocumento } from './arquivo';
-import { exporta, fotoDe, pdfDeCenas, semFim } from './exporta';
-import { Cor, Grupo, Lateral, novoItem, Numero } from './Lateral';
-import { Palco } from './Palco';
+// Imagem em camadas: foto, texto, forma, pincel, recorte, ajuste e efeito, em PSD. O motor desenha e grava.
+import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
+import { Botao, BotaoIcone, Escolha, Icone, Janela, Menu } from '../partes';
+import { Abrindo } from './Abrindo';
+import { usaLargura } from './medida';
+import { Cabeca } from './Cabeca';
+import { Camadas } from './imagem/Camadas';
+import { Folha } from './imagem/Folha';
+import { FERRAMENTAS, FORMAS, passo, PROPORCOES, todas, type Caixa, type Estado, type Opcoes } from './imagem/nomes';
+import { Painel, type Filtrando } from './imagem/Painel';
+import { Gaveta } from './Gaveta';
+import { Numero } from './Lateral';
+import { Pilula, Seta, Zoom } from './Pilula';
+import { usaOficina } from './oficina';
+import { Regua } from './regua';
+import { focaTeclado } from './Teclado';
+import './slides/slides.css';
+import './imagem/imagem.css';
 
-type Arte = Cena & { tipo: 'concat/imagem' };
-const abre = (t: string): Arte => {
-  const x = t.trim() ? (JSON.parse(t) as Partial<Arte>) : {};
-  return { tipo: 'concat/imagem', w: x.w ?? 1080, h: x.h ?? 1080, fundo: x.fundo ?? cores().fundo, itens: (x.itens ?? []).map(arrumaItem) };
-};
-export const escreveJson = (d: unknown) => `${JSON.stringify(d, null, 1)}\n`;
 const TAMANHOS: [string, number, number][] = [
-  ['Post', 1080, 1080],
-  ['Retrato', 1080, 1350],
+  ['Post em pé', 1080, 1350],
+  ['Post quadrado', 1080, 1080],
   ['Story', 1080, 1920],
-  ['Capa', 1920, 1080],
-  ['Miniatura', 1280, 720],
-  ['A4', 1240, 1754],
+  ['Capa de vídeo', 1920, 1080],
+  ['A4', 2480, 3508],
 ];
-export const pequena = (c: string) => c.split('/').at(-1)!;
-
-/** Poe uma imagem do projeto na cena, no tamanho que cabe. */
-export const itemDeImagem = async (projeto: string, caminho: string, c: Cena, x = c.w / 2, y = c.h / 2): Promise<Item> => {
-  const i = await carrega(projeto, caminho);
-  const k = Math.min(1, (c.w * 0.8) / i.naturalWidth, (c.h * 0.8) / i.naturalHeight);
-  const [w, h] = [Math.round(i.naturalWidth * k), Math.round(i.naturalHeight * k)];
-  return { id: novoId(), tipo: 'imagem', nome: pequena(caminho), src: caminho, x: Math.round(x - w / 2), y: Math.round(y - h / 2), w, h };
-};
-/** Escolhe um arquivo do computador e guarda no projeto. */
-export function Escolhe(p: {
-  aceita: string;
-  nome: string;
-  n: 'imagem' | 'video' | 'som';
-  escolheu: (caminhos: string[]) => void;
-  projeto: string;
-}) {
-  let campo!: HTMLInputElement;
-  const veio = async () => {
-    try {
-      const { guardaMidia } = await import('./cena');
-      const v: string[] = [];
-      for (const f of campo.files ?? []) v.push(await guardaMidia(p.projeto, f.name, new Uint8Array(await f.arrayBuffer())));
-      campo.value = '';
-      if (v.length) p.escolheu(v);
-    } catch (e) {
-      falha(e);
-    }
-  };
-  // O que ja esta no projeto vem primeiro; procurar no computador e a segunda opcao.
-  const [aqui, poeAqui] = createSignal<string[] | null>(null);
-  let botao!: HTMLSpanElement;
-  const tipos = () => p.aceita.split(',').map((t) => t.replace('/*', '/'));
-  const abre = async () => {
-    const v = await pj(p.projeto, 'todos', {}).catch(() => [] as string[]);
-    const serve = v.filter((c) => tipos().some((t) => tipoMime(c).startsWith(t))).slice(0, 40);
-    if (serve.length) poeAqui(serve);
-    else campo.click();
-  };
-  return (
-    <span ref={botao}>
-      <BotaoIcone n={p.n} nome={p.nome} aria-haspopup="menu" aria-expanded={!!aqui()} onClick={() => void abre()} />
-      <input type="file" hidden multiple accept={p.aceita} ref={campo} onChange={() => void veio()} />
-      <Show when={aqui()}>
-        {(v) => (
-          <Itens
-            em={() => botao.getBoundingClientRect()}
-            fecha={() => poeAqui(null)}
-            itens={[
-              { nome: 'Do computador', icone: 'pasta', faz: () => campo.click() },
-              { nome: 'Do projeto', titulo: true, faz: () => {} },
-              ...v().map((c) => ({ nome: c, faz: () => p.escolheu([c]) })),
-            ]}
-          />
-        )}
-      </Show>
-    </span>
-  );
-}
-
-/** Uma foto vira a primeira camada da arte. A foto em si nunca muda. */
-const daFoto = async (projeto: string, foto: string): Promise<Arte> => {
-  const i = await carrega(projeto, foto),
-    [w, h] = [i.naturalWidth, i.naturalHeight];
-  return {
-    tipo: 'concat/imagem',
-    w,
-    h,
-    fundo: '',
-    itens: [arrumaItem({ id: novoId(), tipo: 'imagem', nome: pequena(foto), src: foto, x: 0, y: 0, w, h })],
-  };
-};
-function Arte(p: { caminho: string; foto?: string }) {
-  const d = usaDocumento<Arte>(
-    p.caminho,
-    abre,
-    escreveJson,
-    p.foto ? () => daFoto(loja.projeto, p.foto!) : undefined,
-    p.foto && pequena(p.foto),
-  );
-  const [sel, escolhe] = createSignal<string[]>([]);
-  const muda = (f: (v: Item[]) => Item[], junta?: string) =>
-    d.muda((x) => {
-      const itens = f(x.itens);
-      return itens === x.itens ? x : { ...x, itens };
-    }, junta);
-  const poe = (i: Partial<Item>) => {
-    const n = arrumaItem(i);
-    muda((v) => [...v, n]);
-    escolhe([n.id]);
-  };
-  const imagens = async (v: string[], x?: number, y?: number) => {
-    for (const c of v)
-      if (!/\.(mp4|webm|mov|mp3|wav|m4a|ogg)$/i.test(c))
-        try {
-          poe(await itemDeImagem(d.projeto, c, d.doc()!, x, y));
-        } catch (e) {
-          falha(e);
-        }
-  };
-  const nome = semFim(p.caminho);
-  const tecla = (e: KeyboardEvent) => teclaDesfaz(e, d);
-  onMount(() => {
-    addEventListener('keydown', tecla);
-    onCleanup(() => removeEventListener('keydown', tecla));
-  });
-  let arrasta = '';
-  const camada = (alvo: string) =>
-    muda((v) => {
-      const i = v.find((x) => x.id === arrasta);
-      if (!i || alvo === arrasta) return v;
-      const r = v.filter((x) => x !== i);
-      const para = v.findIndex((x) => x.id === alvo);
-      r.splice(para, 0, i);
-      return r;
+export default function Imagem(p: { caminho: string }) {
+  const o = usaOficina<Estado>(p.caminho);
+  const e = () => o.e()!;
+  const [zoom, poeZoom] = createSignal<number | null>(null),
+    [escala, poeEscala] = createSignal(1),
+    [corte, poeCorte] = createSignal<Caixa | null>(null),
+    [mascara, poeMascara] = createSignal(false),
+    [filtrando, poeFiltro] = createSignal<Filtrando>(null),
+    [tamanho, poeTamanho] = createSignal(false),
+    [op, poeOp] = createSignal<Opcoes>({
+      ferramenta: 'mover',
+      tamanho: 40,
+      dureza: 80,
+      opacidade: 100,
+      area: 'rect',
+      modo: 'replace',
+      suave: 0,
+      tolerancia: 32,
+      junto: true,
+      degrade: '',
+      forma: 'rect',
+      proporcao: 0,
+      origem: null,
     });
+  const muda = (m: Partial<Opcoes>) => poeOp((x) => ({ ...x, ...m }));
+  const { mede, menorQue } = usaLargura(),
+    estreito = createMemo(() => menorQue(760));
+  // Numa janela estreita os ajustes comecam fechados, mas a um clique.
+  const [quer, poePainel] = createSignal<boolean | null>(null),
+    painel = () => quer() ?? !menorQue(620);
+  const f = () => op().ferramenta;
+  const ativa = createMemo(() => o.e() && todas(e().camadas).find((c) => c.id === e().ativa));
+  createEffect(
+    on(f, (x) => {
+      poeCorte(x === 'cortar' && o.e() ? [0, 0, e().w, e().h] : null);
+      if (o.e()?.escreve && x !== 'texto') o.gesto({ g: 'sai' });
+    }),
+  );
+  createEffect(() => !ativa()?.hasMask && poeMascara(false));
+  const naProporcao = (r: number) => {
+    muda({ proporcao: r });
+    if (!r) return;
+    const { w, h } = e(),
+      [cw, ch] = w / h > r ? [h * r, h] : [w, w / r];
+    poeCorte([(w - cw) / 2, (h - ch) / 2, cw, ch]);
+  };
+  const corta = async () => {
+    const [x, y, width, height] = corte()!.map(Math.round);
+    muda({ ferramenta: 'mover' });
+    await o.manda('image.crop', { x, y, width: Math.max(1, width), height: Math.max(1, height) });
+  };
+  const poeFoto = async () => {
+    for (const path of await o.escolheArquivos(
+      [{ nome: 'Imagem', fins: ['png', 'jpg', 'jpeg', 'webp', 'avif', 'svg', 'psd', 'tif', 'tiff'] }],
+      true,
+    ))
+      await o.manda('insert.picture', { path });
+    muda({ ferramenta: 'mover' });
+  };
+  const pinta = () => ['pincel', 'borracha', 'carimbo', 'remover'].includes(f());
   return (
-    <Show
-      when={d.doc()}
-      fallback={
-        <div class="espera" role="status">
-          {d.espera()}
-        </div>
-      }
-    >
-      {(x) => (
-        <section class="editor-v">
-          <Barra
-            d={d}
-            exporta={[
-              { nome: 'PNG', faz: () => void exporta(`${nome}.png`, () => fotoDe(x(), d.projeto, 'png'), p.caminho) },
-              { nome: 'PNG em dobro', faz: () => void exporta(`${nome}@2x.png`, () => fotoDe(x(), d.projeto, 'png', 2), p.caminho) },
-              { nome: 'JPG', faz: () => void exporta(`${nome}.jpg`, () => fotoDe(x(), d.projeto, 'jpeg'), p.caminho) },
-              { nome: 'WebP', faz: () => void exporta(`${nome}.webp`, () => fotoDe(x(), d.projeto, 'webp'), p.caminho) },
-              { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, () => pdfDeCenas([x()], d.projeto), p.caminho) },
-            ]}
-          >
-            <BotaoIcone n="texto" nome="Título" onClick={() => poe(novoItem('titulo', x()))} />
-            <Escolhe n="imagem" nome="Imagem" aceita="image/*" projeto={d.projeto} escolheu={(v) => void imagens(v)} />
-            <BotaoIcone n="forma" nome="Retângulo" onClick={() => poe(novoItem('retangulo', x()))} />
-            <BotaoIcone n="circulo" nome="Círculo" onClick={() => poe(novoItem('elipse', x()))} />
-            <BotaoIcone n="linha" nome="Linha" onClick={() => poe(novoItem('linha', x()))} />
-          </Barra>
-          <div class="editor-meio">
-            <Palco
-              nome="Imagem"
-              cena={x()}
-              sel={sel()}
-              escolhe={escolhe}
-              muda={muda}
-              solta={(v, a, b) =>
-                void imagens(
-                  v.map((i) => i.caminho),
-                  a,
-                  b,
-                )
-              }
-            />
-            <div class="lado-ed">
-              <Lateral
-                cena={x()}
-                sel={sel()}
-                muda={muda}
-                escolhe={escolhe}
-                vazio={
-                  <Grupo nome="Página">
-                    <select
-                      aria-label="Tamanho pronto"
-                      value=""
-                      onChange={(e) => {
-                        const t = TAMANHOS.find((y) => y[0] === e.currentTarget.value);
-                        if (t) d.muda((y) => ({ ...y, w: t[1], h: t[2] }));
-                        e.currentTarget.value = '';
-                      }}
-                    >
-                      <option value="">Tamanho pronto</option>
-                      <For each={TAMANHOS}>
-                        {([n, w, h]) => (
-                          <option value={n}>
-                            {n}, {w} × {h}
-                          </option>
-                        )}
-                      </For>
-                    </select>
-                    <div class="par">
-                      <Numero nome="Largura" valor={x().w} min={16} max={8000} muda={(w) => d.muda((y) => ({ ...y, w }))} />
-                      <Numero nome="Altura" valor={x().h} min={16} max={8000} muda={(h) => d.muda((y) => ({ ...y, h }))} />
-                    </div>
-                    <Cor
-                      nome="Fundo"
-                      valor={x().fundo || undefined}
-                      vazia
-                      muda={(c) => d.muda((y) => ({ ...y, fundo: c ?? '' }), 'fundo')}
-                    />
-                  </Grupo>
-                }
+    <Show when={o.e()} fallback={<Abrindo caminho={p.caminho} erro={o.falhou()} deNovo={() => void o.abre()} />}>
+      <section class="editor-v sl" classList={{ estreito: estreito() }} ref={mede}>
+        <Cabeca
+          o={o}
+          exporta={[
+            { nome: 'PNG', faz: () => void o.exporta('png') },
+            { nome: 'JPG', faz: () => void o.exporta('jpg', { qualidade: 92 }) },
+            { nome: 'JPG leve', faz: () => void o.exporta('jpg', { qualidade: 70 }) },
+            { nome: 'WebP', faz: () => void o.exporta('webp', { qualidade: 88 }) },
+            { nome: 'PDF', faz: () => void o.exporta('pdf') },
+            { nome: 'PSD', faz: () => void o.exporta('psd') },
+          ]}
+          mais={() => [
+            { nome: 'Imagem', titulo: true, faz: () => {} },
+            { nome: 'Mudar o tamanho', icone: 'inteira', faz: () => poeTamanho(true) },
+            { nome: 'Girar para a direita', icone: 'gira', faz: () => void o.manda('image.imageRotation.90cw') },
+            { nome: 'Girar para a esquerda', faz: () => void o.manda('image.imageRotation.90ccw') },
+            { nome: 'Espelhar', icone: 'troca', faz: () => void o.manda('image.imageRotation.flipCanvasHorizontal') },
+            { nome: 'Cortar as sobras', faz: () => void o.manda('image.trim') },
+          ]}
+        >
+          <BotaoIcone n="ajustes" nome="Ajustes e camadas" aria-pressed={painel()} onClick={() => poePainel(!painel())} />
+        </Cabeca>
+        <div class="sl-area">
+          <div class="im-ferramentas" role="radiogroup" aria-label="Ferramentas">
+            <For each={FERRAMENTAS}>
+              {([id, nome, icone, t]) => (
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={f() === id}
+                  aria-label={nome}
+                  title={`${nome} (${t.toUpperCase()})`}
+                  onClick={() => (muda({ ferramenta: id }), focaTeclado())}
+                >
+                  <Icone n={icone} t={18} />
+                </button>
+              )}
+            </For>
+            <div class="im-cores">
+              <input
+                type="color"
+                aria-label="Cor da frente"
+                title="Cor da frente"
+                value={e().cores.frente.toLowerCase()}
+                onInput={(ev) => o.desliza('frente', [passo('tools.setColors', { foreground: ev.currentTarget.value })])}
               />
-              <section class="camadas-ed">
-                <h2>Camadas</h2>
-                <For each={[...x().itens].reverse()} fallback={<p class="fraco sub">Nada na página.</p>}>
-                  {(i) => (
-                    <div
-                      class="camada"
-                      classList={{ ligada: sel().includes(i.id) }}
-                      draggable="true"
-                      onDragStart={() => {
-                        arrasta = i.id;
-                      }}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => camada(i.id)}
-                    >
-                      <button
-                        type="button"
-                        class="camada-nome"
-                        aria-pressed={sel().includes(i.id)}
-                        onClick={(e) => escolhe(e.shiftKey ? [...sel(), i.id] : [i.id])}
-                      >
-                        <Icone n={i.tipo === 'texto' ? 'texto' : i.tipo === 'forma' ? 'forma' : 'imagem'} t={15} />
-                        <span class="cheio">
-                          {i.tipo === 'texto'
-                            ? i.texto?.split('\n')[0]
-                            : (i.nome ??
-                              ({ retangulo: 'Retângulo', elipse: 'Círculo', linha: 'Linha' } as Record<string, string>)[
-                                i.forma ?? 'retangulo'
-                              ])}
-                        </span>
-                      </button>
-                      <BotaoIcone
-                        n="olho"
-                        nome={i.oculto ? 'Mostrar' : 'Esconder'}
-                        class={i.oculto ? 'apagado' : ''}
-                        onClick={() => muda((v) => v.map((y) => (y.id === i.id ? { ...y, oculto: !y.oculto } : y)))}
-                      />
-                    </div>
-                  )}
-                </For>
-              </section>
+              <input
+                type="color"
+                aria-label="Cor do fundo"
+                title="Cor do fundo"
+                value={e().cores.fundo.toLowerCase()}
+                onInput={(ev) => o.desliza('fundo', [passo('tools.setColors', { background: ev.currentTarget.value })])}
+              />
+              <BotaoIcone n="troca" nome="Trocar as cores (X)" onClick={() => void o.manda('tools.swapColors')} />
             </div>
           </div>
-        </section>
-      )}
+          <div class="sl-miolo">
+            <Folha
+              o={o}
+              op={op()}
+              muda={muda}
+              zoom={zoom()}
+              poeZoom={poeZoom}
+              poeEscala={poeEscala}
+              corte={corte()}
+              poeCorte={poeCorte}
+              corta={() => void corta()}
+              mascara={mascara()}
+              menu={() => [
+                { nome: 'Colar', faz: () => void o.manda('edit.paste') },
+                { nome: 'Duplicar a camada', icone: 'frente', faz: () => void o.manda('layer.duplicate'), desligado: !ativa() },
+                { nome: 'Trazer para a frente', faz: () => void o.manda('layer.arrange.bringToFront'), desligado: !ativa() },
+                { nome: 'Mandar para trás', icone: 'tras', faz: () => void o.manda('layer.arrange.sendToBack'), desligado: !ativa() },
+                { nome: 'Pôr foto', icone: 'imagem', faz: () => void poeFoto() },
+                { nome: 'Apagar a camada', icone: 'lixo', quente: true, faz: () => void o.manda('layer.delete'), desligado: !ativa() },
+              ]}
+            />
+            <Pilula nome="Opções da ferramenta" caminho={p.caminho} curta={f() !== 'mover'}>
+              <Show when={pinta()}>
+                <Regua nome="Tamanho" de={1} ate={500} valor={op().tamanho} muda={(t) => muda({ tamanho: Math.max(1, Math.round(t)) })} />
+                <Show when={f() !== 'remover'}>
+                  <Gaveta nome="Dureza e opacidade" classe="pil" icone={<Icone n="ajustes" t={17} />}>
+                    {() => (
+                      <div class="pil-letra">
+                        <Regua nome="Dureza" un="%" de={0} ate={100} valor={op().dureza} muda={(dureza) => muda({ dureza })} />
+                        <Regua nome="Opacidade" un="%" de={1} ate={100} valor={op().opacidade} muda={(opacidade) => muda({ opacidade })} />
+                      </div>
+                    )}
+                  </Gaveta>
+                </Show>
+                <Show when={ativa()?.hasMask && (f() === 'pincel' || f() === 'borracha')}>
+                  <button type="button" class="pil" aria-pressed={mascara()} onClick={() => poeMascara((m) => !m)}>
+                    Na máscara
+                  </button>
+                </Show>
+                <Show when={f() === 'carimbo'}>
+                  <span class="fraco">{op().origem ? 'Alt e clique troca a origem' : 'Alt e clique escolhe de onde copiar'}</span>
+                </Show>
+              </Show>
+              <Show when={f() === 'area'}>
+                <Escolha
+                  nome="Forma"
+                  valor={op().area}
+                  opcoes={[
+                    ['rect', 'Retângulo'],
+                    ['ellipse', 'Elipse'],
+                  ]}
+                  muda={(area) => muda({ area })}
+                />
+              </Show>
+              <Show when={['area', 'laco', 'varinha'].includes(f())}>
+                <Escolha
+                  nome="Modo"
+                  valor={op().modo}
+                  opcoes={[
+                    ['replace', 'Nova'],
+                    ['add', 'Somar'],
+                    ['subtract', 'Tirar'],
+                    ['intersect', 'Cruzar'],
+                  ]}
+                  muda={(modo) => muda({ modo })}
+                />
+                <Show when={f() !== 'varinha'}>
+                  <Regua nome="Suavizar" de={0} ate={100} valor={op().suave} muda={(suave) => muda({ suave })} />
+                </Show>
+                <button type="button" class="pil" title="Escolher o assunto da foto" onClick={() => void o.manda('select.subject')}>
+                  Assunto
+                </button>
+                <Show when={e().selecao}>
+                  <Menu
+                    nome="Área"
+                    classe="pil"
+                    itens={[
+                      { nome: 'Inverter', faz: () => void o.manda('select.inverse') },
+                      { nome: 'Aumentar', faz: () => void o.manda('select.modify.expand', { radius: 4 }) },
+                      { nome: 'Diminuir', faz: () => void o.manda('select.modify.contract', { radius: 4 }) },
+                      { nome: 'Suavizar a borda', faz: () => void o.manda('select.modify.feather', { radius: 6 }) },
+                      { nome: 'Copiar para outra camada', icone: 'frente', faz: () => void o.manda('layer.new.layerViaCopy') },
+                      { nome: 'Preencher pelo que está em volta', faz: () => void o.manda('edit.fill', { contents: 'contentAware' }) },
+                      { nome: 'Preencher com a cor', icone: 'balde', faz: () => void o.manda('edit.fill', { contents: 'foreground' }) },
+                      { nome: 'Virar máscara da camada', faz: () => void o.manda('layer.layerMask.revealSelection') },
+                      { nome: 'Cortar a imagem na área', icone: 'enquadra', faz: () => void o.manda('image.crop') },
+                      { nome: 'Tirar a seleção', icone: 'fecha', faz: () => void o.manda('select.deselect') },
+                    ]}
+                  >
+                    Área
+                    <Seta />
+                  </Menu>
+                </Show>
+              </Show>
+              <Show when={f() === 'balde'}>
+                <Escolha
+                  nome="Tipo"
+                  valor={op().degrade}
+                  opcoes={[
+                    ['', 'Cor'],
+                    ['linear', 'Degradê'],
+                    ['radial', 'Degradê redondo'],
+                  ]}
+                  muda={(degrade) => muda({ degrade })}
+                />
+              </Show>
+              <Show when={f() === 'varinha' || (f() === 'balde' && !op().degrade)}>
+                <Regua nome="Tolerância" de={0} ate={255} valor={op().tolerancia} muda={(tolerancia) => muda({ tolerancia })} />
+                <button type="button" class="pil" aria-pressed={op().junto} onClick={() => muda({ junto: !op().junto })}>
+                  Só o que encosta
+                </button>
+              </Show>
+              <Show when={f() === 'forma'}>
+                <Escolha nome="Forma" valor={op().forma} opcoes={FORMAS} muda={(forma) => muda({ forma })} />
+              </Show>
+              <Show when={f() === 'cortar' && corte()}>
+                {(c) => (
+                  <>
+                    <Escolha
+                      nome="Proporção"
+                      valor={String(op().proporcao)}
+                      opcoes={PROPORCOES.map(([n, t]) => [String(n), t] as const)}
+                      muda={(n) => naProporcao(+n)}
+                    />
+                    <span class="num fraco">
+                      {Math.round(c()[2])} x {Math.round(c()[3])}
+                    </span>
+                    <Botao compacto principal onClick={() => void corta()}>
+                      Cortar
+                    </Botao>
+                    <BotaoIcone n="fecha" nome="Cancelar" onClick={() => muda({ ferramenta: 'mover' })} />
+                  </>
+                )}
+              </Show>
+            </Pilula>
+            <Show when={!menorQue(860)}>
+              <button type="button" class="canto num" title="Mudar o tamanho" onClick={() => poeTamanho(true)}>
+                {e().w} x {e().h}
+              </button>
+              <Zoom escala={escala()} fixo={zoom()} poe={poeZoom} cheio={1} caber="Caber na tela" />
+            </Show>
+          </div>
+          <Show when={painel()}>
+            <aside class="sl-painel im-lado" aria-label="Ajustes">
+              <Painel o={o} filtrando={filtrando()} poeFiltro={poeFiltro} tamanho={() => poeTamanho(true)} />
+              <Camadas o={o} poeFoto={() => void poeFoto()} />
+            </aside>
+          </Show>
+        </div>
+        <Show when={tamanho()}>
+          <Tamanho w={e().w} h={e().h} fecha={() => poeTamanho(false)} faz={(c, q) => (poeTamanho(false), void o.manda(c, q))} />
+        </Show>
+      </section>
     </Show>
   );
 }
-export default function Imagem(p: { caminho: string }) {
-  const foto = /\.json$/i.test(p.caminho) ? undefined : p.caminho;
-  return <Arte caminho={foto ? foto.replace(/\.\w+$/, '.imagem.json') : p.caminho} foto={foto} />;
+function Tamanho(p: { w: number; h: number; fecha: () => void; faz: (c: string, q: Record<string, unknown>) => void }) {
+  const [w, poeW] = createSignal(p.w),
+    [h, poeH] = createSignal(p.h),
+    [como, poeComo] = createSignal<'estica' | 'folha'>('folha');
+  const muda = (nw: number, nh: number) => (poeW(Math.round(nw)), poeH(Math.round(nh)));
+  return (
+    <Janela nome="Tamanho da imagem" classe="im-tamanho" fecha={p.fecha}>
+      <Escolha
+        nome="O que muda"
+        valor={como()}
+        opcoes={[
+          ['folha', 'Só a folha'],
+          ['estica', 'A imagem inteira'],
+        ]}
+        muda={(c) => {
+          poeComo(c);
+          if (c === 'estica') muda(p.w, p.h);
+        }}
+      />
+      <Show when={como() === 'folha'}>
+        <div class="sl-opcoes">
+          <For each={TAMANHOS}>
+            {([nome, a, b]) => (
+              <button type="button" aria-pressed={w() === a && h() === b} onClick={() => muda(a, b)}>
+                {nome}{' '}
+                <span class="fraco num">
+                  {a} x {b}
+                </span>
+              </button>
+            )}
+          </For>
+        </div>
+      </Show>
+      <div class="par">
+        <Numero nome="Largura" valor={w()} min={1} max={30000} muda={(n) => muda(n, como() === 'estica' ? (n * p.h) / p.w : h())} />
+        <Numero nome="Altura" valor={h()} min={1} max={30000} muda={(n) => muda(como() === 'estica' ? (n * p.w) / p.h : w(), n)} />
+      </div>
+      <div class="acoes">
+        <Botao onClick={p.fecha}>Cancelar</Botao>
+        <Botao
+          principal
+          onClick={() =>
+            p.faz(como() === 'estica' ? 'image.imageSize' : 'image.canvasSize', {
+              width: w(),
+              height: h(),
+              ...(como() === 'folha' ? { extensionColor: 'white' } : { resample: 'automatic' }),
+            })
+          }
+        >
+          Mudar
+        </Botao>
+      </div>
+    </Janela>
+  );
 }

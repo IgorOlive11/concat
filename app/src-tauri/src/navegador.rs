@@ -45,6 +45,7 @@ struct Aba {
     avisos: Arc<Mutex<Vec<String>>>,
     passos: Mutex<Vec<Passo>>,
     liberados: Mutex<Vec<String>>,
+    tamanho: Mutex<(u32, u32)>,
 }
 impl Drop for Aba {
     fn drop(&mut self) {
@@ -201,6 +202,7 @@ impl Aba {
             avisos: avisos.clone(),
             passos: Mutex::default(),
             liberados: Mutex::default(),
+            tamanho: Mutex::new((LARGURA, ALTURA)),
         };
         let (a, proj, quadros) = (app.clone(), projeto.to_string(), channel::<Value>());
         let manda_quadro = quadros.0;
@@ -377,9 +379,10 @@ fn aba(app: &AppHandle, projeto: &str) -> R<Arc<Aba>> {
     Ok(a)
 }
 fn liga_tela(a: &Aba) {
+    let (l, h) = *a.tamanho.lock().unwrap();
     a.solta(
         "Page.startScreencast",
-        json!({ "format": "jpeg", "quality": 72, "maxWidth": LARGURA, "maxHeight": ALTURA, "everyNthFrame": 1 }),
+        json!({ "format": "jpeg", "quality": 72, "maxWidth": l, "maxHeight": h, "everyNthFrame": 1 }),
     );
 }
 
@@ -534,10 +537,11 @@ pub fn agente(app: &AppHandle, projeto: &str, quem: &str, faz: &str, p: &Value) 
         }
         "rolar" => {
             let d = if t("para") == "cima" { -600.0 } else { 600.0 };
+            let (l, h) = *a.tamanho.lock().unwrap();
             mostra(None, false);
             a.pede(
                 "Input.dispatchMouseEvent",
-                json!({ "type": "mouseWheel", "x": LARGURA / 2, "y": ALTURA / 2, "deltaX": 0, "deltaY": d }),
+                json!({ "type": "mouseWheel", "x": l / 2, "y": h / 2, "deltaX": 0, "deltaY": d }),
             )?;
             std::thread::sleep(Duration::from_millis(350));
             le()
@@ -648,6 +652,24 @@ pub fn navegador_ver(app: AppHandle, n: State<Navegadores>, projeto: String, tel
         }
     }
     Ok(a.is_some())
+}
+/// A pagina tem o formato do lugar em que aparece, como em qualquer navegador.
+#[tauri::command(async)]
+pub fn navegador_tamanho(n: State<Navegadores>, projeto: String, largura: u32, altura: u32) -> R<()> {
+    let Some(a) = n.abas.lock().unwrap().get(&projeto).cloned() else {
+        return Ok(());
+    };
+    let t = (largura.clamp(320, 2560), altura.clamp(240, 2560));
+    if std::mem::replace(&mut *a.tamanho.lock().unwrap(), t) == t {
+        return Ok(());
+    }
+    a.pede(
+        "Emulation.setDeviceMetricsOverride",
+        json!({ "width": t.0, "height": t.1, "deviceScaleFactor": 1, "mobile": false }),
+    )?;
+    a.solta("Page.stopScreencast", json!({}));
+    liga_tela(&a);
+    Ok(())
 }
 #[tauri::command]
 pub fn navegador_largar(n: State<Navegadores>, projeto: String) {

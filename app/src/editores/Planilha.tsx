@@ -1,850 +1,1140 @@
-// Planilha de CSV, TSV e Excel, com contas. So desenha as celulas que cabem na tela.
+// Planilha: Excel, CSV e os formatos antigos. O motor (nucleo/planilha) abre, calcula e grava; esta tela mostra e manda.
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { chaveSujo, marcaSujo } from '../abas';
 import { comandos } from '../comandos';
-import { fazCsv, leCsv, separador } from '../csv';
-import { falha, loja, mexida, tenta } from '../loja';
-import { BotaoIcone, Menu, pergunta } from '../partes';
-import { pj } from '../ponte';
+import { aqui, falha, mexida } from '../loja';
+import { Botao, BotaoIcone, encosta, Icone, Itens, Menu, pergunta, type ItemMenu, type NomeIcone } from '../partes';
+import { ouve, pede } from '../ponte';
+import { teclaDesfaz } from './teclas';
+import { Abrindo } from './Abrindo';
 import { Barra } from './Barra';
-import { deBase64, paraBase64 } from './cena';
-import { teclaDesfaz, usaDocumento } from './arquivo';
-import { escapaHtml, exporta, fontesCss, semFim } from './exporta';
-import { fazPdf } from '../ponte';
-import { anda, calcula, empurra, ErroConta, letra, mostra, nomeCelula, numeroDe, type Valor } from './formula';
-import { abreLivro, dataDe, fechaLivro, novoLivro, type Folha, type Livro } from './xlsx';
+import { cores, deBase64, paraBase64 } from './midia';
+import { exporta, semFim } from './exporta';
+import { Grade, letra, nomeCelula, nomeFaixa, type Faixa, type Janela, type Objeto, type Ponto, type Vista } from './Grade';
 
-const ALT = 28;
-const LARG = 112;
-const MAIS_L = 40;
-const MAIS_C = 6;
-type Ponto = { l: number; c: number };
-type Doc = { folhas: Folha[] };
-
-/** Uma conta por celula, feita quando alguem precisa dela e guardada ate a planilha mudar. */
-const contador = (folha: Folha) => {
-  const feitas = new Map<string, Valor>();
-  const fazendo = new Set<string>();
-  const vale = (l: number, c: number): Valor => {
-    const t = folha.linhas[l]?.[c];
-    if (!t) return null;
-    if (t[0] !== '=' || t.length < 2) return numeroDe(t) ?? t;
-    const k = `${l}:${c}`;
-    const ja = feitas.get(k);
-    if (ja !== undefined) return ja;
-    if (fazendo.has(k)) throw new ErroConta('#CICLO');
-    fazendo.add(k);
-    try {
-      const v = calcula(
-        t.slice(1),
-        (a, b) => {
-          const x = vale(a, b);
-          if (typeof x === 'string' && /^#[A-ZÇ/!0]+$/.test(x)) throw new ErroConta(x);
-          return x;
-        },
-        [l, c],
-      );
-      feitas.set(k, v);
-      return v;
-    } catch (e) {
-      const erro = e instanceof ErroConta ? e.message : '#ERRO';
-      // Conta que o Concat nao sabe fazer mostra o que o Excel deixou calculado, em vez de estragar o numero.
-      const antes = folha.era?.[nomeCelula(l, c)];
-      if (antes?.conta === t && ['#NOME', '#ESCRITA', '#ERRO'].includes(erro)) {
-        feitas.set(k, antes.valor);
-        return antes.valor;
-      }
-      feitas.set(k, erro);
-      return erro;
-    } finally {
-      fazendo.delete(k);
-    }
-  };
-  return vale;
+type Estado = {
+  folhas: { nome: string; cor: string | null; oculta: boolean }[];
+  atual: number;
+  sujo: boolean;
+  desfaz: boolean;
+  refaz: boolean;
+  versao: number;
+  soLe: boolean;
+  /** As cores do tema do arquivo e as fixas do Excel. */
+  paleta: string[];
+  resposta?: Record<string, unknown>;
 };
-/** Conta que responde um dia, numa celula sem formato: mostra o dia, e nao o numero dele. */
-const EM_DATA = /^=(HOJE|TODAY|AGORA|NOW|DATA|DATE|DATAM|EDATE|FIMM[EÊ]S|EOMONTH)\(/i;
-const REAL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+type Conteudo = {
+  texto: string;
+  nota: string | null;
+  elo: string | null;
+  opcoes: string[] | null;
+  formato: string;
+  junta: [number, number, number, number] | null;
+  estilo: { n: boolean; i: boolean; s: boolean; t: boolean; z: number; h: string | null; w: boolean; c: string | null; f: string | null };
+};
+type Resumo = { cheias: number; numeros: number; soma: number; media: number | null; min: number; max: number };
 
-function Grade(p: {
-  folha: Folha;
-  muda: (f: (x: Folha) => Folha, junta?: string) => void;
-  fixa: boolean;
-  nome: string;
-  aviso: (t: string) => void;
-  seletor: (f: () => { a: Ponto; b: Ponto }) => void;
-}) {
-  const [sel, poeSel] = createSignal<{ a: Ponto; b: Ponto }>({ a: { l: 0, c: 0 }, b: { l: 0, c: 0 } });
-  const [editando, edita] = createSignal<string | null>(null);
-  const [janela, poeJanela] = createSignal({ x: 0, y: 0, w: 800, h: 500 });
-  let caixa!: HTMLDivElement;
-  p.seletor(() => faixa());
-  const vale = createMemo(() => contador(p.folha));
-  const nL = createMemo(() => p.folha.linhas.length + MAIS_L);
-  const nC = createMemo(() => Math.max(10, (p.folha.linhas[0]?.length ?? 1) + MAIS_C));
-  const lados = createMemo(() => {
-    const v = [0];
-    for (let c = 0; c < nC(); c++) v.push(v[c] + (p.folha.larguras[c] || LARG));
-    return v;
-  });
-  const faixa = createMemo(() => {
-    const { a, b } = sel();
-    return { a: { l: Math.min(a.l, b.l), c: Math.min(a.c, b.c) }, b: { l: Math.max(a.l, b.l), c: Math.max(a.c, b.c) } };
-  });
-  const linhas = createMemo(() => {
-    const de = Math.max(0, Math.floor(janela().y / ALT) - 4);
-    return Array.from({ length: Math.min(nL() - de, Math.ceil(janela().h / ALT) + 9) }, (_, i) => de + i);
-  });
-  const colunas = createMemo(() => {
-    const v: number[] = [];
-    const x = lados();
-    for (let c = 0; c < nC(); c++) if (x[c + 1] >= janela().x - 200 && x[c] <= janela().x + janela().w + 200) v.push(c);
-    return v;
-  });
-  const texto = (l: number, c: number) => p.folha.linhas[l]?.[c] ?? '';
-  const vista = (l: number, c: number) => {
-    const t = texto(l, c);
-    if (!t) return '';
-    const como = p.folha.como[nomeCelula(l, c)];
-    const conta = t[0] === '=' && t.length > 1;
-    if (!conta && !como) return t;
-    const v = conta ? vale()(l, c) : numeroDe(t);
-    if (typeof v === 'number')
-      return como === 'pct'
-        ? `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
-        : como === 'real'
-          ? REAL.format(v)
-          : conta && (como === 'data' || como === 'hora' || (!como && EM_DATA.test(t)))
-            ? dataDe(v, como === 'hora' || /^=(AGORA|NOW)/i.test(t))
-            : conta
-              ? (+v.toFixed(6)).toLocaleString('pt-BR', { maximumFractionDigits: 6 })
-              : t;
-    return conta ? mostra(v) : t;
-  };
-  const numerica = (l: number, c: number) => {
-    const t = texto(l, c);
-    return !!t && (t[0] === '=' ? typeof vale()(l, c) === 'number' : numeroDe(t) !== null);
-  };
+const FORMATOS: [string, Record<string, string>][] = [
+  ['Automático', { format: 'General' }],
+  ['Número', { code: '#,##0.00' }],
+  ['Moeda', { code: '"R$" #,##0.00' }],
+  ['Porcentagem', { code: '0.00%' }],
+  ['Data', { code: 'dd/mm/yyyy' }],
+  ['Data e hora', { code: 'dd/mm/yyyy hh:mm' }],
+  ['Hora', { code: 'hh:mm' }],
+  ['Texto', { format: 'Text' }],
+];
+const BORDAS: [string, string][] = [
+  ['Todas', 'all'],
+  ['Em volta', 'outside'],
+  ['Em volta, grossa', 'thickOutside'],
+  ['Embaixo', 'bottom'],
+  ['Em cima', 'top'],
+  ['À esquerda', 'left'],
+  ['À direita', 'right'],
+  ['Nenhuma', 'none'],
+];
+const GRAFICOS: [string, string, string?][] = [
+  ['Colunas', 'column'],
+  ['Colunas empilhadas', 'column', 'stacked'],
+  ['Barras', 'bar'],
+  ['Linhas', 'line'],
+  ['Área', 'area'],
+  ['Pizza', 'pie'],
+  ['Rosca', 'doughnut'],
+  ['Dispersão', 'scatter'],
+];
+const numero = (x: number) => x.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
 
-  /** Escreve varias celulas de uma vez, crescendo a planilha se precisar. */
-  const escreve = (v: [number, number, string][], junta?: string) =>
-    p.muda((f) => {
-      if (v.every(([l, c, t]) => (f.linhas[l]?.[c] ?? '') === t)) return f;
-      const linhasN = [...f.linhas];
-      const larg = Math.max(linhasN[0]?.length ?? 1, ...v.filter((x) => x[2]).map((x) => x[1] + 1));
-      const alt = Math.max(linhasN.length, ...v.filter((x) => x[2]).map((x) => x[0] + 1));
-      if (larg > (linhasN[0]?.length ?? 0))
-        linhasN.forEach((l, i) => {
-          linhasN[i] = [...l, ...Array<string>(Math.max(0, larg - l.length)).fill('')];
-        });
-      while (linhasN.length < alt) linhasN.push(Array<string>(larg).fill(''));
-      const copiadas = new Set<number>();
-      for (const [l, c, t] of v) {
-        if (l >= alt || c >= larg) continue;
-        if (!copiadas.has(l)) {
-          linhasN[l] = [...linhasN[l]];
-          copiadas.add(l);
-        }
-        linhasN[l][c] = t;
-      }
-      return { ...f, linhas: linhasN };
-    }, junta);
-  const mostraCelula = (q: Ponto) => {
-    const [x, y] = [lados()[q.c], q.l * ALT];
-    const w = lados()[q.c + 1] - x;
-    const [vw, vh] = [caixa.clientWidth - 48, caixa.clientHeight - ALT];
-    if (x < caixa.scrollLeft) caixa.scrollLeft = x;
-    else if (x + w > caixa.scrollLeft + vw) caixa.scrollLeft = x + w - vw;
-    if (y < caixa.scrollTop) caixa.scrollTop = y;
-    else if (y + ALT > caixa.scrollTop + vh) caixa.scrollTop = y + ALT - vh;
+/** Cor de letra ou de fundo: as do tema da pessoa e mais uma qualquer. */
+function Tinta(p: { n: NomeIcone; nome: string; valor: string | null; paleta: string[]; escolhe: (c: string | null) => void }) {
+  const [aberta, abre] = createSignal(false);
+  let botao!: HTMLButtonElement;
+  const usa = (c: string | null) => {
+    abre(false);
+    p.escolhe(c);
   };
-  const vai = (l: number, c: number, estende = false) => {
-    const q = { l: Math.max(0, Math.min(nL() - 1, l)), c: Math.max(0, Math.min(nC() - 1, c)) };
-    poeSel((s) => (estende ? { a: s.a, b: q } : { a: q, b: q }));
-    mostraCelula(q);
-  };
-  const confirma = (dl = 0, dc = 0) => {
-    const t = editando();
-    const { a } = sel();
-    edita(null);
-    if (t !== null) escreve([[a.l, a.c, t]]);
-    if (dl || dc) vai(a.l + dl, a.c + dc);
-    caixa.focus({ preventScroll: true });
-  };
-  const cada = <T,>(f: (l: number, c: number) => T) => {
-    const { a, b } = faixa();
-    const r: T[] = [];
-    for (let l = a.l; l <= b.l; l++) for (let c = a.c; c <= b.c; c++) r.push(f(l, c));
-    return r;
-  };
-  const teclas = (e: KeyboardEvent) => {
-    if (editando() !== null) return;
-    const ctrl = e.ctrlKey || e.metaKey;
-    const { a, b } = sel();
-    const k = e.key;
-    const d = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, [number, number]>)[k];
-    const de = e.shiftKey ? b : a;
-    if (d) {
-      let [l, c] = [de.l + d[0], de.c + d[1]];
-      // Ctrl e seta pula ate a ponta dos dados.
-      if (ctrl) {
-        const cheia = !!texto(l, c);
-        while (
-          l + d[0] >= 0 &&
-          c + d[1] >= 0 &&
-          l + d[0] < p.folha.linhas.length &&
-          c + d[1] < (p.folha.linhas[0]?.length ?? 0) &&
-          !!texto(l + d[0], c + d[1]) === cheia
-        ) {
-          l += d[0];
-          c += d[1];
-        }
-        if (!cheia && texto(l + d[0], c + d[1])) {
-          l += d[0];
-          c += d[1];
-        }
-      }
-      vai(l, c, e.shiftKey);
-    } else if (k === 'Tab') vai(a.l, a.c + (e.shiftKey ? -1 : 1));
-    else if (k === 'Enter' || k === 'F2') edita(texto(a.l, a.c));
-    else if (k === 'Delete' || k === 'Backspace') escreve(cada((l, c) => [l, c, '']));
-    else if (k === 'PageDown' || k === 'PageUp')
-      vai(de.l + (k === 'PageDown' ? 1 : -1) * (Math.floor(janela().h / ALT) - 2), de.c, e.shiftKey);
-    else if (k === 'Home') vai(ctrl ? 0 : de.l, 0, e.shiftKey);
-    else if (k === 'End') vai(ctrl ? p.folha.linhas.length - 1 : de.l, (p.folha.linhas[0]?.length ?? 1) - 1, e.shiftKey);
-    else if (ctrl && k.toLowerCase() === 'a')
-      poeSel({ a: { l: 0, c: 0 }, b: { l: p.folha.linhas.length - 1, c: Math.max(0, (p.folha.linhas[0]?.length ?? 1) - 1) } });
-    else if (ctrl && k.toLowerCase() === 'd') {
-      const f = faixa();
-      const um = f.a.l === f.b.l;
-      escreve(
-        cada((l, c) => {
-          const o = um ? l - 1 : f.a.l;
-          const t = texto(o, c);
-          return [l, c, t[0] === '=' ? anda(t, l - o, 0) : t];
-        }),
-      );
-    } else if (!ctrl && !e.altKey && k.length === 1) edita(k);
-    else return;
-    e.preventDefault();
-  };
-  let origem: { a: Ponto; texto: string } | null = null;
-  const copia = (e: ClipboardEvent, tira = false) => {
-    if (editando() !== null) return;
-    const { a, b } = faixa();
-    const bruto = Array.from({ length: b.l - a.l + 1 }, (_, l) => Array.from({ length: b.c - a.c + 1 }, (_, c) => texto(a.l + l, a.c + c)));
-    const limpo = bruto
-      .map((r, l) =>
-        r
-          .map((_, c) => vista(a.l + l, a.c + c))
-          .map((t) => (/[\t\n"]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t))
-          .join('\t'),
-      )
-      .join('\n');
-    e.clipboardData!.setData('text/plain', limpo);
-    guardado = bruto;
-    origem = { a, texto: limpo };
-    if (tira) escreve(cada((l, c) => [l, c, '']));
-    e.preventDefault();
-  };
-  let guardado: string[][] = [];
-  const cola = (e: ClipboardEvent) => {
-    if (editando() !== null) return;
-    const t = e.clipboardData?.getData('text/plain') ?? '';
-    if (!t) return;
-    e.preventDefault();
-    const daqui = origem?.texto === t;
-    const v = daqui ? guardado : leCsv(t.replace(/\n$/, ''), '\t');
-    const { a, b } = faixa();
-    // Uma celula copiada preenche tudo o que esta escolhido.
-    const [altura, largura] =
-      v.length === 1 && v[0].length === 1 ? [b.l - a.l + 1, b.c - a.c + 1] : [v.length, Math.max(...v.map((r) => r.length))];
-    const r: [number, number, string][] = [];
-    for (let l = 0; l < altura; l++)
-      for (let c = 0; c < largura; c++) {
-        const x = v[l % v.length][c % v[0].length] ?? '';
-        r.push([
-          a.l + l,
-          a.c + c,
-          daqui && x[0] === '=' ? anda(x, a.l + l - origem!.a.l - (l % v.length), a.c + c - origem!.a.c - (c % v[0].length)) : x,
-        ]);
-      }
-    escreve(r);
-    poeSel({ a, b: { l: a.l + altura - 1, c: a.c + largura - 1 } });
-  };
-  const celulaEm = (e: PointerEvent) => {
-    const r = caixa.getBoundingClientRect();
-    const x = e.clientX - r.left - 48 + caixa.scrollLeft;
-    const y = e.clientY - r.top - ALT + caixa.scrollTop;
-    return {
-      l: Math.max(0, Math.min(nL() - 1, Math.floor(y / ALT))),
-      c: Math.max(0, Math.min(nC() - 1, lados().findIndex((v) => v > x) - 1)),
-      fora: { x: e.clientX - r.left < 48, y: e.clientY - r.top < ALT },
-    };
-  };
-  const aperta = (e: PointerEvent) => {
-    const alvo = e.target as HTMLElement;
-    if (e.button || alvo.closest('input, .puxa-coluna') || (e.offsetX > caixa.clientWidth && alvo === caixa)) return;
-    const q = celulaEm(e);
-    // Montando uma conta, clicar numa celula poe o nome dela.
-    const t = editando();
-    if (t?.[0] === '=' && /[=(+\-*/;,:<>&^]$/.test(t.trim())) {
-      e.preventDefault();
-      edita(`${t}${nomeCelula(q.l, q.c)}`);
-      return;
-    }
-    if (t !== null) confirma();
-    caixa.focus({ preventScroll: true });
-    if (q.fora.y && q.fora.x)
-      return poeSel({ a: { l: 0, c: 0 }, b: { l: p.folha.linhas.length - 1, c: Math.max(0, (p.folha.linhas[0]?.length ?? 1) - 1) } });
-    if (q.fora.y) return poeSel((s) => ({ a: { l: 0, c: e.shiftKey ? s.a.c : q.c }, b: { l: p.folha.linhas.length - 1, c: q.c } }));
-    if (q.fora.x)
-      return poeSel((s) => ({
-        a: { l: e.shiftKey ? s.a.l : q.l, c: 0 },
-        b: { l: q.l, c: Math.max(0, (p.folha.linhas[0]?.length ?? 1) - 1) },
-      }));
-    poeSel((s) => (e.shiftKey ? { a: s.a, b: q } : { a: q, b: q }));
-    caixa.setPointerCapture(e.pointerId);
-    const move = (m: PointerEvent) => {
-      const n = celulaEm(m);
-      const s = sel();
-      if (n.l !== s.b.l || n.c !== s.b.c) poeSel({ a: s.a, b: { l: n.l, c: n.c } });
-    };
-    caixa.addEventListener('pointermove', move);
-    caixa.addEventListener('pointerup', () => caixa.removeEventListener('pointermove', move), { once: true });
-  };
-  const alarga = (e: PointerEvent, c: number) => {
-    e.stopPropagation();
-    const b = e.currentTarget as HTMLElement;
-    const de = lados()[c + 1] - lados()[c];
-    b.setPointerCapture(e.pointerId);
-    const move = (m: PointerEvent) =>
-      p.muda((f) => {
-        const larguras = [...f.larguras];
-        larguras[c] = Math.max(36, de + m.clientX - e.clientX);
-        return { ...f, larguras };
-      }, 'largura');
-    b.addEventListener('pointermove', move);
-    b.addEventListener('pointerup', () => b.removeEventListener('pointermove', move), { once: true });
-  };
-  const ajusta = (c: number) =>
-    p.muda((f) => {
-      const larguras = [...f.larguras];
-      larguras[c] = Math.min(480, Math.max(48, ...f.linhas.slice(0, 500).map((_, l) => vista(l, c).length * 7.6 + 22)));
-      return { ...f, larguras };
-    });
-  onMount(() => {
-    const mede = () => poeJanela((j) => ({ ...j, w: caixa.clientWidth, h: caixa.clientHeight }));
-    const o = new ResizeObserver(mede);
-    o.observe(caixa);
-    onCleanup(() => o.disconnect());
-    caixa.focus({ preventScroll: true });
-  });
-  createEffect(() => {
-    const { a, b } = faixa();
-    if (a.l === b.l && a.c === b.c) return p.aviso('');
-    const n: number[] = [];
-    let cheias = 0;
-    for (let l = a.l; l <= Math.min(b.l, p.folha.linhas.length - 1); l++)
-      for (let c = a.c; c <= Math.min(b.c, (p.folha.linhas[0]?.length ?? 0) - 1); c++) {
-        if (!texto(l, c)) continue;
-        cheias++;
-        const v = vale()(l, c);
-        if (typeof v === 'number') n.push(v);
-      }
-    const f = (x: number) => x.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-    const s = n.reduce((x, y) => x + y, 0);
-    p.aviso(n.length > 1 ? `Soma ${f(s)}   Média ${f(s / n.length)}   ${cheias} células` : `${cheias} células`);
-  });
-  const estrutura = (eixo: 'l' | 'c', onde: number, d: 1 | -1) =>
-    p.muda((f) => {
-      const contas = (t: string) => (t[0] === '=' ? empurra(t, eixo, onde, d) : t);
-      let v = f.linhas.map((l) => l.map(contas));
-      if (eixo === 'l') {
-        if (d === 1) v.splice(onde, 0, Array<string>(v[0]?.length ?? 1).fill(''));
-        else if (v.length > 1) v.splice(onde, 1);
-      } else
-        v = v.map((l) => {
-          const n = [...l];
-          if (d === 1) n.splice(onde, 0, '');
-          else if (n.length > 1) n.splice(onde, 1);
-          return n;
-        });
-      const larguras = [...f.larguras];
-      if (eixo === 'c') {
-        if (d === 1) larguras.splice(onde, 0, LARG);
-        else larguras.splice(onde, 1);
-      }
-      return { ...f, linhas: v, larguras };
-    });
-  /** Ordena pela coluna, sem mexer na primeira linha, que costuma ser o titulo. */
-  const ordena = (d: 1 | -1) => {
-    const c = sel().a.c;
-    const v = vale();
-    const temConta = p.folha.linhas.slice(1).some((l) => l.some((t) => t[0] === '='));
-    if (temConta) return falha(new Error('Esta planilha tem contas. Ordenar trocaria os lugares que elas usam.'));
-    p.muda((f) => ({
-      ...f,
-      linhas: [
-        f.linhas[0],
-        ...f.linhas
-          .slice(1)
-          .map((l, i) => ({ l, v: v(i + 1, c) }))
-          .sort((a, b) => {
-            if (a.v === null) return 1;
-            if (b.v === null) return -1;
-            const n =
-              typeof a.v === 'number' && typeof b.v === 'number'
-                ? a.v - b.v
-                : String(a.v).localeCompare(String(b.v), 'pt-BR', { numeric: true });
-            return n * d;
-          })
-          .map((x) => x.l),
-      ],
-    }));
-  };
-  const soma = () => {
-    const { a, b } = faixa();
-    if (a.l === b.l && a.c === b.c) {
-      let l = a.l - 1;
-      while (l >= 0 && numerica(l, a.c)) l--;
-      if (l + 1 < a.l) escreve([[a.l, a.c, `=SOMA(${nomeCelula(l + 1, a.c)}:${nomeCelula(a.l - 1, a.c)})`]]);
-      return;
-    }
-    escreve(
-      Array.from({ length: b.c - a.c + 1 }, (_, i) => [b.l + 1, a.c + i, `=SOMA(${nomeCelula(a.l, a.c + i)}:${nomeCelula(b.l, a.c + i)})`]),
-    );
-  };
-  const caixaSel = () => {
-    const { a, b } = faixa();
-    return {
-      left: `${lados()[a.c] + 48}px`,
-      top: `${a.l * ALT + ALT}px`,
-      width: `${lados()[b.c + 1] - lados()[a.c]}px`,
-      height: `${(b.l - a.l + 1) * ALT}px`,
-    };
-  };
-  const a = () => sel().a;
   return (
     <>
-      <div class="conta-ed">
-        <span class="mono conta-onde">{nomeCelula(a().l, a().c)}</span>
-        <input
-          class="mono"
-          aria-label="Conteúdo da célula"
-          spellcheck={false}
-          value={editando() ?? texto(a().l, a().c)}
-          onFocus={(e) => {
-            if (editando() === null) edita(texto(a().l, a().c));
-            e.currentTarget.dataset.dono = '1';
-          }}
-          onInput={(e) => edita(e.currentTarget.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              confirma(1);
-            } else if (e.key === 'Escape') {
-              edita(null);
-              caixa.focus();
-            } else if (e.key === 'Tab') {
-              e.preventDefault();
-              confirma(0, 1);
-            }
-          }}
-        />
-        <BotaoIcone n="soma" nome="Somar" onClick={soma} />
-        <Menu
-          nome="Linhas e colunas"
-          n="tabela"
-          itens={[
-            { nome: 'Ordenar crescente', faz: () => ordena(1) },
-            { nome: 'Ordenar decrescente', faz: () => ordena(-1) },
-            { nome: 'Linha acima', desligado: p.fixa, faz: () => estrutura('l', faixa().a.l, 1) },
-            { nome: 'Linha abaixo', desligado: p.fixa, faz: () => estrutura('l', faixa().b.l + 1, 1) },
-            { nome: 'Coluna à esquerda', desligado: p.fixa, faz: () => estrutura('c', faixa().a.c, 1) },
-            { nome: 'Coluna à direita', desligado: p.fixa, faz: () => estrutura('c', faixa().b.c + 1, 1) },
-            {
-              nome: 'Apagar linhas',
-              quente: true,
-              desligado: p.fixa,
-              faz: () => {
-                const f = faixa();
-                for (let l = f.b.l; l >= f.a.l; l--) if (l < p.folha.linhas.length) estrutura('l', l, -1);
-              },
-            },
-            {
-              nome: 'Apagar colunas',
-              quente: true,
-              desligado: p.fixa,
-              faz: () => {
-                const f = faixa();
-                for (let c = f.b.c; c >= f.a.c; c--) if (c < (p.folha.linhas[0]?.length ?? 0)) estrutura('c', c, -1);
-              },
-            },
-          ]}
-        />
-      </div>
-      <div
-        class="grade-ed"
-        ref={caixa}
-        tabindex="0"
-        role="grid"
+      <button
+        ref={botao}
+        type="button"
+        class="icone-btn tinta"
         aria-label={p.nome}
-        aria-rowcount={nL()}
-        aria-colcount={nC()}
-        onScroll={(e) => {
-          const c = e.currentTarget;
-          poeJanela({ x: c.scrollLeft, y: c.scrollTop, w: c.clientWidth, h: c.clientHeight });
-        }}
-        onKeyDown={teclas}
-        onPointerDown={aperta}
-        onDblClick={(e) => {
-          if (!(e.target as HTMLElement).closest('.cab-c, .cab-l, .puxa-coluna')) edita(texto(a().l, a().c));
-        }}
-        onCopy={copia}
-        onCut={(e) => copia(e, true)}
-        onPaste={cola}
+        title={p.nome}
+        aria-expanded={aberta()}
+        style={{ '--tinta': p.valor ?? 'transparent' }}
+        onClick={() => abre(!aberta())}
       >
-        <div class="grade-dentro" style={{ width: `${lados()[nC()] + 48}px`, height: `${(nL() + 1) * ALT}px` }}>
-          <div class="grade-cab">
-            <span class="cab-c canto" />
-            <For each={colunas()}>
-              {(c) => (
-                <span
-                  class="cab-c"
-                  classList={{ ligada: c >= faixa().a.c && c <= faixa().b.c }}
-                  style={{ left: `${lados()[c] + 48}px`, width: `${lados()[c + 1] - lados()[c]}px` }}
-                >
-                  {letra(c)}
-                  <span class="puxa-coluna" onPointerDown={(e) => alarga(e, c)} onDblClick={() => ajusta(c)} />
-                </span>
-              )}
-            </For>
-          </div>
-          <div class="grade-lado">
-            <For each={linhas()}>
-              {(l) => (
-                <span class="cab-l num" classList={{ ligada: l >= faixa().a.l && l <= faixa().b.l }} style={{ top: `${(l + 1) * ALT}px` }}>
-                  {l + 1}
-                </span>
-              )}
-            </For>
-          </div>
-          <For each={linhas()}>
-            {(l) => (
-              <div role="row" aria-rowindex={l + 1}>
-                <For each={colunas()}>
-                  {(c) => (
-                    <Show when={texto(l, c)}>
-                      <span
-                        role="gridcell"
-                        aria-colindex={c + 1}
-                        class="cel"
-                        classList={{ n: numerica(l, c), titulo: !l, erro: vista(l, c)[0] === '#' && texto(l, c)[0] === '=' }}
-                        style={{ left: `${lados()[c] + 48}px`, top: `${(l + 1) * ALT}px`, width: `${lados()[c + 1] - lados()[c]}px` }}
-                      >
-                        {vista(l, c)}
-                      </span>
-                    </Show>
-                  )}
-                </For>
-              </div>
+        <Icone n={p.n} />
+      </button>
+      <Show when={aberta()}>
+        <Solta em={() => botao.getBoundingClientRect()} fecha={() => abre(false)} classe="tintas">
+          <For each={p.paleta}>
+            {(c) => (
+              <button
+                type="button"
+                class="amostra"
+                aria-label={c}
+                aria-pressed={p.valor === c}
+                style={{ background: c }}
+                onClick={() => usa(c)}
+              />
             )}
           </For>
-          <span class="sel-ed" style={caixaSel()} />
-          <Show when={editando() !== null}>
-            <input
-              class="cel-ed"
-              aria-label={nomeCelula(a().l, a().c)}
-              spellcheck={false}
-              value={editando()!}
-              ref={(e) =>
-                queueMicrotask(() => {
-                  if ((document.activeElement as HTMLElement)?.dataset.dono) return;
-                  e.focus();
-                  e.setSelectionRange(e.value.length, e.value.length);
-                })
-              }
-              style={{
-                left: `${lados()[a().c] + 48}px`,
-                top: `${(a().l + 1) * ALT}px`,
-                'min-width': `${lados()[a().c + 1] - lados()[a().c]}px`,
-                width: `${(editando()!.length + 3) * 8}px`,
-              }}
-              onInput={(e) => edita(e.currentTarget.value)}
-              onKeyDown={(e) => {
-                e.stopPropagation();
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  confirma(e.shiftKey ? -1 : 1);
-                } else if (e.key === 'Tab') {
-                  e.preventDefault();
-                  confirma(0, e.shiftKey ? -1 : 1);
-                } else if (e.key === 'Escape') {
-                  edita(null);
-                  caixa.focus();
-                }
-              }}
-            />
-          </Show>
-        </div>
-      </div>
+          <button type="button" class="amostra nenhuma" aria-label="Sem cor" title="Sem cor" onClick={() => usa(null)} />
+          <input
+            type="color"
+            aria-label="Outra cor"
+            value={p.valor?.slice(0, 7) ?? cores().realce}
+            onChange={(e) => usa(e.currentTarget.value)}
+          />
+        </Solta>
+      </Show>
     </>
   );
 }
-
-const paginaHtml = async (f: Folha) => {
-  const v = contador(f);
-  const linha = (l: string[], i: number, t: 'th' | 'td') =>
-    `<tr>${l
-      .map((x, c) => {
-        const y = x[0] === '=' ? mostra(v(i, c)) : x;
-        return `<${t}${numeroDe(y) !== null ? ' class="n"' : ''}>${escapaHtml(y)}</${t}>`;
-      })
-      .join('')}</tr>`;
-  return `<!doctype html><meta charset="utf-8"><style>${await fontesCss()}@page{size:A4 ${(f.linhas[0]?.length ?? 1) > 7 ? 'landscape' : 'portrait'};margin:14mm}body{font:10pt 'Archivo Variable',sans-serif}table{border-collapse:collapse;width:100%}th,td{border-bottom:1px solid silver;padding:4px 8px;text-align:left}th{border-bottom:2px solid black}.n{text-align:right;font-variant-numeric:tabular-nums}tr{break-inside:avoid}</style><table><thead>${linha(f.linhas[0] ?? [], 0, 'th')}</thead><tbody>${f.linhas
-    .slice(1)
-    .map((l, i) => linha(l, i + 1, 'td'))
-    .join('')}</tbody></table>`;
-};
-const saidas = (nome: string, folhas: () => Folha[], qual: () => number, excel: () => Promise<Uint8Array>, de: string) => [
-  { nome: 'Excel', faz: () => void exporta(`${nome}.xlsx`, excel, de) },
-  {
-    nome: 'CSV',
-    faz: () =>
-      void exporta(
-        `${nome}.csv`,
-        async () => {
-          const f = folhas()[qual()];
-          const v = contador(f);
-          return new TextEncoder().encode(
-            `\ufeff${fazCsv(
-              f.linhas.map((l, i) => l.map((t, c) => (t[0] === '=' ? mostra(v(i, c)) : t))),
-              ';',
-            )}`,
-          );
-        },
-        de,
-      ),
-  },
-  { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, async () => fazPdf(await paginaHtml(folhas()[qual()])), de) },
-];
-
-function Csv(p: { caminho: string }) {
-  let sep = p.caminho.endsWith('.tsv') ? '\t' : ',';
-  const nome = semFim(p.caminho);
-  const d = usaDocumento<Doc>(
-    p.caminho,
-    (t) => {
-      if (t.trim()) sep = separador(t);
-      const v = t.trim() ? leCsv(t) : [['']];
-      const larg = Math.max(1, ...v.map((l) => l.length));
-      return { folhas: [{ nome, linhas: v.map((l) => [...l, ...Array<string>(larg - l.length).fill('')]), como: {}, larguras: [] }] };
-    },
-    (x) => fazCsv(x.folhas[0].linhas, sep),
-  );
-  const [aviso, avisa] = createSignal('');
-  const tecla = (e: KeyboardEvent) => teclaDesfaz(e, d);
+/** Uma caixa solta por cima de tudo, que fecha com Esc ou clicando fora. */
+function Solta(p: { em: () => DOMRect; fecha: () => void; classe: string; children: import('solid-js').JSX.Element }) {
+  let caixa!: HTMLDivElement;
   onMount(() => {
-    addEventListener('keydown', tecla);
-    onCleanup(() => removeEventListener('keydown', tecla));
+    caixa.showPopover();
+    encosta(caixa, p.em());
+    caixa.querySelector<HTMLElement>('input, button')?.focus();
+    const fora = (e: PointerEvent) => {
+      if (!caixa.contains(e.target as Node)) p.fecha();
+    };
+    const t = setTimeout(() => addEventListener('pointerdown', fora, true));
+    onCleanup(() => {
+      clearTimeout(t);
+      removeEventListener('pointerdown', fora, true);
+    });
   });
-  const folha = () => d.doc()?.folhas[0];
   return (
-    <Show
-      when={folha()}
-      fallback={
-        <div class="espera" role="status">
-          {d.espera()}
-        </div>
-      }
+    <div
+      class={`menu-flut ${p.classe}`}
+      popover="manual"
+      ref={caixa}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') p.fecha();
+      }}
     >
-      {(f) => (
-        <section class="editor-v">
-          <Barra
-            d={d}
-            exporta={saidas(
-              nome,
-              () => d.doc()!.folhas,
-              () => 0,
-              async () => {
-                const v = contador(f());
-                return novoLivro([{ nome, linhas: f().linhas }], (_, l, c) => v(l, c));
-              },
-              p.caminho,
-            )}
-          >
-            <span class="fraco cheio">{f().linhas.length} linhas</span>
-          </Barra>
-          <Grade
-            nome={p.caminho}
-            folha={f()}
-            fixa={false}
-            aviso={avisa}
-            seletor={() => {}}
-            muda={(g, j) =>
-              d.muda((x) => {
-                const n = g(x.folhas[0]);
-                return n === x.folhas[0] ? x : { folhas: [n] };
-              }, j)
-            }
-          />
-          <footer class="rodape-ed">
-            <span class="num">{f().linhas.length} linhas</span>
-            <span class="folga" />
-            <span class="num">{aviso()}</span>
-          </footer>
-        </section>
-      )}
-    </Show>
+      {p.children}
+    </div>
   );
 }
-/** Excel grava so quando a pessoa manda, porque o arquivo costuma ser de mais gente. */
-function Excel(p: { caminho: string }) {
-  const projeto = loja.projeto;
-  const [falhou, poeFalhou] = createSignal(false);
-  const [livro, poeLivro] = createSignal<Livro | null>(null);
-  const [folhas, poeFolhas] = createSignal<Folha[]>([]);
-  const [passado, poePassado] = createSignal<Folha[][]>([]);
-  const [futuro, poeFuturo] = createSignal<Folha[][]>([]);
-  const [qual, vai] = createSignal(0);
-  const [aviso, avisa] = createSignal('');
-  const chave = chaveSujo(p.caminho, projeto);
-  let grupo = '';
-  let meu = false;
-  const le = async () => {
+/** Marcar os valores que ficam numa coluna. */
+function Filtro(p: {
+  em: DOMRect;
+  valores: [string, boolean][];
+  aplica: (v: string[] | null) => void;
+  ordena: (d: 1 | -1) => void;
+  fecha: () => void;
+}) {
+  const [busca, poe] = createSignal(''),
+    [fora, tira] = createSignal(new Set(p.valores.filter((v) => !v[1]).map((v) => v[0])));
+  const vistos = createMemo(() => p.valores.filter((v) => v[0].toLowerCase().includes(busca().toLowerCase())).slice(0, 300));
+  const alterna = (v: string[], fica: boolean) =>
+    tira((s) => {
+      const n = new Set(s);
+      for (const x of v)
+        if (fica) n.delete(x);
+        else n.add(x);
+      return n;
+    });
+  return (
+    <Solta em={() => p.em} fecha={p.fecha} classe="filtro-pl">
+      <input value={busca()} onInput={(e) => poe(e.currentTarget.value)} aria-label="Buscar valor" placeholder="Buscar" />
+      <div class="filtro-ordem">
+        <Botao compacto onClick={() => p.ordena(1)}>
+          A a Z
+        </Botao>
+        <Botao compacto onClick={() => p.ordena(-1)}>
+          Z a A
+        </Botao>
+      </div>
+      <div class="filtro-lista">
+        <label>
+          <input
+            type="checkbox"
+            checked={vistos().every((v) => !fora().has(v[0]))}
+            onChange={(e) =>
+              alterna(
+                vistos().map((v) => v[0]),
+                e.currentTarget.checked,
+              )
+            }
+          />
+          <span>Todos</span>
+        </label>
+        <For each={vistos()}>
+          {(v) => (
+            <label>
+              <input type="checkbox" checked={!fora().has(v[0])} onChange={(e) => alterna([v[0]], e.currentTarget.checked)} />
+              <span class="cheio">{v[0] || 'Vazias'}</span>
+            </label>
+          )}
+        </For>
+      </div>
+      <div class="acoes">
+        <Botao compacto onClick={() => p.aplica(null)}>
+          Limpar
+        </Botao>
+        <Botao
+          compacto
+          principal
+          disabled={fora().size === p.valores.length}
+          onClick={() => p.aplica(p.valores.map((v) => v[0]).filter((v) => !fora().has(v)))}
+        >
+          Filtrar
+        </Botao>
+      </div>
+    </Solta>
+  );
+}
+
+export default function Planilha(p: { caminho: string }) {
+  const projeto = aqui(),
+    chave = chaveSujo(p.caminho, projeto);
+  const fala = <T,>(faz: string, args: Record<string, unknown> = {}) =>
+    pede<T>('planilha', { projeto, caminho: p.caminho, pedido: { faz, ...args } });
+  const [estado, poeEstado] = createSignal<Estado | null>(null),
+    [falhou, poeFalhou] = createSignal(''),
+    [vista, poeVista] = createSignal<Vista | null>(null),
+    [objetos, poeObjetos] = createSignal<Objeto[]>([]),
+    [sel, poeSel] = createSignal<{ a: Ponto; b: Ponto }>({ a: { l: 0, c: 0 }, b: { l: 0, c: 0 } }),
+    [celula, poeCelula] = createSignal<Conteudo | null>(null),
+    [resumo, poeResumo] = createSignal<Resumo | null>(null),
+    [editando, edita] = createSignal<string | null>(null),
+    [objeto, escolheObjeto] = createSignal(''),
+    [menu, abreMenu] = createSignal<{ r: { left: number; right: number; top: number; bottom: number }; itens: ItemMenu[] } | null>(null),
+    [filtro, abreFiltro] = createSignal<{ em: DOMRect; coluna: string; valores: [string, boolean][] } | null>(null),
+    [procura, abreProcura] = createSignal(false);
+  let grade: { foca: () => void; mostra: (q: Ponto) => void; pagina: () => number } | undefined;
+  const nome = semFim(p.caminho);
+  const faixa = createMemo<Faixa>(() => {
+    const { a, b } = sel();
+    return { l0: Math.min(a.l, b.l), c0: Math.min(a.c, b.c), l1: Math.max(a.l, b.l), c1: Math.max(a.c, b.c) };
+  });
+  const una = () => faixa().l0 === faixa().l1 && faixa().c0 === faixa().c1;
+
+  // ---- o que o motor conta para a tela
+  let janela: Omit<Janela, 'tem'> | null = null,
+    objetosDe = 0,
+    vez = 0,
+    viva = true;
+  onCleanup(() => (viva = false));
+  const ve = async (j = janela) => {
+    if (!j) return;
+    janela = j;
+    const n = ++vez;
     try {
-      const l = abreLivro(deBase64(await pj(projeto, 'bytes', { caminho: p.caminho })));
-      poeLivro(l);
-      poeFolhas(l.folhas);
-      poePassado([]);
-      poeFuturo([]);
-      marcaSujo(chave, false);
+      const v = await fala<Vista>('ver', { janela: { ...j, tem: objetosDe } });
+      // So a resposta mais nova vale: rolando depressa, as do meio do caminho chegam fora de hora.
+      if (!viva || n !== vez) return;
+      if (v.objetos) {
+        objetosDe = v.versao;
+        poeObjetos(v.objetos);
+      }
+      poeVista(v);
     } catch (e) {
-      poeFalhou(!livro());
       falha(e);
     }
   };
-  void le();
-  const sujo = () => folhas() !== livro()?.folhas && passado().length > 0;
-  const muda = (g: (x: Folha) => Folha, junta = '') => {
-    const v = folhas();
-    const n = g(v[qual()]);
-    if (n === v[qual()]) return;
-    if (!junta || junta !== grupo) poePassado((x) => [...x.slice(-49), v]);
-    grupo = junta;
-    poeFuturo([]);
-    poeFolhas(v.map((f, i) => (i === qual() ? n : f)));
-    marcaSujo(chave, true);
-  };
-  const volta = (de: () => Folha[][], tira: typeof poePassado, guarda: typeof poePassado) => () => {
-    const x = de().at(-1);
-    if (!x) return;
-    const agora = folhas();
-    tira((v) => v.slice(0, -1));
-    guarda((v) => [...v, agora]);
-    grupo = '';
-    poeFolhas(x);
-    marcaSujo(chave, true);
-  };
-  const d = {
-    desfaz: volta(passado, poePassado, poeFuturo),
-    refaz: volta(futuro, poeFuturo, poePassado),
-    podeDesfazer: () => passado().length > 0,
-    podeRefazer: () => futuro().length > 0,
-  };
-  const bytes = () => {
-    const contas = folhas().map(contador);
-    return fechaLivro(livro()!, folhas(), (n, l, c) => contas[n](l, c));
-  };
-  const salvar = async () => {
-    if (!livro()) return;
-    const b = bytes();
-    meu = true;
-    if (await tenta(pj(projeto, 'gravarBytes', { caminho: p.caminho, dados: paraBase64(b) }))) {
-      const l = abreLivro(b);
-      poeLivro(l);
-      poeFolhas(l.folhas.map((f, i) => ({ ...f, larguras: folhas()[i].larguras })));
-      marcaSujo(chave, false);
+  let vezC = 0;
+  const olha = async () => {
+    const n = ++vezC,
+      { l, c } = sel().a;
+    try {
+      const [x, r] = await Promise.all([fala<Conteudo>('celula', { l, c }), una() ? null : fala<Resumo>('resumo', { em: faixa() })]);
+      if (!viva || n !== vezC) return;
+      poeCelula(x);
+      poeResumo(r);
+    } catch (e) {
+      falha(e);
     }
-    setTimeout(() => {
-      meu = false;
-    }, 1500);
   };
-  const manda = () => void salvar();
-  comandos.salvar = manda;
+  createEffect(on(sel, () => estado() && void olha(), { defer: true }));
+  const recebe = (e: Estado) => {
+    const trocou = estado()?.atual !== e.atual;
+    poeEstado(e);
+    marcaSujo(chave, e.sujo);
+    if (trocou) {
+      objetosDe = 0;
+      poeObjetos([]);
+      escolheObjeto('');
+    }
+  };
+  let fila = Promise.resolve<unknown>(undefined);
+  /** Uma mudanca de cada vez, na ordem em que a pessoa fez. */
+  const muda = (faz: string, args: Record<string, unknown>) => {
+    const r = fila.then(async () => {
+      try {
+        const e = await fala<Estado>(faz, args);
+        if (viva) {
+          recebe(e);
+          await Promise.all([ve(), olha()]);
+        }
+        return e;
+      } catch (x) {
+        falha(x);
+        return null;
+      }
+    });
+    fila = r;
+    return r;
+  };
+  const manda = (comando: string, params: Record<string, unknown> = {}, em: Faixa | null = faixa()) =>
+    muda('comando', { comando, params, em });
+  const abre = async (deNovo = false) => {
+    try {
+      poeFalhou('');
+      const e = await fala<Estado>('abrir', { deNovo });
+      if (!viva) return;
+      recebe(e);
+      objetosDe = 0;
+      await Promise.all([ve(), olha()]);
+    } catch (e) {
+      if (estado()) falha(e);
+      else poeFalhou(String(e));
+    }
+  };
+  void abre();
+
+  // ---- salvar, desfazer e o que muda por fora
+  let meu = false;
+  const salvar = async () => {
+    if (editando() !== null) confirma(0, 0);
+    await fila;
+    if (!estado()?.sujo) return;
+    if (estado()!.soLe) return void exporta(`${nome}.xlsx`, bytes('xlsx'), p.caminho);
+    meu = true;
+    await muda('salvar', {});
+    setTimeout(() => (meu = false), 1500);
+  };
+  const manda2 = () => void salvar();
+  comandos.salvar = manda2;
   onCleanup(() => {
-    if (comandos.salvar === manda) delete comandos.salvar;
+    if (comandos.salvar === manda2) delete comandos.salvar;
+    // Mudanca nao salva continua no motor: voltar para a aba encontra tudo como estava.
+    if (!estado()?.sujo) void fala('fechar').catch(() => {});
   });
+  const bytes = (fim: string) => async () => deBase64(await fala<string>('exportar', { nome: `${nome}.${fim}` }));
+  const d = {
+    desfaz: () => void manda('edit.undo', {}, null),
+    refaz: () => void manda('edit.redo', {}, null),
+    podeDesfazer: () => !!estado()?.desfaz,
+    podeRefazer: () => !!estado()?.refaz,
+  };
   createEffect(
     on(
       mexida,
       async (m) => {
         if (m.projeto !== projeto || !m.caminhos.includes(p.caminho) || meu) return;
         if (
-          !sujo() ||
+          !estado()?.sujo ||
           (await pergunta({
             titulo: 'O arquivo mudou no disco',
             texto: `Alguém gravou ${p.caminho} enquanto você editava.`,
             sim: 'Ler o novo',
           })) !== null
         )
-          await le();
+          await abre(true);
       },
       { defer: true },
     ),
   );
-  const tecla = (e: KeyboardEvent) => teclaDesfaz(e, d);
   onMount(() => {
+    // O agente mexeu nesta planilha: a tela acompanha.
+    const solta = ouve<{ projeto: string; caminho: string }>('planilha', (e) => {
+      if (e.projeto === projeto && e.caminho === p.caminho) {
+        meu = true;
+        setTimeout(() => (meu = false), 1500);
+        void abre();
+      }
+    });
+    onCleanup(() => void solta.then((f) => f()));
+    const tecla = (e: KeyboardEvent) => {
+      if (editando() === null) teclaDesfaz(e, d);
+    };
     addEventListener('keydown', tecla);
     onCleanup(() => removeEventListener('keydown', tecla));
   });
-  return (
-    <Show
-      when={livro() && folhas()[qual()]}
-      fallback={
-        <div class="espera" role="status">
-          {falhou() ? `Não consegui abrir ${p.caminho.split('/').at(-1)}` : 'Abrindo'}
-        </div>
-      }
+
+  // ---- andar e escrever
+  const vai = (l: number, c: number, estende = false) => {
+    const t = vista();
+    const q = { l: Math.max(0, Math.min((t?.nL ?? 1e6) - 1, l)), c: Math.max(0, Math.min((t?.nC ?? 1e4) - 1, c)) };
+    poeSel((s) => (estende ? { a: s.a, b: q } : { a: q, b: q }));
+    grade?.mostra(q);
+  };
+  /** Linha escondida pelo filtro nao conta. */
+  const vizinha = (eixo: 'linhas' | 'colunas', i: number, passo: number) => {
+    const v = vista()?.[eixo] ?? [],
+      k = v.findIndex((x) => x[0] === i);
+    return k < 0 ? i + passo : (v[k + passo]?.[0] ?? Math.max(0, i + passo));
+  };
+  const confirma = (dl: number, dc: number) => {
+    const t = editando(),
+      { a } = sel();
+    edita(null);
+    if (t !== null && t !== celula()?.texto) void muda('escreve', { l: a.l, c: a.c, texto: t });
+    if (dl || dc) vai(dl ? vizinha('linhas', a.l, dl) : a.l, dc ? vizinha('colunas', a.c, dc) : a.c);
+    grade?.foca();
+  };
+  const comeca = () => {
+    if (!estado()) return;
+    edita(celula()?.texto ?? '');
+  };
+  const teclas = (e: KeyboardEvent) => {
+    if (editando() !== null) return;
+    const ctrl = e.ctrlKey || e.metaKey,
+      { a, b } = sel(),
+      k = e.key,
+      de = e.shiftKey ? b : a,
+      baixa = k.toLowerCase();
+    const seta = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, [number, number]>)[k];
+    if (objeto() && (k === 'Delete' || k === 'Backspace')) apagaObjeto();
+    else if (seta && ctrl)
+      void fala<[number, number]>('pula', { l: de.l, c: de.c, dl: seta[0], dc: seta[1] })
+        .then(([l, c]) => vai(l, c, e.shiftKey))
+        .catch(falha);
+    else if (seta) vai(seta[0] ? vizinha('linhas', de.l, seta[0]) : de.l, seta[1] ? vizinha('colunas', de.c, seta[1]) : de.c, e.shiftKey);
+    else if (k === 'Tab') vai(a.l, vizinha('colunas', a.c, e.shiftKey ? -1 : 1));
+    else if (k === 'Enter') vai(vizinha('linhas', a.l, e.shiftKey ? -1 : 1), a.c);
+    else if (k === 'F2') comeca();
+    else if (k === 'Delete' || k === 'Backspace') void manda('edit.clearContents');
+    else if (k === 'PageDown' || k === 'PageUp') vai(de.l + (k === 'PageDown' ? 1 : -1) * (grade?.pagina() ?? 20), de.c, e.shiftKey);
+    else if (k === 'Home') vai(ctrl ? 0 : de.l, 0, e.shiftKey);
+    else if (k === 'End') vai(ctrl ? (vista()?.usada[0] ?? 1) - 1 : de.l, (vista()?.usada[1] ?? 1) - 1, e.shiftKey);
+    else if (ctrl && baixa === 'a') poeSel({ a: { l: 0, c: 0 }, b: { l: (vista()?.usada[0] ?? 1) - 1, c: (vista()?.usada[1] ?? 1) - 1 } });
+    else if (ctrl && baixa === 'b') void manda('home.bold');
+    else if (ctrl && baixa === 'i') void manda('home.italic');
+    else if (ctrl && baixa === 'u') void manda('home.underline');
+    else if (ctrl && baixa === 'd') void manda('edit.fillDown');
+    else if (ctrl && baixa === 'r') void manda('edit.fillRight');
+    else if (ctrl && (baixa === 'f' || baixa === 'h')) abreProcura(true);
+    else if (ctrl && k === ' ') poeSel({ a: { l: 0, c: a.c }, b: { l: 1048575, c: b.c } });
+    else if (e.shiftKey && k === ' ') poeSel({ a: { l: a.l, c: 0 }, b: { l: b.l, c: 16383 } });
+    else if (!ctrl && !e.altKey && k.length === 1) edita(k);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  // Copiar guarda o texto para fora e a celula inteira no motor: colar aqui leva formula e formato junto.
+  let copiado = '';
+  const copia = (e: ClipboardEvent, tira: boolean) => {
+    if (editando() !== null) return;
+    e.preventDefault();
+    const f = faixa(),
+      v = vista();
+    const visivel = new Map((v?.celulas ?? []).map((c) => [`${c[0]}:${c[1]}`, c[2]]));
+    const cabe = !!v && f.l1 <= v.linhas.at(-1)![0] && f.c1 <= v.colunas.at(-1)![0] && f.l0 >= v.linhas[0][0] && f.c0 >= v.colunas[0][0];
+    const junta = (q: string[][]) =>
+      q.map((r) => r.map((t) => (/[\t\n"]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t)).join('\t')).join('\n');
+    if (cabe) {
+      copiado = junta(
+        Array.from({ length: f.l1 - f.l0 + 1 }, (_, l) =>
+          Array.from({ length: f.c1 - f.c0 + 1 }, (_, c) => visivel.get(`${f.l0 + l}:${f.c0 + c}`) ?? ''),
+        ),
+      );
+      e.clipboardData!.setData('text/plain', copiado);
+    } else
+      // Maior que a tela: o motor conta o resto.
+      void fala<string[][]>('textos', { em: f })
+        .then((q) => navigator.clipboard.writeText((copiado = junta(q))))
+        .catch(falha);
+    void manda(tira ? 'edit.cut' : 'edit.copy');
+  };
+  const cola = (e: ClipboardEvent) => {
+    if (editando() !== null) return;
+    const t = (e.clipboardData?.getData('text/plain') ?? '').replaceAll('\r\n', '\n');
+    if (!t) return;
+    e.preventDefault();
+    const { l0, c0 } = faixa();
+    if (t === copiado) return void manda('edit.paste');
+    const q = quadroDe(t.replace(/\n$/, ''));
+    void muda('cola', { l: l0, c: c0, quadro: q }).then(() =>
+      poeSel({ a: { l: l0, c: c0 }, b: { l: l0 + q.length - 1, c: c0 + Math.max(...q.map((r) => r.length)) - 1 } }),
+    );
+  };
+
+  // ---- menus
+  const linhasDe = () => `${faixa().l0 + 1}:${Math.min(faixa().l1, 1048574) + 1}`,
+    colunasDe = () => `${letra(faixa().c0)}:${letra(faixa().c1)}`;
+  const nota = async () => {
+    const t = await pergunta({
+      titulo: `Nota em ${nomeCelula(sel().a.l, sel().a.c)}`,
+      campo: 'Nota',
+      valor: celula()?.nota ?? '',
+      sim: 'Salvar',
+    });
+    const cell = nomeCelula(sel().a.l, sel().a.c);
+    if (t === null) return;
+    if (celula()?.nota) await manda('review.deleteComment', { cell }, null);
+    if (t.trim()) await manda('review.newNote', { cell, text: t.trim() }, null);
+  };
+  const elo = async () => {
+    const t = await pergunta({ titulo: 'Link', campo: 'https://', valor: celula()?.elo ?? '', sim: 'Salvar' });
+    if (t === null) return;
+    await manda('insert.link', { cell: nomeCelula(sel().a.l, sel().a.c), ...(t.trim() ? { target: t.trim() } : { remove: true }) }, null);
+  };
+  const lista = async () => {
+    const t = await pergunta({ titulo: 'Lista de opções', texto: nomeFaixa(faixa()), campo: 'Sim, Não, Talvez', sim: 'Criar' });
+    if (t === null) return;
+    const v = t
+      .split(/[;,]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    await manda('data.validation', v.length ? { type: 'list', formula1: v.join(',') } : { type: 'any' });
+  };
+  const realca = async (tipo: 'maior' | 'menor' | 'texto') => {
+    const t = await pergunta({
+      titulo: tipo === 'texto' ? 'Realçar o que contém' : tipo === 'maior' ? 'Realçar maiores que' : 'Realçar menores que',
+      campo: tipo === 'texto' ? 'Texto' : 'Valor',
+      sim: 'Realçar',
+    });
+    if (!t?.trim()) return;
+    const style = 'ruim',
+      v = t
+        .trim()
+        .replace(/\.(?=\d{3})/g, '')
+        .replace(',', '.');
+    await manda('home.conditionalFormat', {
+      rule:
+        tipo === 'texto'
+          ? { type: 'containsText', text: t.trim(), style }
+          : { type: 'cellIs', operator: tipo === 'maior' ? 'greater' : 'less', formula1: v, style },
+    });
+  };
+  const condicional = (): ItemMenu[] => [
+    { nome: 'Maiores que', faz: () => void realca('maior') },
+    { nome: 'Menores que', faz: () => void realca('menor') },
+    { nome: 'Que contém um texto', faz: () => void realca('texto') },
+    {
+      nome: 'Repetidos',
+      faz: () => void manda('home.conditionalFormat', { rule: { type: 'duplicate', style: 'atencao' } }),
+    },
+    { nome: 'Barras de dados', faz: () => void manda('home.conditionalFormat', { rule: { type: 'dataBar' } }) },
+    {
+      nome: 'Escala de cor',
+      faz: () => void manda('home.conditionalFormat', { rule: { type: 'colorScale' } }),
+    },
+    { nome: 'Limpar daqui', icone: 'fecha', quente: true, faz: () => void manda('home.clearRules', { range: nomeFaixa(faixa()) }) },
+  ];
+  const insere = (tipo: string, subtype?: string) => manda('insert.chart', { type: tipo, ...(subtype && { subtype }) });
+  const foto = async (f: File) => {
+    const b = new Uint8Array(await f.arrayBuffer());
+    await manda('insert.picture', { base64: paraBase64(b), mime: f.type, at: nomeCelula(sel().a.l, sel().a.c) }, null);
+  };
+  let campoFoto!: HTMLInputElement;
+  const [queObjeto, qualObjeto] = [() => objeto().split(':')[0], () => +objeto().split(':')[1]];
+  const apagaObjeto = () => {
+    const x = { kind: queObjeto(), id: qualObjeto() };
+    escolheObjeto('');
+    void manda('object.delete', x, null);
+  };
+  const itensDe = (em: 'celula' | 'linha' | 'coluna' | 'objeto'): ItemMenu[] => {
+    if (em === 'objeto') {
+      const g = queObjeto() === 'chart',
+        chart = qualObjeto();
+      return [
+        g && {
+          nome: 'Título do gráfico',
+          icone: 'texto',
+          faz: () =>
+            void pergunta({ titulo: 'Título do gráfico', campo: 'Título', sim: 'Usar' }).then((t) =>
+              t !== null ? manda('chart.set', { chart, title: t }, null) : null,
+            ),
+        },
+        ...(g
+          ? GRAFICOS.map(([nome, type, subtype]) => ({
+              nome,
+              faz: () => void manda('chart.changeType', { chart, type, ...(subtype && { subtype }) }, null),
+            }))
+          : []),
+        { nome: 'Apagar', icone: 'lixo', quente: true, faz: apagaObjeto },
+      ];
+    }
+    const l = em !== 'coluna' && [
+        { nome: 'Linha acima', faz: () => void manda('home.insertRows', { rows: linhasDe() }) },
+        { nome: 'Linha abaixo', faz: () => void manda('home.insertRows', { rows: `${faixa().l1 + 2}:${faixa().l1 + 2}` }) },
+        { nome: 'Esconder linhas', faz: () => void manda('home.hideRows', { rows: linhasDe() }) },
+        { nome: 'Apagar linhas', quente: true, faz: () => void manda('home.deleteRows', { rows: linhasDe() }) },
+      ],
+      c = em !== 'linha' && [
+        { nome: 'Coluna à esquerda', faz: () => void manda('home.insertColumns', { cols: colunasDe() }) },
+        {
+          nome: 'Coluna à direita',
+          faz: () => void manda('home.insertColumns', { cols: `${letra(faixa().c1 + 1)}:${letra(faixa().c1 + 1)}` }),
+        },
+        { nome: 'Ajustar largura', faz: () => void manda('home.autofitColumnWidth', { cols: colunasDe() }) },
+        { nome: 'Esconder colunas', faz: () => void manda('home.hideColumns', { cols: colunasDe() }) },
+        { nome: 'Apagar colunas', quente: true, faz: () => void manda('home.deleteColumns', { cols: colunasDe() }) },
+      ];
+    return [
+      ...(l || []),
+      ...(c || []),
+      em === 'celula' && { nome: celula()?.nota ? 'Editar nota' : 'Nota', icone: 'texto', faz: () => void nota() },
+      em === 'celula' && { nome: 'Link', icone: 'elo', faz: () => void elo() },
+      em === 'linha' && { nome: 'Mostrar escondidas', faz: () => void manda('home.unhideRows', { rows: linhasDe() }) },
+      em === 'coluna' && { nome: 'Mostrar escondidas', faz: () => void manda('home.unhideColumns', { cols: colunasDe() }) },
+    ];
+  };
+  const resto = (): ItemMenu[] => [
+    { nome: 'Formato de tabela', icone: 'tabela', faz: () => void manda('insert.table') },
+    { nome: 'Lista de opções', icone: 'lista', faz: () => void lista() },
+    { nome: 'Tirar repetidos', faz: () => void manda('data.removeDuplicates') },
+    { nome: 'Imagem', icone: 'imagem', faz: () => campoFoto.click() },
+    {
+      nome: 'Congelar até esta célula',
+      faz: () => void manda('view.freezePanes', { cell: nomeCelula(sel().a.l, sel().a.c) }, null),
+    },
+    { nome: 'Congelar primeira linha', faz: () => void manda('view.freezeTopRow', {}, null) },
+    { nome: 'Congelar primeira coluna', faz: () => void manda('view.freezeFirstColumn', {}, null) },
+    !!(vista()?.preso.l || vista()?.preso.c) && { nome: 'Descongelar', faz: () => void manda('view.unfreezePanes', {}, null) },
+    {
+      nome: vista()?.grade ? 'Esconder linhas de grade' : 'Mostrar linhas de grade',
+      faz: () => void manda('view.gridlines', { on: !vista()?.grade }, null),
+    },
+    { nome: 'Limpar formato', faz: () => void manda('edit.clearFormats') },
+  ];
+  const ordena = (d: 1 | -1, c = sel().a.c) =>
+    manda(
+      d === 1 ? 'data.sortAscending' : 'data.sortDescending',
+      { column: letra(c) },
+      una() ? { l0: sel().a.l, c0: c, l1: sel().a.l, c1: c } : faixa(),
+    );
+  const pedeFiltro = async (l: number, c: number, em: DOMRect) => {
+    try {
+      const r = await fala<{ coluna: string; valores: [string, boolean][] }>('filtro', { l, c });
+      abreFiltro({ em, ...r });
+    } catch (e) {
+      falha(e);
+    }
+  };
+  const folhas = () => (estado()?.folhas ?? []).map((f, i) => ({ ...f, i })).filter((f) => !f.oculta);
+  const itensFolha = (i: number): ItemMenu[] => {
+    const f = estado()!.folhas[i],
+      ocultas = estado()!.folhas.filter((x) => x.oculta);
+    return [
+      {
+        nome: 'Renomear',
+        icone: 'lapis',
+        faz: () =>
+          void pergunta({ titulo: 'Nome da folha', campo: 'Nome', valor: f.nome, sim: 'Salvar' }).then((n) =>
+            n?.trim() ? manda('sheet.rename', { sheet: i, name: n.trim() }, null) : null,
+          ),
+      },
+      { nome: 'Duplicar', faz: () => void manda('sheet.move', { sheet: i, to: i + 1, copy: true }, null) },
+      { nome: 'Mover para a esquerda', desligado: !i, faz: () => void manda('sheet.move', { sheet: i, to: i - 1 }, null) },
+      { nome: 'Esconder', desligado: folhas().length < 2, faz: () => void manda('sheet.hide', { sheet: i }, null) },
+      ...ocultas.map((x) => ({ nome: `Mostrar ${x.nome}`, faz: () => void manda('sheet.unhide', { sheet: x.nome }, null) })),
+      {
+        nome: 'Apagar',
+        icone: 'lixo',
+        quente: true,
+        desligado: folhas().length < 2,
+        faz: () =>
+          void pergunta({ titulo: `Apagar a folha “${f.nome}”?`, sim: 'Apagar' }).then((r) =>
+            r !== null ? manda('home.deleteSheet', { sheet: i }, null) : null,
+          ),
+      },
+    ];
+  };
+  const e = () => celula()?.estilo;
+  const Letra = (q: { t: string; nome: string; on?: boolean; c: string; estilo: string }) => (
+    <button
+      type="button"
+      class={`icone-btn ${q.estilo}`}
+      aria-label={q.nome}
+      title={q.nome}
+      aria-pressed={!!q.on}
+      onClick={() => void manda(q.c)}
     >
-      {(f) => (
-        <section class="editor-v">
-          <Barra d={d} exporta={saidas(semFim(p.caminho), folhas, qual, async () => bytes(), p.caminho)}>
-            <span class="mono fraco cheio">{p.caminho}</span>
-            <Show when={sujo()}>
-              <button type="button" class="comum compacto" onClick={manda}>
-                Salvar
-              </button>
+      {q.t}
+    </button>
+  );
+  const campo = (onde: 'barra' | 'celula') => (
+    <Escreve
+      onde={onde}
+      nome={nomeCelula(sel().a.l, sel().a.c)}
+      valor={editando() ?? celula()?.texto ?? ''}
+      funcoes={funcoes}
+      edita={edita}
+      confirma={confirma}
+      desiste={() => {
+        edita(null);
+        grade?.foca();
+      }}
+    />
+  );
+  let nomes: Promise<string[]> | undefined;
+  const funcoes = () => (nomes ??= fala<string[]>('funcoes'));
+
+  return (
+    <Show when={estado()} fallback={<Abrindo caminho={p.caminho} erro={falhou()} deNovo={() => void abre()} />}>
+      <section class="editor-v planilha">
+        <Barra
+          d={d}
+          exporta={[
+            { nome: 'Excel', faz: () => void exporta(`${nome}.xlsx`, bytes('xlsx'), p.caminho) },
+            { nome: 'CSV', faz: () => void exporta(`${nome}.csv`, bytes('csv'), p.caminho) },
+            { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, bytes('pdf'), p.caminho) },
+          ]}
+          mais={resto()}
+        >
+          <Letra t="N" nome="Negrito (Ctrl+B)" c="home.bold" on={e()?.n} estilo="negrito" />
+          <Letra t="I" nome="Itálico (Ctrl+I)" c="home.italic" on={e()?.i} estilo="italico" />
+          <Letra t="S" nome="Sublinhado (Ctrl+U)" c="home.underline" on={e()?.s} estilo="sublinhado" />
+          <label class="corpo-ed" title="Tamanho da letra">
+            <input
+              type="number"
+              min="6"
+              max="96"
+              aria-label="Tamanho da letra"
+              value={e()?.z ?? 11}
+              onChange={(x) => +x.currentTarget.value >= 1 && void manda('home.fontSize', { size: +x.currentTarget.value })}
+            />
+          </label>
+          <Tinta
+            n="texto"
+            nome="Cor da letra"
+            paleta={estado()!.paleta}
+            valor={e()?.c ?? null}
+            escolhe={(c) => void manda('home.fontColor', { color: c ?? 'auto' })}
+          />
+          <Tinta
+            n="balde"
+            nome="Cor do fundo"
+            paleta={estado()!.paleta}
+            valor={e()?.f ?? null}
+            escolhe={(c) => void manda('home.fillColor', { color: c ?? 'none' })}
+          />
+          <Menu
+            nome="Bordas"
+            n="borda"
+            itens={BORDAS.map(([nome, preset]) => ({ nome, faz: () => void manda('home.borders', { preset }) }))}
+          />
+          <Menu
+            nome="Alinhar"
+            n="alinha"
+            itens={[
+              { nome: 'À esquerda', certo: e()?.h === 'left', faz: () => void manda('home.alignLeft') },
+              { nome: 'No centro', certo: e()?.h === 'center', faz: () => void manda('home.alignCenter') },
+              { nome: 'À direita', certo: e()?.h === 'right', faz: () => void manda('home.alignRight') },
+              { nome: 'No meio da altura', faz: () => void manda('home.alignMiddle') },
+              { nome: 'Quebrar texto', certo: !!e()?.w, faz: () => void manda('home.wrapText', { on: !e()?.w }) },
+              celula()?.junta
+                ? { nome: 'Separar células', faz: () => void manda('home.unmergeCells') }
+                : { nome: 'Mesclar e centralizar', desligado: una(), faz: () => void manda('home.mergeCenter') },
+            ]}
+          />
+          <Menu
+            nome="Formato do número"
+            n="numero"
+            itens={[
+              ...FORMATOS.map(([nome, x]) => ({
+                nome,
+                certo: celula()?.formato === (x.code ?? (x.format === 'Text' ? '@' : x.format)),
+                faz: () => void manda('home.numberFormat', x),
+              })),
+              { nome: 'Mais casas', faz: () => void manda('home.increaseDecimal') },
+              { nome: 'Menos casas', faz: () => void manda('home.decreaseDecimal') },
+            ]}
+          />
+          <BotaoIcone n="soma" nome="Somar" onClick={() => void manda('formulas.autoSum')} />
+          <Menu
+            nome="Ordenar e filtrar"
+            n="funil"
+            itens={[
+              { nome: 'Ordenar de A a Z', faz: () => void ordena(1) },
+              { nome: 'Ordenar de Z a A', faz: () => void ordena(-1) },
+              { nome: 'Filtro nas colunas', certo: vista()?.celulas.some((c) => c[5]?.filtro), faz: () => void manda('data.filter') },
+            ]}
+          />
+          <Menu nome="Realçar" n="olho" itens={condicional()} />
+          <Menu nome="Gráfico" n="grafico" itens={GRAFICOS.map(([nome, t, s]) => ({ nome, faz: () => void insere(t, s) }))} />
+        </Barra>
+        <div class="conta-ed">
+          <input
+            class="mono conta-onde"
+            aria-label="Ir para a célula"
+            spellcheck={false}
+            value={nomeFaixa({ ...faixa(), l1: Math.min(faixa().l1, vista()?.nL ?? 1e6), c1: Math.min(faixa().c1, vista()?.nC ?? 1e4) })}
+            onKeyDown={(x) => {
+              if (x.key !== 'Enter') return;
+              const m = x.currentTarget.value.trim().match(/^([a-z]{1,3})(\d+)$/i);
+              if (!m) return;
+              vai(+m[2] - 1, [...m[1].toUpperCase()].reduce((n, k) => n * 26 + k.charCodeAt(0) - 64, 0) - 1);
+              grade?.foca();
+            }}
+          />
+          {campo('barra')}
+        </div>
+        <Show when={procura()}>
+          <Procura
+            fecha={() => {
+              abreProcura(false);
+              grade?.foca();
+            }}
+            acha={async (what) => {
+              const r = await manda('edit.find', { what, lookIn: 'values' }, null);
+              const c = (r?.resposta as { cell?: string } | null)?.cell?.match(/([A-Z]+)(\d+)$/);
+              if (!c) return false;
+              vai(+c[2] - 1, [...c[1]].reduce((n, k) => n * 26 + k.charCodeAt(0) - 64, 0) - 1);
+              return true;
+            }}
+            troca={async (what, por) =>
+              ((await manda('edit.replace', { what, with: por, all: true }, null))?.resposta as { replaced?: number } | undefined)
+                ?.replaced ?? 0
+            }
+          />
+        </Show>
+        <Grade
+          nome={`${p.caminho}, ${estado()!.folhas[estado()!.atual]?.nome}`}
+          vista={vista()}
+          objetos={objetos()}
+          sel={sel()}
+          faixa={faixa()}
+          editando={editando()}
+          opcoes={!!celula()?.opcoes}
+          objeto={objeto()}
+          pede={(j) => void ve(j)}
+          escolhe={(a, b) => poeSel({ a, b })}
+          edita={edita}
+          confirma={confirma}
+          abre={comeca}
+          largura={(c, w) =>
+            void manda(
+              w === null ? 'home.autofitColumnWidth' : 'home.columnWidth',
+              {
+                cols: c >= faixa().c0 && c <= faixa().c1 && faixa().l1 === 1048575 ? colunasDe() : `${letra(c)}:${letra(c)}`,
+                ...(w !== null && { width: w }),
+              },
+              null,
+            )
+          }
+          altura={(l, h) =>
+            void manda(
+              h === null ? 'home.autofitRowHeight' : 'home.rowHeight',
+              { rows: `${l + 1}:${l + 1}`, ...(h !== null && { height: h }) },
+              null,
+            )
+          }
+          preenche={(ate) => {
+            const f = faixa();
+            void manda('edit.autoFill', { source: nomeFaixa(f), target: nomeFaixa(ate) }, null).then(() =>
+              poeSel({ a: { l: ate.l0, c: ate.c0 }, b: { l: ate.l1, c: ate.c1 } }),
+            );
+          }}
+          filtro={(l, c, em) => void pedeFiltro(l, c, em)}
+          lista={(r) =>
+            abreMenu({
+              r,
+              itens: (celula()?.opcoes ?? []).map((x) => ({
+                nome: x,
+                certo: celula()?.texto === x,
+                faz: () => void muda('escreve', { l: sel().a.l, c: sel().a.c, texto: x }),
+              })),
+            })
+          }
+          menu={(x, em) => abreMenu({ r: { left: x.clientX, right: x.clientX, top: x.clientY, bottom: x.clientY }, itens: itensDe(em) })}
+          escolheObjeto={escolheObjeto}
+          moveObjeto={(o, [x, y, w, h]) =>
+            void manda('object.move', { kind: o.que, id: o.id, dx: x - o.lugar[0], dy: y - o.lugar[1], width: w, height: h }, null)
+          }
+          teclas={teclas}
+          copia={copia}
+          cola={cola}
+          digita={campo('celula')}
+          ref={(g) => (grade = g)}
+        />
+        <footer class="rodape-ed">
+          <div class="folhas-ed" role="tablist" aria-label="Folhas">
+            <For each={folhas()}>
+              {(f) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={estado()!.atual === f.i}
+                  style={f.cor ? { 'border-bottom': `3px solid ${f.cor}` } : undefined}
+                  onClick={() => {
+                    if (editando() !== null) confirma(0, 0);
+                    poeSel({ a: { l: 0, c: 0 }, b: { l: 0, c: 0 } });
+                    void manda('sheet.activate', { sheet: f.i }, null);
+                  }}
+                  onContextMenu={(x) => {
+                    x.preventDefault();
+                    abreMenu({ r: { left: x.clientX, right: x.clientX, top: x.clientY, bottom: x.clientY }, itens: itensFolha(f.i) });
+                  }}
+                >
+                  {f.nome}
+                </button>
+              )}
+            </For>
+            <Show when={!/\.(csv|tsv)$/i.test(p.caminho)}>
+              <BotaoIcone n="mais" nome="Nova folha" onClick={() => void manda('home.insertSheet', {}, null)} />
             </Show>
-          </Barra>
-          <Show when={qual() + 1} keyed>
-            <Grade nome={f().nome} folha={f()} fixa aviso={avisa} seletor={() => {}} muda={muda} />
-          </Show>
-          <footer class="rodape-ed">
-            <Show when={folhas().length > 1} fallback={<span class="num">{f().linhas.length} linhas</span>}>
-              <div class="folhas-ed" role="tablist" aria-label="Folhas">
-                <For each={folhas().map((x) => x.nome)}>
-                  {(n, i) => (
-                    <button type="button" role="tab" aria-selected={qual() === i()} onClick={() => vai(i())}>
-                      {n}
-                    </button>
-                  )}
-                </For>
-              </div>
+          </div>
+          <span class="folga" />
+          <span class="num">
+            <Show when={resumo()}>
+              {(r) => (
+                <>
+                  {r().numeros > 1
+                    ? `Soma ${numero(r().soma)}   Média ${numero(r().media ?? 0)}   ${r().cheias} células`
+                    : `${r().cheias} células`}
+                </>
+              )}
             </Show>
-            <span class="folga" />
-            <span class="num">{aviso()}</span>
-          </footer>
-        </section>
-      )}
+          </span>
+        </footer>
+        <input
+          type="file"
+          hidden
+          accept="image/png,image/jpeg"
+          ref={campoFoto}
+          onChange={(x) => {
+            const f = x.currentTarget.files?.[0];
+            x.currentTarget.value = '';
+            if (f) void foto(f);
+          }}
+        />
+        <Show when={menu()} keyed>
+          {(m) => <Itens em={() => m.r} itens={m.itens} fecha={() => abreMenu(null)} />}
+        </Show>
+        <Show when={filtro()} keyed>
+          {(f) => (
+            <Filtro
+              em={f.em}
+              valores={f.valores}
+              fecha={() => abreFiltro(null)}
+              ordena={(q) => {
+                abreFiltro(null);
+                void manda(q === 1 ? 'data.sortAscending' : 'data.sortDescending', { column: f.coluna });
+              }}
+              aplica={(v) => {
+                abreFiltro(null);
+                const cheios = v?.filter(Boolean);
+                void manda(
+                  'data.filterBy',
+                  v ? { column: f.coluna, values: cheios, blanks: v.includes('') } : { column: f.coluna, clear: true },
+                  null,
+                );
+              }}
+            />
+          )}
+        </Show>
+      </section>
     </Show>
   );
 }
-export default function Planilha(p: { caminho: string }) {
-  return (
-    <Show when={/\.xlsx$/i.test(p.caminho)} fallback={<Csv caminho={p.caminho} />}>
-      <Excel caminho={p.caminho} />
-    </Show>
+
+/** O campo onde a pessoa escreve, na barra ou na propria celula, com os nomes das funcoes enquanto digita. */
+function Escreve(p: {
+  onde: 'barra' | 'celula';
+  nome: string;
+  valor: string;
+  funcoes: () => Promise<string[]>;
+  edita: (t: string | null) => void;
+  confirma: (dl: number, dc: number) => void;
+  desiste: () => void;
+}) {
+  const [sugere, poe] = createSignal<string[]>([]),
+    [qual, vai] = createSignal(0);
+  let campo!: HTMLTextAreaElement;
+  const ajusta = () => {
+    if (p.onde !== 'celula') return;
+    campo.style.width = campo.style.height = '0';
+    campo.style.width = `${Math.min(520, campo.scrollWidth + 14)}px`;
+    campo.style.height = `${campo.scrollHeight}px`;
+  };
+  createEffect(
+    on(
+      () => p.valor,
+      () => p.onde === 'celula' && queueMicrotask(ajusta),
+    ),
   );
+  onMount(() => {
+    if (p.onde !== 'celula') return;
+    queueMicrotask(() => {
+      if (document.activeElement?.closest('.conta-ed')) return;
+      campo.focus();
+      campo.setSelectionRange(campo.value.length, campo.value.length);
+      ajusta();
+    });
+  });
+  const palavra = () => {
+    const t = campo.value.slice(0, campo.selectionStart ?? 0);
+    return t[0] === '=' ? (t.match(/(?:^=|[=(+\-*/;:<>&^\s])([\p{L}][\p{L}\d.]*)$/u)?.[1] ?? '') : '';
+  };
+  const limpa = (t: string) =>
+    t
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toUpperCase();
+  const digita = async () => {
+    p.edita(campo.value);
+    const w = limpa(palavra());
+    vai(0);
+    poe(
+      w.length < 1
+        ? []
+        : (await p.funcoes())
+            .filter((f) => limpa(f).startsWith(w))
+            .sort((a, b) => a.length - b.length)
+            .slice(0, 7),
+    );
+  };
+  const usa = (f: string) => {
+    const i = campo.selectionStart ?? 0,
+      w = palavra().length;
+    const t = `${campo.value.slice(0, i - w)}${f}(${campo.value.slice(i)}`;
+    p.edita(t);
+    poe([]);
+    queueMicrotask(() => {
+      campo.focus();
+      campo.setSelectionRange(i - w + f.length + 1, i - w + f.length + 1);
+    });
+  };
+  return (
+    <span class="escreve-pl" data-onde={p.onde}>
+      <textarea
+        ref={campo}
+        rows="1"
+        class="mono"
+        aria-label={p.onde === 'barra' ? 'Conteúdo da célula' : p.nome}
+        spellcheck={false}
+        value={p.valor}
+        onFocus={() => p.onde === 'barra' && p.edita(p.valor)}
+        onInput={() => void digita()}
+        onBlur={() => poe([])}
+        onKeyDown={(e) => {
+          e.stopPropagation();
+          if (sugere().length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+            e.preventDefault();
+            vai((n) => (n + (e.key === 'ArrowDown' ? 1 : -1) + sugere().length) % sugere().length);
+          } else if (sugere().length && e.key === 'Tab') {
+            e.preventDefault();
+            usa(sugere()[qual()]);
+          } else if (e.key === 'Enter' && e.altKey) {
+            e.preventDefault();
+            campo.setRangeText('\n', campo.selectionStart, campo.selectionEnd, 'end');
+            p.edita(campo.value);
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            p.confirma(e.shiftKey ? -1 : 1, 0);
+          } else if (e.key === 'Tab') {
+            e.preventDefault();
+            p.confirma(0, e.shiftKey ? -1 : 1);
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            if (sugere().length) poe([]);
+            else p.desiste();
+          }
+        }}
+      />
+      <Show when={sugere().length}>
+        <span class="funcoes-pl" role="listbox" aria-label="Funções">
+          <For each={sugere()}>
+            {(f, i) => (
+              <button
+                type="button"
+                role="option"
+                aria-selected={i() === qual()}
+                tabindex="-1"
+                onPointerDown={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  usa(f);
+                }}
+              >
+                {f}
+              </button>
+            )}
+          </For>
+        </span>
+      </Show>
+    </span>
+  );
+}
+function Procura(p: { fecha: () => void; acha: (t: string) => Promise<boolean>; troca: (t: string, por: string) => Promise<number> }) {
+  const [t, poe] = createSignal(''),
+    [por, poePor] = createSignal(''),
+    [diz, conta] = createSignal('');
+  let campo!: HTMLInputElement;
+  onMount(() => campo.focus());
+  const acha = async () => {
+    if (t()) conta((await p.acha(t())) ? '' : 'Nada encontrado');
+    campo.focus();
+  };
+  return (
+    <form
+      class="procura-pl"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void acha();
+      }}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === 'Escape') p.fecha();
+      }}
+    >
+      <input ref={campo} value={t()} onInput={(e) => poe(e.currentTarget.value)} aria-label="Procurar" placeholder="Procurar" />
+      <Botao compacto type="submit">
+        Próxima
+      </Botao>
+      <input value={por()} onInput={(e) => poePor(e.currentTarget.value)} aria-label="Trocar por" placeholder="Trocar por" />
+      <Botao compacto disabled={!t()} onClick={async () => conta(`${await p.troca(t(), por())} trocadas`)}>
+        Trocar todas
+      </Botao>
+      <span class="fraco sub">{diz()}</span>
+      <span class="folga" />
+      <BotaoIcone n="fecha" nome="Fechar" onClick={p.fecha} />
+    </form>
+  );
+}
+/** Texto colado de fora: colunas por tabulacao, com aspas quando ha quebra de linha dentro. */
+function quadroDe(t: string): string[][] {
+  const v: string[][] = [[]];
+  let campo = '',
+    dentro = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (dentro) {
+      if (c === '"' && t[i + 1] === '"') campo += t[i++];
+      else if (c === '"') dentro = false;
+      else campo += c;
+    } else if (c === '"' && !campo) dentro = true;
+    else if (c === '\t' || c === '\n') {
+      v.at(-1)!.push(campo);
+      campo = '';
+      if (c === '\n') v.push([]);
+    } else campo += c;
+  }
+  v.at(-1)!.push(campo);
+  return v;
 }

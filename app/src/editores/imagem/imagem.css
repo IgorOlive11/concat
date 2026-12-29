@@ -1,0 +1,298 @@
+/* Imagem. A moldura e a mesma dos slides. */
+.im-ferramentas {
+  flex: none;
+  width: 48px;
+  min-height: 0;
+  padding: 6px 5px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--pn);
+  scrollbar-width: none;
+}
+.im-ferramentas > button {
+  flex: none;
+  width: 38px;
+  height: 36px;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 5px;
+  color: var(--t2);
+}
+.im-ferramentas > button:hover {
+  background: rgba(var(--ar), var(--as));
+  color: var(--tx);
+}
+.im-ferramentas > [aria-checked='true'] {
+  background: rgba(var(--ar), var(--as));
+  color: var(--tx);
+}
+.im-cores {
+  margin-top: 8px;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+.im-cores input {
+  width: 30px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--s2);
+}
+.im-cores input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.im-cores input::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+.im-qual {
+  padding: 0 8px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sl-barra .regua-a {
+  width: 168px;
+}
+.im-palco {
+  touch-action: none;
+}
+.im-folha {
+  position: relative;
+  box-shadow: 0 0 0 1px var(--l2);
+  background: repeating-conic-gradient(gainsboro 0 25%, white 0 50%) 0 0 / 16px 16px;
+}
+.im-folha canvas {
+  position: absolute;
+  display: block;
+}
+.im-folha canvas.perto {
+  image-rendering: pixelated;
+}
+.im-area {
+  fill: none;
+  stroke: black;
+  stroke-width: 1px;
+}
+.im-area.claro {
+  stroke: white;
+  stroke-dasharray: 4 4;
+}
+.im-bico {
+  fill: none;
+  stroke: black;
+  stroke-width: 2.5px;
+  opacity: 0.5;
+}
+.im-bico.claro {
+  stroke: white;
+  stroke-width: 1px;
+  opacity: 1;
+}
+.sl-marcas .im-rastro {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: none;
+}
+.im-fora {
+  fill: black;
+  opacity: 0.55;
+}
+.im-tercos {
+  fill: none;
+  stroke: white;
+  stroke-width: 1px;
+  opacity: 0.45;
+}
+
+/* ---- o lado ---- */
+.im-painel {
+  flex: 1 1 55%;
+}
+.im-camadas {
+  flex: 1 1 45%;
+  min-height: 160px;
+  display: flex;
+  flex-direction: column;
+}
+.im-camadas header {
+  flex: none;
+  min-height: 42px;
+  padding: 0 8px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.im-camadas h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.im-camadas ol {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 6px 12px;
+  overflow: auto;
+  list-style: none;
+}
+.im-camadas li {
+  position: relative;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  border-radius: 5px;
+  color: var(--t2);
+}
+.im-camadas li:hover {
+  background: rgba(var(--ar), var(--as));
+}
+.im-camadas li.sel {
+  background: var(--cd);
+  color: var(--tx);
+  background: rgba(var(--ar), var(--as));
+}
+.im-camadas li.some .im-nome {
+  opacity: 0.45;
+}
+.im-camadas li.dentro {
+  box-shadow: inset 0 0 0 2px var(--a2);
+}
+.im-camadas li.antes::before,
+.im-camadas li.depois::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  background: var(--a2);
+}
+.im-camadas li.antes::before {
+  top: -1px;
+}
+.im-camadas li.depois::after {
+  bottom: -1px;
+}
+.im-camadas .icone-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+.im-nome {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13.5px;
+  text-align: left;
+}
+.im-nome > span:not(.im-tipo) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.im-nome small {
+  color: var(--mu);
+  font-size: 11.5px;
+}
+.im-nome canvas {
+  width: 36px;
+  height: 32px;
+  object-fit: contain;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: var(--s2);
+}
+.im-tipo {
+  width: 36px;
+  display: grid;
+  place-items: center;
+}
+.im-letra,
+.im-acoes,
+.im-alinha,
+.im-filtro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.im-letra select {
+  width: 76px;
+}
+.im-filtro {
+  font-size: 13.5px;
+}
+.im-filtro span {
+  flex: 1;
+}
+.im-efeito {
+  padding-bottom: 8px;
+}
+.im-efeito summary {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.im-efeito summary span {
+  flex: 1;
+}
+.im-efeito[open] {
+  display: grid;
+  gap: 8px;
+}
+.im-curva {
+  width: 100%;
+  aspect-ratio: 1;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: var(--s2);
+  touch-action: none;
+  cursor: crosshair;
+}
+.im-curva path {
+  fill: none;
+  stroke: var(--l2);
+}
+.im-curva .linha {
+  stroke: var(--tx);
+  stroke-width: 2;
+}
+.im-curva circle {
+  fill: var(--tx);
+  stroke: var(--so);
+  stroke-width: 2;
+}
+
+.dialogo.im-tamanho {
+  width: min(440px, 92vw);
+}
+.im-tamanho > * + * {
+  margin-top: 14px;
+}
+.im-tamanho .sl-opcoes [aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--a2);
+  color: var(--tx);
+}
+.barra-ed .campo-n {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

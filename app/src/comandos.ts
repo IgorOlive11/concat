@@ -1,4 +1,7 @@
-// Atalhos e a lista de comandos. Cada tela registra o que sabe fazer; a lista mostra tudo.
+// Atalhos e a lista de comandos. Cada tela registra o que sabe fazer; a lista mostra tudo. A pessoa troca as teclas em
+// Configuracoes.
+import { createSignal } from 'solid-js';
+
 export const comandos: Record<string, () => void> = {};
 export const LISTA: [string, string, string][] = [
   ['irParaArquivo', 'Ir para arquivo', 'Ctrl+P'],
@@ -18,10 +21,12 @@ export const LISTA: [string, string, string][] = [
   ['quebra', 'Quebrar linhas longas', 'Alt+Z'],
   ['novoArquivo', 'Novo arquivo', 'Ctrl+N'],
   ['novo0', 'Novo documento', ''],
-  ['novo1', 'Nova planilha', ''],
-  ['novo2', 'Nova apresentação', ''],
-  ['novo3', 'Nova imagem', ''],
-  ['novo4', 'Novo vídeo', ''],
+  ['novo1', 'Nova nota', ''],
+  ['novo2', 'Nova planilha', ''],
+  ['novo3', 'Nova apresentação', ''],
+  ['novo4', 'Nova imagem', ''],
+  ['novo5', 'Novo vídeo', ''],
+  ['widget', 'Mostrar o widget', 'Ctrl+Alt+W'],
   ['quadro', 'Quadro de tarefas', 'Ctrl+Shift+K'],
   ['novaConversa', 'Nova conversa', 'Ctrl+Shift+N'],
   ['navegador', 'Navegador', ''],
@@ -31,21 +36,34 @@ export const LISTA: [string, string, string][] = [
   ['publicar', 'Publicação', ''],
   ['mandarTrecho', 'Mandar o trecho escolhido para a conversa', 'Ctrl+L'],
   ['uso', 'Uso das contas', ''],
+  ['configuracoes', 'Configurações', 'Ctrl+,'],
   ['contas', 'Contas', ''],
   ['rotinas', 'Agendados', ''],
-  ['personalizar', 'Personalizar', ''],
+  ['personalizar', 'Aparência', ''],
+  ['maquinas', 'Máquinas e VPS', ''],
+  ['atalhos', 'Atalhos do teclado', ''],
   ['memoria', 'O que os agentes lembram', ''],
-  ['trazer', 'Trazer do Orca', ''],
 ];
-const nome = (e: KeyboardEvent) =>
-  `${e.ctrlKey || e.metaKey ? 'Ctrl+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.altKey ? 'Alt+' : ''}${e.code === 'Backquote' ? '`' : e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
-const DE = new Map(LISTA.filter((c) => c[2]).map((c) => [c[2].split('+').sort().join('+'), c[0]]));
+const [minhas, poeMinhas] = createSignal<Record<string, string>>({});
+/** As teclas que a pessoa trocou: comando e tecla nova. Vazio tira o atalho. */
+export const poeTeclas = poeMinhas;
+export const teclaDe = (c: string) => minhas()[c] ?? LISTA.find((x) => x[0] === c)?.[2] ?? '';
+export const nomeDaTecla = (e: KeyboardEvent) =>
+  ['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)
+    ? ''
+    : `${e.ctrlKey || e.metaKey ? 'Ctrl+' : ''}${e.shiftKey ? 'Shift+' : ''}${e.altKey ? 'Alt+' : ''}${e.code === 'Backquote' ? '`' : e.key.length === 1 ? e.key.toUpperCase() : e.key}`;
+const arruma = (t: string) => t.split('+').sort().join('+');
+export const donoDa = (t: string) => (t ? LISTA.find((c) => teclaDe(c[0]) && arruma(teclaDe(c[0])) === arruma(t))?.[0] : undefined);
 /** Escuta antes do editor e do terminal, para o atalho valer em qualquer lugar. */
 export const tecla = (e: KeyboardEvent) => {
-  const c = DE.get(nome(e).split('+').sort().join('+'));
+  const t = nomeDaTecla(e);
+  if (!t || (t.length === 1 && !e.ctrlKey) || /^Shift\+.$/.test(t)) return;
+  const c = donoDa(t);
   if (!c || !comandos[c]) return;
   // No terminal, Ctrl+W e Ctrl+P sao do programa que roda la.
   if ((e.target as HTMLElement).closest?.('.xterm') && !e.shiftKey && !['terminal', 'proximaAba'].includes(c)) return;
+  // Onde se formata texto, Ctrl+B e negrito.
+  if (c === 'arvore' && (e.target as HTMLElement).closest?.('.editor-v')) return;
   e.preventDefault();
   e.stopPropagation();
   comandos[c]();

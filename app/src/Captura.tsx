@@ -35,7 +35,7 @@ const OPCOES: Record<Fase, [string, string][]> = {
     ['Não sei', ''],
   ],
 };
-export function Caixinha(p: { fecha: () => void; coluna?: string }) {
+export function Caixinha(p: { fecha: () => void; coluna?: string; caixa?: (e: HTMLFormElement) => void }) {
   const [frase, junta] = createSignal(''),
     [fase, vai] = createSignal<Fase>('livre'),
     [texto, escreve] = createSignal(''),
@@ -51,6 +51,7 @@ export function Caixinha(p: { fecha: () => void; coluna?: string }) {
     poeErro('');
     poeR(null);
     puladas.clear();
+    poeViu('');
   };
   const fim = () => {
     zera();
@@ -102,21 +103,36 @@ export function Caixinha(p: { fecha: () => void; coluna?: string }) {
       campo.focus();
     } else await grava(novo);
   };
-  const resumo = () => {
-    const x = r();
-    return x
+  const resumo = (x?: Rapido | null) =>
+    x
       ? [
-          x.prazo && new Date(`${x.prazo}T12:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }),
+          x.prazo &&
+            new Date(`${x.prazo}T12:00`)
+              .toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })
+              .replaceAll('.', '')
+              .replaceAll(' de ', ' '),
           x.hora?.slice(0, 5),
           x.estimativa && `${x.estimativa} min`,
         ]
           .filter(Boolean)
           .join(', ')
       : '';
+  /** O que ja deu para entender, enquanto a pessoa ainda escreve. */
+  const [viu, poeViu] = createSignal('');
+  let relogio = 0;
+  const espia = (x: string) => {
+    clearTimeout(relogio);
+    if (fase() !== 'livre') return;
+    relogio = window.setTimeout(async () => {
+      const [v] = x.trim() ? await entende(x).catch(() => []) : [];
+      if (texto() === x) poeViu(resumo(v));
+    }, 160);
   };
+  onCleanup(() => clearTimeout(relogio));
   return (
     <form
       class="caixinha"
+      ref={p.caixa}
       onSubmit={(e) => {
         e.preventDefault();
         void segue(texto().trim(), !texto().trim() && fase() !== 'livre');
@@ -132,38 +148,36 @@ export function Caixinha(p: { fecha: () => void; coluna?: string }) {
         }
       }}
     >
-      <div class="caixinha-topo">
-        <Gato gato={0} vida="fala" lado={52} />
-        <div class="lado-info">
-          <strong>{PERGUNTA[fase()]}</strong>
-          <Show when={r()}>
-            <span class="fraco cheio">
-              {r()!.titulo}
-              <Show when={resumo()}> · {resumo()}</Show>
+      <div class="caixinha-linha">
+        <Gato gato={0} vida="fala" lado={36} />
+        <input
+          class="campo-barra"
+          ref={campo}
+          value={texto()}
+          onInput={(e) => {
+            escreve(e.currentTarget.value);
+            poeErro('');
+            espia(e.currentTarget.value);
+          }}
+          aria-label={PERGUNTA[fase()]}
+          placeholder={PERGUNTA[fase()]}
+          autocomplete="off"
+          spellcheck={false}
+        />
+        <Show when={fase() === 'livre' && viu()}>
+          <span class="caixinha-viu">{viu()}</span>
+        </Show>
+      </div>
+      <Show when={fase() !== 'livre' || erro()}>
+        <div class="caixinha-pe">
+          <Show when={erro()} fallback={<span class="fraco cheio">{[r()?.titulo, resumo(r())].filter(Boolean).join(', ')}</span>}>
+            <span class="quente cheio" role="alert">
+              {erro()}
             </span>
           </Show>
-        </div>
-      </div>
-      <input
-        ref={campo}
-        value={texto()}
-        onInput={(e) => {
-          escreve(e.currentTarget.value);
-          poeErro('');
-        }}
-        aria-label={PERGUNTA[fase()]}
-        placeholder={fase() === 'livre' ? 'Ligar para o fornecedor sexta 14h' : 'Responder'}
-      />
-      <Show when={erro()}>
-        <p class="quente" role="alert">
-          {erro()}
-        </p>
-      </Show>
-      <Show when={OPCOES[fase()].length}>
-        <div class="opcoes deitadas">
           <For each={OPCOES[fase()]}>
             {([n, v]) => (
-              <button type="button" onClick={() => void segue(v, !v)}>
+              <button type="button" class="leve" onClick={() => void segue(v, !v)}>
                 {n}
               </button>
             )}
@@ -193,10 +207,20 @@ export default function Captura() {
     void recarrega();
   }).then((f) => onCleanup(f));
   void liga;
+  // A janela tem o tamanho do que mostra: uma barra, que so cresce quando o gato pergunta.
+  const olho = new ResizeObserver(([e]) => {
+    const alto = Math.ceil(e.borderBoxSize[0].blockSize);
+    if (noTauri && alto) void pede('captura_altura', { alto });
+  });
+  const mede = (e: HTMLFormElement) => {
+    olho.disconnect();
+    olho.observe(e);
+  };
+  onCleanup(() => olho.disconnect());
   return (
     <Show when={ok()}>
       <Show when={vez()} keyed>
-        {(_) => <Caixinha fecha={() => void some()} />}
+        {(_) => <Caixinha fecha={() => void some()} caixa={mede} />}
       </Show>
     </Show>
   );

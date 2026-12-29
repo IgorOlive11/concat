@@ -97,6 +97,12 @@ pub struct Thread {
     /// Ultima fala, em segundos desde 1970.
     #[serde(default)]
     pub mexida: i64,
+    /// A copia do projeto so desta conversa, aqui ao lado ou numa VPS.
+    #[serde(default)]
+    pub copia: Option<concat_projeto::copia::Copia>,
+    /// O modo de antes de ir para longe: na volta ele vale de novo.
+    #[serde(default)]
+    pub modo_daqui: Option<Modo>,
     /// Conversa de onde esta veio.
     #[serde(default)]
     pub origem: Option<String>,
@@ -197,6 +203,20 @@ impl Default for Estado {
     }
 }
 
+impl Thread {
+    /// O nome do lugar dela para a tela e as ferramentas: o projeto ou a copia.
+    pub fn onde(&self) -> String {
+        if self.copia.is_some() {
+            format!("{}~{}", self.projeto, self.id)
+        } else {
+            self.projeto.clone()
+        }
+    }
+    /// Onde esta conversa trabalha: na copia dela, se houver, ou na pasta do projeto.
+    pub fn lugar(&self, p: &Projeto) -> Lugar {
+        self.copia.as_ref().map_or_else(|| p.lugar(), |c| c.lugar())
+    }
+}
 impl Estado {
     pub fn ler(raiz: &Path) -> Self {
         let p = raiz.join("estado.json");
@@ -344,8 +364,8 @@ pub fn conversa(raiz: &Path, thread: &str) -> Vec<Value> {
         .collect()
 }
 
-/// Copia a sessao de uma conta para a outra, no mesmo lugar, para a conversa continuar de onde parou.
-pub fn levar_sessao(sessao: &str, de: &Path, para: &Path) -> bool {
+/// Os arquivos onde o agente guardou essa conversa.
+pub fn procura_sessao(sessao: &str, de: &Path) -> Vec<PathBuf> {
     fn procura(d: &Path, s: &str, fundo: u8, achados: &mut Vec<PathBuf>) {
         for e in fs::read_dir(d).into_iter().flatten().flatten() {
             let p = e.path();
@@ -361,15 +381,19 @@ pub fn levar_sessao(sessao: &str, de: &Path, para: &Path) -> bool {
             }
         }
     }
-    if sessao.len() < 8 {
-        return false;
-    }
     let mut a = vec![];
+    if sessao.len() < 8 {
+        return a;
+    }
     for sub in ["projects", "sessions"] {
         procura(&de.join(sub), sessao, 4, &mut a);
     }
+    a
+}
+/// Copia a sessao de uma conta para a outra, no mesmo lugar, para a conversa continuar de onde parou.
+pub fn levar_sessao(sessao: &str, de: &Path, para: &Path) -> bool {
     let mut foi = false;
-    for p in a {
+    for p in procura_sessao(sessao, de) {
         let Ok(r) = p.strip_prefix(de) else { continue };
         let alvo = para.join(r);
         if let Some(d) = alvo.parent() {

@@ -1,5 +1,5 @@
 //! Claude Code em `stream-json`. As permissoes chegam por `control_request`.
-use crate::{Anexo, Evento, Janela, Modo, Mudanca, Passo, Pedido, Protocolo, Uso, alvo, texto};
+use crate::{Anexo, Evento, Janela, Modo, Mudanca, Passo, Pedido, Protocolo, Uso, alvo, opcoes, texto};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -98,6 +98,21 @@ impl Protocolo for Claude {
             "control_response" => {
                 let r = &l["response"]["response"];
                 match texto(l, "/response/request_id").split('-').next() {
+                    Some("inicio") => {
+                        let mut comandos = opcoes(&r["commands"], "/name", "/argumentHint", "/description");
+                        // Os que so fazem sentido no terminal do Claude Code.
+                        comandos.retain(|c| {
+                            !matches!(
+                                c.id.as_str(),
+                                "clear" | "exit" | "login" | "logout" | "help" | "config" | "status" | "doctor"
+                            )
+                        });
+                        vec![Evento::Sabe {
+                            comandos,
+                            modelos: opcoes(&r["models"], "/value", "/displayName", "/description"),
+                        }]
+                        .into()
+                    }
                     Some("uso") if l["response"]["subtype"] == "success" => vec![Evento::Janelas(uso_de(r))].into(),
                     Some("modo") => modo_de(&texto(r, "/mode"))
                         .map(|modo| Evento::Modo { modo })

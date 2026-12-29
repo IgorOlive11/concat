@@ -15,7 +15,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { cores } from './cena';
+import { cores } from './midia';
 
 export default function Modelo(p: { url: string; nome: string }) {
   let caixa!: HTMLDivElement;

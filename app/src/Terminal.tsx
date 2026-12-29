@@ -1,3 +1,4 @@
+import { comMenu, copia } from './direito';
 import { FitAddon } from '@xterm/addon-fit';
 import { SearchAddon } from '@xterm/addon-search';
 import { WebLinksAddon } from '@xterm/addon-web-links';
@@ -5,7 +6,7 @@ import { Terminal as Xterm } from '@xterm/xterm';
 import '@xterm/xterm/css/xterm.css';
 import { createEffect, createResource, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { coresTerminal } from '../../tema/terminal.js';
-import { gosto, loja, mudaGosto, projeto, recarrega, sincronizarContas, tema, tenta } from './loja';
+import { aqui, gosto, lugar, mudaGosto, recarrega, sincronizarContas, tema, tenta, juntaNaMensagem } from './loja';
 import { abreFora, cano, NOME_AGENTE, ouve, pede, type Agente } from './ponte';
 import { comandos } from './comandos';
 import { BotaoIcone, Icone, Menu } from './partes';
@@ -19,6 +20,7 @@ type Aberto = {
   caixa: HTMLDivElement;
   fim: boolean;
   entrar?: boolean;
+  aoFim?: () => void;
 };
 // Os terminais vivem fora da tela: esconder a gaveta ou trocar de projeto nao fecha nada.
 const [todos, poe] = createSignal<Aberto[]>([]),
@@ -30,10 +32,20 @@ void ouve<[string, boolean]>('terminal-fim', ([id]) => {
   a.x.write('\r\n\x1b[2mFechou.\x1b[0m\r\n');
   poe((v) => v.map((t) => (t.id === id ? { ...t, fim: true } : t)));
   if (a.entrar) void sincronizarContas().then(recarrega);
+  a.aoFim?.();
 });
 
 export const abreTerminal = async (
-  o: { nome?: string; interpretador?: string; entrar?: [Agente, string | null]; comando?: string; maquina?: string } = {},
+  o: {
+    nome?: string;
+    interpretador?: string;
+    entrar?: [Agente, string | null];
+    comando?: string;
+    maquina?: string;
+    /** Fora da gaveta: dentro de uma caixa, com um recado quando acabar. */
+    dentro?: HTMLElement;
+    aoFim?: () => void;
+  } = {},
 ) => {
   const id = `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
     x = new Xterm({
@@ -51,17 +63,38 @@ export const abreTerminal = async (
   x.loadAddon(new WebLinksAddon((_, u) => void abreFora(u)));
   const caixa = document.createElement('div');
   caixa.className = 'xterm-caixa';
-  const p = loja.projeto,
+  const p = o.dentro ? '' : aqui(),
     a: Aberto = {
       id,
-      nome: o.nome ?? (projeto()?.maquina ? projeto()!.maquina!.split('@').at(-1)! : 'Terminal'),
+      nome: o.nome ?? (lugar().maquina ? lugar().maquina!.split('@').at(-1)! : 'Terminal'),
       projeto: p,
       x,
       cabe,
       caixa,
       fim: false,
       entrar: !!o.entrar,
+      aoFim: o.aoFim,
     };
+  comMenu(() => [
+    { nome: 'Copiar', icone: 'frente', atalho: 'Ctrl+C', desligado: !x.hasSelection(), faz: () => copia(x.getSelection()) },
+    { nome: 'Colar', atalho: 'Ctrl+V', faz: () => void navigator.clipboard.readText().then((t) => (x.paste(t), x.focus())) },
+    {
+      nome: x.hasSelection() ? 'Juntar à mensagem' : 'Juntar a saída à mensagem',
+      icone: 'conversa',
+      faz: () => {
+        const b = x.buffer.active,
+          tudo = () =>
+            Array.from(
+              { length: Math.min(200, b.length) },
+              (_, i) => b.getLine(Math.max(0, b.length - 200) + i)?.translateToString(true) ?? '',
+            )
+              .join('\n')
+              .trim();
+        juntaNaMensagem({ nome: 'Terminal', texto: x.hasSelection() ? x.getSelection() : tudo() });
+      },
+    },
+    { nome: 'Limpar', icone: 'lixo', faz: () => x.clear() },
+  ])(caixa);
   x.attachCustomKeyEventHandler((e) => {
     if (e.type !== 'keydown' || !e.ctrlKey) return true;
     if ((e.key === 'c' && x.hasSelection()) || (e.shiftKey && e.key === 'C')) {
@@ -76,7 +109,8 @@ export const abreTerminal = async (
     return true;
   });
   poe((v) => [...v, a]);
-  vai((v) => ({ ...v, [p]: id }));
+  if (o.dentro) o.dentro.append(caixa);
+  else vai((v) => ({ ...v, [p]: id }));
   await new Promise((r) => requestAnimationFrame(r));
   if (!x.element) {
     x.open(caixa);
@@ -116,11 +150,31 @@ const preferido = async () => {
   return v.some(([, c]) => c === quer) ? quer : null;
 };
 
+/** Um terminal dentro de outra tela, para um passo so: instalar algo, entrar numa conta. */
+export function TerminalAqui(p: { nome: string; maquina: string; comando: string; fim: () => void }) {
+  let alvo!: HTMLDivElement,
+    id = '';
+  onMount(() => {
+    void abreTerminal({ nome: p.nome, maquina: p.maquina, comando: p.comando, dentro: alvo, aoFim: p.fim }).then((x) => {
+      id = x;
+      const o = new ResizeObserver(() =>
+        todos()
+          .find((t) => t.id === x)
+          ?.cabe.fit(),
+      );
+      o.observe(alvo);
+      onCleanup(() => o.disconnect());
+    });
+  });
+  onCleanup(() => id && fecha(id));
+  return <div class="terminal-dentro" ref={alvo} role="group" aria-label={p.nome} />;
+}
+
 export default function Terminais(p: { fecha: () => void }) {
   let alvo!: HTMLDivElement;
   const [quais] = createResource(() => pede<[string, string][]>('interpretadores').catch(() => [])),
-    meus = () => todos().filter((t) => t.projeto === loja.projeto),
-    este = () => meus().find((t) => t.id === atual()[loja.projeto]) ?? meus().at(-1),
+    meus = () => todos().filter((t) => t.projeto === aqui()),
+    este = () => meus().find((t) => t.id === atual()[aqui()]) ?? meus().at(-1),
     [grande, cresce] = createSignal(false);
   createEffect(
     on(
@@ -148,7 +202,7 @@ export default function Terminais(p: { fecha: () => void }) {
   });
   createEffect(
     on(
-      () => loja.projeto,
+      () => aqui(),
       () => {
         if (!meus().length) void abreTerminal();
       },
@@ -165,7 +219,7 @@ export default function Terminais(p: { fecha: () => void }) {
                 role="tab"
                 aria-selected={este()?.id === t.id}
                 classList={{ fraco: t.fim }}
-                onClick={() => vai((v) => ({ ...v, [loja.projeto]: t.id }))}
+                onClick={() => vai((v) => ({ ...v, [aqui()]: t.id }))}
               >
                 {t.nome}
               </button>
@@ -176,7 +230,7 @@ export default function Terminais(p: { fecha: () => void }) {
           )}
         </For>
         <Show
-          when={(quais()?.length ?? 0) > 1 && !projeto()?.maquina}
+          when={(quais()?.length ?? 0) > 1 && !lugar().maquina}
           fallback={<BotaoIcone n="mais" nome="Novo terminal" onClick={() => void abreTerminal()} />}
         >
           <Menu

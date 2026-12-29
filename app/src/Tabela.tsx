@@ -1,4 +1,5 @@
 // Resultado em linhas e colunas. So desenha o que cabe na tela, para 2 mil linhas pesarem como 40.
+import { comMenu, copia } from './direito';
 import { createMemo, createSignal, For, Show } from 'solid-js';
 type V = string | number | null;
 const H = 30;
@@ -62,7 +63,15 @@ export function Tabela(p: { colunas: string[]; linhas: V[][]; nome: string }) {
               <tr>
                 <For each={l}>
                   {(x, i) => (
-                    <td classList={{ n: numerica()[i()], nulo: x === null }} title={x === null ? '' : String(x)}>
+                    <td
+                      ref={comMenu(() => [
+                        { nome: 'Copiar', icone: 'frente', faz: () => copia(x === null ? '' : String(x)) },
+                        { nome: 'Copiar a linha', faz: () => copia(l.map((y) => y ?? '').join('\t')) },
+                        { nome: 'Copiar tudo em CSV', faz: () => copia(comoCsv(p.colunas, p.linhas)) },
+                      ])}
+                      classList={{ n: numerica()[i()], nulo: x === null }}
+                      title={x === null ? '' : String(x)}
+                    >
                       {x === null ? 'vazio' : String(x)}
                     </td>
                   )}

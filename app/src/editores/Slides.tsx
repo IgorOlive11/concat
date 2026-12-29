@@ -1,378 +1,367 @@
-// Apresentacao: miniaturas de um lado, a pagina no meio. Sai em PowerPoint editavel, PDF ou imagens.
-import { zipSync } from 'fflate';
-import { createEffect, createMemo, createSignal, Index, onCleanup, onMount, Show } from 'solid-js';
+// Slides: miniaturas, a pagina e os ajustes. O arquivo e o do PowerPoint, do comeco ao fim.
+import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { falha } from '../loja';
-import { Botao, BotaoIcone, Icone, Menu } from '../partes';
-import { Barra } from './Barra';
-import { arrumaItem, carregaTudo, cores, novoId, pintaCena, type Cena, type Item } from './cena';
-import { teclaDesfaz, usaDocumento } from './arquivo';
-import { exporta, figurasDe, fotoDe, pdfDeCenas, semFim } from './exporta';
-import { escreveJson, Escolhe, itemDeImagem } from './Imagem';
-import { Cor, Grupo, Lateral, novoItem } from './Lateral';
-import { Palco } from './Palco';
-import { fazPptx } from './pptx';
+import { BotaoIcone, Icone, Menu, type ItemMenu } from '../partes';
+import { Abrindo } from './Abrindo';
+import { usaLargura } from './medida';
+import { Cabeca } from './Cabeca';
+import { Gaveta } from './Gaveta';
+import { usaOficina } from './oficina';
+import { Folha } from './slides/Folha';
+import { Mostra } from './slides/Mostra';
+import { DIAGRAMAS, FORMAS, GRAFICOS, LINHAS, type Estado } from './slides/nomes';
+import { CorDoTema, Painel } from './slides/Painel';
+import { Tiras } from './slides/Tiras';
+import { Pilula, Seta, Zoom } from './Pilula';
+import { TamanhoTabela } from './TamanhoTabela';
+import { focaTeclado } from './Teclado';
+import './slides/slides.css';
 
-type Slide = { id: string; fundo?: string; itens: Item[]; notas?: string };
-type Deck = { tipo: 'concat/slides'; w: number; h: number; fundo: string; slides: Slide[] };
-type Jeito = 'capa' | 'texto' | 'duas' | 'numero' | 'imagem' | 'vazio';
-const JEITOS: [Jeito, string][] = [
-  ['capa', 'Capa'],
-  ['texto', 'Título e texto'],
-  ['duas', 'Duas colunas'],
-  ['numero', 'Número grande'],
-  ['imagem', 'Texto e imagem'],
-  ['vazio', 'Vazio'],
-];
-
-const novoSlide = (j: Jeito): Slide => {
-  const k = cores();
-  const t = (texto: string, x: number, y: number, w: number, h: number, tamanho: number, o: Partial<Item> = {}) =>
-    arrumaItem({ tipo: 'texto', texto, x, y, w, h, tamanho, cor: k.texto, ...o });
-  const titulo = (texto = 'Título') => t(texto, 80, 72, 1120, 64, 52, { peso: 700, entrelinha: 1.1 });
-  const itens: Record<Jeito, () => Item[]> = {
-    capa: () => [
-      arrumaItem({ tipo: 'forma', forma: 'retangulo', x: 80, y: 232, w: 96, h: 12, fundo: k.realce }),
-      t('Título', 80, 272, 1040, 104, 96, { peso: 700, entrelinha: 1.05 }),
-      t('Subtítulo', 80, 400, 900, 42, 32, { cor: k.fraco }),
-    ],
-    texto: () => [titulo(), t('- Primeiro ponto\n- Segundo ponto\n- Terceiro ponto', 80, 190, 1120, 400, 34, { entrelinha: 1.5 })],
-    duas: () => [
-      titulo(),
-      t('Um lado', 80, 200, 530, 380, 30, { entrelinha: 1.4 }),
-      t('Outro lado', 670, 200, 530, 380, 30, { entrelinha: 1.4 }),
-    ],
-    numero: () => [
-      t('87%', 80, 180, 1120, 270, 240, { peso: 700, cor: k.realce, entrelinha: 1.05 }),
-      t('O que este número quer dizer', 80, 480, 1000, 48, 38),
-    ],
-    imagem: () => [
-      t('Título', 80, 200, 520, 64, 52, { peso: 700, entrelinha: 1.1 }),
-      t('Texto', 80, 290, 520, 300, 30, { entrelinha: 1.4 }),
-      arrumaItem({ tipo: 'imagem', x: 680, y: 0, w: 600, h: 720 }),
-    ],
-    vazio: () => [],
-  };
-  return { id: novoId(), itens: itens[j]() };
-};
-const abre = (t: string): Deck => {
-  const x = t.trim() ? (JSON.parse(t) as Partial<Deck>) : {};
-  const s = (x.slides ?? []).map((y) => ({ ...y, id: y.id ?? novoId(), itens: (y.itens ?? []).map(arrumaItem) }));
-  return {
-    tipo: 'concat/slides',
-    w: x.w ?? 1280,
-    h: x.h ?? 720,
-    fundo: x.fundo ?? cores().fundo,
-    slides: s.length ? s : [novoSlide('capa')],
-  };
-};
-const cenaDe = (d: Deck, s: Slide): Cena => ({ w: d.w, h: d.h, fundo: s.fundo ?? d.fundo, itens: s.itens });
-
-export function Mini(p: { cena: Cena; projeto: string; largura: number }) {
-  let tela!: HTMLCanvasElement;
-  const pinta = () => pintaCena(tela.getContext('2d')!, p.cena, p.projeto, tela.width / p.cena.w);
-  createEffect(() => {
-    const c = p.cena;
-    const q = requestAnimationFrame(pinta);
-    void carregaTudo(p.projeto, c.itens).then(pinta);
-    onCleanup(() => cancelAnimationFrame(q));
-  });
-  return <canvas ref={tela} width={p.largura * 2} height={Math.round((p.largura * 2 * p.cena.h) / p.cena.w)} aria-hidden="true" />;
-}
-/** Tela cheia, com setas, espaco e clique para andar. */
-function Apresenta(p: { deck: Deck; de: number; projeto: string; fecha: () => void }) {
-  const [n, vai] = createSignal(p.de);
-  let caixa!: HTMLDivElement;
-  let tela!: HTMLCanvasElement;
-  const anda = (d: number) => {
-    const x = n() + d;
-    if (x >= p.deck.slides.length) p.fecha();
-    else vai(Math.max(0, x));
-  };
-  const pinta = () => {
-    const k = Math.min(innerWidth / p.deck.w, innerHeight / p.deck.h) * devicePixelRatio;
-    tela.width = p.deck.w * k;
-    tela.height = p.deck.h * k;
-    pintaCena(tela.getContext('2d')!, cenaDe(p.deck, p.deck.slides[n()]), p.projeto, k);
-  };
-  createEffect(() => {
-    const s = p.deck.slides[n()];
-    pinta();
-    void carregaTudo(p.projeto, s.itens).then(pinta);
-  });
-  const tecla = (e: KeyboardEvent) => {
-    if (['ArrowRight', 'ArrowDown', ' ', 'PageDown', 'Enter'].includes(e.key)) anda(1);
-    else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) anda(-1);
-    else if (e.key === 'Escape') p.fecha();
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-  };
-  const mudou = () => {
-    if (!document.fullscreenElement) p.fecha();
-    else pinta();
-  };
-  onMount(() => {
-    addEventListener('keydown', tecla, true);
-    addEventListener('resize', pinta);
-    void caixa
-      .requestFullscreen()
-      .then(() => document.addEventListener('fullscreenchange', mudou))
-      .catch(() => {});
-  });
-  onCleanup(() => {
-    removeEventListener('keydown', tecla, true);
-    removeEventListener('resize', pinta);
-    document.removeEventListener('fullscreenchange', mudou);
-    if (document.fullscreenElement) void document.exitFullscreen();
-  });
-  return (
-    <Portal>
-      <div class="apresenta" ref={caixa} role="dialog" aria-label={`Slide ${n() + 1} de ${p.deck.slides.length}`} onClick={() => anda(1)}>
-        <canvas ref={tela} />
-      </div>
-    </Portal>
-  );
-}
+const FOTOS = [{ nome: 'Imagem', fins: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp', 'svg', 'tif', 'tiff'] }];
+const TAMANHOS = [10, 12, 14, 18, 20, 24, 28, 32, 40, 48, 60, 72, 96, 120];
 
 export default function Slides(p: { caminho: string }) {
-  const d = usaDocumento<Deck>(p.caminho, abre, escreveJson);
-  const [qual, vai] = createSignal('');
-  const [sel, escolhe] = createSignal<string[]>([]);
-  const [mostra, apresenta] = createSignal(false);
-  const n = createMemo(() => Math.max(0, d.doc()?.slides.findIndex((s) => s.id === qual()) ?? 0));
-  const slide = createMemo(() => d.doc()?.slides[n()]);
-  const cena = createMemo(() => (d.doc() && slide() ? cenaDe(d.doc()!, slide()!) : null));
-  const naPagina = (f: (s: Slide) => Slide, junta?: string) => {
-    const id = slide()!.id;
-    d.muda(
-      (x) => {
-        const slides = x.slides.map((s) => (s.id === id ? f(s) : s));
-        return slides.every((s, i) => s === x.slides[i]) ? x : { ...x, slides };
-      },
-      junta && `${id}:${junta}`,
-    );
+  const o = usaOficina<Estado>(p.caminho);
+  const e = () => o.e()!;
+  const [zoom, poeZoom] = createSignal<number | null>(null),
+    [escala, poeEscala] = createSignal(1),
+    [mostra, poeMostra] = createSignal<number | null>(null),
+    [notas, poeNotas] = createSignal(false);
+  const [galeria] = createResource(() =>
+    o.pergunta<{ formas: Record<string, string>; icones: { nome: string; d: string }[] }>('galeria', {
+      formas: FORMAS.flatMap((g) => g[1].map((f) => f[0])),
+    }),
+  );
+  const [fontes] = createResource(() => o.pergunta<string[]>('fontes'));
+  const { mede, menorQue } = usaLargura(),
+    estreito = createMemo(() => menorQue(900));
+  const [quer, poePainel] = createSignal<boolean | null>(null),
+    painel = () => !!quer();
+  const volta = focaTeclado;
+  const ferramenta = (qual: string, mais = {}) => {
+    o.gesto({ g: 'ferramenta', qual, ...mais });
+    volta();
   };
-  const muda = (f: (v: Item[]) => Item[], junta?: string) =>
-    naPagina((s) => {
-      const itens = f(s.itens);
-      return itens === s.itens ? s : { ...s, itens };
-    }, junta);
-  const poe = (i: Partial<Item>) => {
-    const x = arrumaItem(i);
-    muda((v) => [...v, x]);
-    escolhe([x.id]);
+  const muda = (comando: string, params: Record<string, unknown> = {}) => void o.manda(comando, params).then(volta);
+  const f = () => e().formato;
+  const algo = () => e().sel.length > 0 || !!e().texto;
+  const comTexto = () => algo() && !['imagem', 'linha', 'midia'].includes(e().formas.find((x) => x.id === e().sel[0])?.tipo ?? '');
+  const imagem = async () => {
+    for (const path of await o.escolheArquivos(FOTOS, true)) await o.manda('insert.picture', { path });
+    volta();
   };
-  const vaiPara = (id: string) => {
-    vai(id);
-    escolhe([]);
-  };
-  const novo = (s: Slide) => {
-    d.muda((x) => ({ ...x, slides: [...x.slides.slice(0, n() + 1), s, ...x.slides.slice(n() + 1)] }));
-    vaiPara(s.id);
-  };
-  const tira = (id: string) => {
-    const v = d.doc()!.slides;
-    const i = v.findIndex((s) => s.id === id);
-    if (v.length < 2) return;
-    const perto = (v[i + 1] ?? v[i - 1]).id;
-    d.muda((x) => ({ ...x, slides: x.slides.filter((s) => s.id !== id) }));
-    vaiPara(perto);
-  };
-  let arrasta = '';
-  const move = (id: string, para: number) =>
-    d.muda((x) => {
-      const s = x.slides.find((y) => y.id === id);
-      if (!s || para < 0 || para >= x.slides.length) return x;
-      const r = x.slides.filter((y) => y !== s);
-      r.splice(para, 0, s);
-      return { ...x, slides: r };
-    });
-  /** Imagem solta em cima de uma moldura vazia entra nela. */
-  const imagens = async (v: string[], x?: number, y?: number) => {
-    for (const c of v) {
-      if (/\.(mp4|webm|mov|mp3|wav|m4a|ogg)$/i.test(c)) continue;
-      try {
-        const vazia = slide()!.itens.find((i) => i.tipo === 'imagem' && !i.src);
-        if (vazia) {
-          muda((w) => w.map((i) => (i.id === vazia.id ? { ...i, src: c } : i)));
-          escolhe([vazia.id]);
-        } else poe(await itemDeImagem(d.projeto, c, cena()!, x, y));
-      } catch (e) {
-        falha(e);
-      }
-    }
-  };
-  const tecla = (e: KeyboardEvent) => teclaDesfaz(e, d);
-  onMount(() => {
-    addEventListener('keydown', tecla);
-    onCleanup(() => removeEventListener('keydown', tecla));
-  });
-  const nome = semFim(p.caminho);
-  const cenas = () => d.doc()!.slides.map((s) => cenaDe(d.doc()!, s));
-  const pptx = async () =>
-    fazPptx(
-      await Promise.all(
-        d.doc()!.slides.map(async (s) => {
-          const c = cenaDe(d.doc()!, s);
-          return { cena: c, notas: s.notas, figuras: await figurasDe(c, d.projeto) };
-        }),
-      ),
-      nome,
-      cores().texto,
-    );
-  const fotos = async () =>
-    zipSync(
-      Object.fromEntries(
-        await Promise.all(
-          cenas().map(async (c, i) => [`${nome}-${String(i + 1).padStart(2, '0')}.png`, await fotoDe(c, d.projeto, 'png', 1.5)] as const),
-        ),
-      ),
-      { level: 0 },
-    );
-  const teclaLista = (e: KeyboardEvent, id: string) => {
-    const v = d.doc()!.slides;
-    const i = v.findIndex((s) => s.id === id);
-    if (e.key === 'Delete' || e.key === 'Backspace') tira(id);
-    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      const k = i + (e.key === 'ArrowDown' ? 1 : -1);
-      if (e.altKey) move(id, k);
-      else if (v[k]) {
-        vaiPara(v[k].id);
-        ((e.currentTarget as HTMLElement).parentElement!.children[k] as HTMLElement)?.focus();
-      }
-    } else return;
-    e.preventDefault();
-  };
+  const menu = (): ItemMenu[] =>
+    e().sel.length
+      ? [
+          { nome: 'Recortar', atalho: 'Ctrl+X', faz: () => document.execCommand('cut') },
+          { nome: 'Copiar', icone: 'frente', atalho: 'Ctrl+C', faz: () => document.execCommand('copy') },
+          { nome: 'Duplicar', atalho: 'Ctrl+D', faz: () => muda('edit.duplicate') },
+          { nome: 'Ordem', titulo: true, faz: () => {} },
+          { nome: 'Trazer para a frente', icone: 'frente', faz: () => muda('arrange.bringToFront') },
+          { nome: 'Levar para trás', icone: 'tras', faz: () => muda('arrange.sendToBack') },
+          e().sel.length > 1 && { nome: 'Agrupar', atalho: 'Ctrl+G', faz: () => muda('arrange.group') },
+          e().sel.length === 1 && e().cara?.fundo && ['grupo', 'diagrama'].includes(e().formas.find((x) => x.id === e().sel[0])?.tipo ?? '')
+            ? { nome: 'Desagrupar', atalho: 'Ctrl+Shift+G', faz: () => muda('arrange.ungroup') }
+            : null,
+          { nome: 'Apagar', icone: 'lixo', quente: true, atalho: 'Delete', faz: () => muda('edit.delete') },
+        ]
+      : [
+          { nome: 'Colar', atalho: 'Ctrl+V', faz: () => muda('edit.paste') },
+          { nome: 'Selecionar tudo', atalho: 'Ctrl+A', faz: () => muda('edit.selectAll') },
+          { nome: 'Novo slide', icone: 'mais', faz: () => muda('slide.new') },
+        ];
+  const alinha = (edge: string) => () => muda('arrange.align', { edge });
   return (
-    <Show
-      when={cena()}
-      fallback={
-        <div class="espera" role="status">
-          {d.espera()}
-        </div>
-      }
-    >
-      {(c) => (
-        <section class="editor-v">
-          <Barra
-            d={d}
-            exporta={[
-              { nome: 'PowerPoint', faz: () => void exporta(`${nome}.pptx`, pptx, p.caminho) },
-              { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, () => pdfDeCenas(cenas(), d.projeto), p.caminho) },
-              {
-                nome: 'Este slide em PNG',
-                faz: () => void exporta(`${nome}-${n() + 1}.png`, () => fotoDe(c(), d.projeto, 'png', 1.5), p.caminho),
-              },
-              { nome: 'Todos em PNG', faz: () => void exporta(`${nome}.zip`, fotos, p.caminho) },
-            ]}
-          >
-            <BotaoIcone n="texto" nome="Texto" onClick={() => poe(novoItem('texto', c()))} />
-            <Escolhe n="imagem" nome="Imagem" aceita="image/*" projeto={d.projeto} escolheu={(v) => void imagens(v)} />
-            <BotaoIcone n="forma" nome="Retângulo" onClick={() => poe(novoItem('retangulo', c()))} />
-            <BotaoIcone n="circulo" nome="Círculo" onClick={() => poe(novoItem('elipse', c()))} />
-            <BotaoIcone n="linha" nome="Linha" onClick={() => poe(novoItem('linha', c()))} />
-            <Botao compacto onClick={() => apresenta(true)}>
-              <Icone n="roda" t={14} />
-              Apresentar
-            </Botao>
-          </Barra>
-          <div class="editor-meio">
-            <div class="fita-slides">
-              <div class="fita-lista" role="listbox" aria-label="Slides">
-                <Index each={d.doc()!.slides}>
-                  {(s, i) => (
-                    <div
-                      class="fita-slide"
-                      role="option"
-                      tabindex={i === n() ? 0 : -1}
-                      aria-selected={i === n()}
-                      aria-label={`Slide ${i + 1}`}
-                      draggable="true"
-                      onClick={() => vaiPara(s().id)}
-                      onKeyDown={(e) => teclaLista(e, s().id)}
-                      onDragStart={() => {
-                        arrasta = s().id;
-                      }}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={() => move(arrasta, i)}
+    <Show when={o.e()} fallback={<Abrindo caminho={p.caminho} erro={o.falhou()} deNovo={() => void o.abre()} />}>
+      <section class="editor-v sl" classList={{ estreito: estreito() }} ref={mede}>
+        <Cabeca
+          o={o}
+          exporta={[
+            { nome: 'PDF', faz: () => void o.exporta('pdf') },
+            { nome: 'PDF com anotações', faz: () => void o.exporta('pdf', { layout: 'notes' }) },
+            { nome: 'Este slide em PNG', faz: () => void o.exporta('png', { slide: e().agora, scale: 2 }) },
+            { nome: 'Este slide em JPEG', faz: () => void o.exporta('jpg', { slide: e().agora, scale: 2 }) },
+            { nome: 'GIF animado', faz: () => void o.exporta('gif') },
+            { nome: 'Cópia em PowerPoint', faz: () => void o.exporta('pptx') },
+          ]}
+          mais={() => [
+            { nome: 'Apresentação', titulo: true, faz: () => {} },
+            { nome: 'Anotações', icone: 'texto', certo: notas(), faz: () => poeNotas(!notas()) },
+          ]}
+        >
+          <BotaoIcone n="ajustes" nome="Ajustes" aria-pressed={painel()} onClick={() => poePainel(!painel())} />
+          <BotaoIcone n="roda" nome="Apresentar" disabled={!e().slides.length} onClick={() => poeMostra(e().agora)} />
+        </Cabeca>
+        <Show when={e().faltam.length}>
+          <p class="sl-falta" role="status">
+            Sem estas letras no computador, o texto usa outra parecida: {e().faltam.slice(0, 4).join(', ')}
+          </p>
+        </Show>
+        <div class="sl-area">
+          <Tiras o={o} />
+          <div class="sl-miolo">
+            <Folha o={o} zoom={zoom()} poeZoom={poeZoom} poeEscala={poeEscala} menu={menu} />
+            <Show when={notas()}>
+              <textarea
+                class="sl-notas"
+                aria-label="Anotações do apresentador"
+                placeholder="Anotações"
+                value={e().anotacoes}
+                onChange={(ev) => void o.manda('slide.notes', { text: ev.currentTarget.value })}
+              />
+            </Show>
+            <Pilula nome="Pôr no slide" caminho={p.caminho} curta={menorQue(560)}>
+              <Show
+                when={comTexto()}
+                fallback={
+                  <>
+                    <button
+                      type="button"
+                      class="pil"
+                      title="Texto"
+                      aria-label="Texto"
+                      aria-pressed={e().ferramenta === 'texto'}
+                      onClick={() => ferramenta(e().ferramenta === 'texto' ? '' : 'texto')}
                     >
-                      <span class="num">{i + 1}</span>
-                      <Mini cena={cenaDe(d.doc()!, s())} projeto={d.projeto} largura={132} />
+                      <Icone n="texto" t={17} />
+                    </button>
+                    <Gaveta nome="Forma" classe="pil" icone={<Icone n="forma" t={17} />}>
+                      {(fecha) => (
+                        <>
+                          <h3>Linhas</h3>
+                          <div class="sl-galeria">
+                            <For each={LINHAS}>
+                              {([id, nome, d]) => (
+                                <button type="button" title={nome} aria-label={nome} onClick={() => (fecha(), ferramenta(id))}>
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d={d} fill="none" />
+                                  </svg>
+                                </button>
+                              )}
+                            </For>
+                          </div>
+                          <For each={FORMAS}>
+                            {([grupo, v]) => (
+                              <>
+                                <h3>{grupo}</h3>
+                                <div class="sl-galeria">
+                                  <For each={v}>
+                                    {([id, nome]) => (
+                                      <button type="button" title={nome} aria-label={nome} onClick={() => (fecha(), ferramenta(id))}>
+                                        <svg viewBox="-2 -4 24 24" aria-hidden="true">
+                                          <path d={galeria()?.formas[id]} />
+                                        </svg>
+                                      </button>
+                                    )}
+                                  </For>
+                                </div>
+                              </>
+                            )}
+                          </For>
+                          <h3>Ícones</h3>
+                          <div class="sl-galeria">
+                            <For each={galeria()?.icones}>
+                              {(i) => (
+                                <button type="button" aria-label={i.nome} onClick={() => (fecha(), muda('insert.icon', { name: i.nome }))}>
+                                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d={i.d} fill="none" />
+                                  </svg>
+                                </button>
+                              )}
+                            </For>
+                          </div>
+                        </>
+                      )}
+                    </Gaveta>
+                    <button type="button" class="pil" title="Imagem" aria-label="Imagem" onClick={() => void imagem()}>
+                      <Icone n="imagem" t={17} />
+                    </button>
+                    <Gaveta nome="Tabela" classe="pil" icone={<Icone n="tabela" t={17} />}>
+                      {(fecha) => <TamanhoTabela escolhe={(rows, cols) => (fecha(), muda('insert.table', { rows, cols }))} />}
+                    </Gaveta>
+                    <Menu
+                      nome="Gráfico ou diagrama"
+                      classe="pil"
+                      itens={[
+                        { nome: 'Gráfico', titulo: true, faz: () => {} },
+                        ...GRAFICOS.map(([type, nome]) => ({
+                          nome,
+                          faz: () =>
+                            muda('insert.chart', {
+                              type,
+                              title: nome,
+                              categories: ['Jan', 'Fev', 'Mar', 'Abr'],
+                              series: [{ name: 'Série 1', values: [4, 6, 5, 8] }],
+                            }),
+                        })),
+                        { nome: 'Diagrama', titulo: true, faz: () => {} },
+                        ...DIAGRAMAS.map(([kind, nome]) => ({
+                          nome,
+                          faz: () => muda('insert.smartArt', { kind, items: ['Primeiro', 'Segundo', 'Terceiro'] }),
+                        })),
+                      ]}
+                    >
+                      <Icone n="grafico" t={17} />
+                      <Seta />
+                    </Menu>
+                  </>
+                }
+              >
+                <Gaveta
+                  nome="Letra"
+                  classe="pil"
+                  icone={
+                    <>
+                      <span class="sl-cor" style={{ 'border-color': e().corTexto ?? 'currentColor' }}>
+                        A
+                      </span>
+                      <Seta />
+                    </>
+                  }
+                >
+                  {() => (
+                    <div class="pil-letra">
+                      <div class="par-letra">
+                        <input
+                          class="campo sl-fonte"
+                          list="sl-fontes"
+                          aria-label="Letra"
+                          value={f().font}
+                          onChange={(ev) => ev.currentTarget.value.trim() && muda('format.font', { family: ev.currentTarget.value.trim() })}
+                        />
+                        <datalist id="sl-fontes">
+                          <For each={fontes()}>{(n) => <option value={n} />}</For>
+                        </datalist>
+                        <input
+                          class="campo sl-tam num"
+                          list="sl-tamanhos"
+                          aria-label="Tamanho da letra"
+                          value={f().size ?? ''}
+                          onChange={(ev) => {
+                            const n = +ev.currentTarget.value.replace(',', '.');
+                            if (n > 0) muda('format.size', { size: Math.min(n, 1000) });
+                          }}
+                        />
+                        <datalist id="sl-tamanhos">
+                          <For each={TAMANHOS}>{(n) => <option value={n} />}</For>
+                        </datalist>
+                      </div>
+                      <CorDoTema
+                        o={o}
+                        nome="Letra"
+                        valor={e().corTexto ?? undefined}
+                        muda={(color) => color && o.desliza('letra', [{ comando: 'format.color', params: { color } }])}
+                      />
                     </div>
                   )}
-                </Index>
-              </div>
-              <Menu
-                nome="Novo slide"
-                classe="leve"
-                itens={[
-                  ...JEITOS.map(([j, t]) => ({ nome: t, faz: () => novo(novoSlide(j)) })),
-                  {
-                    nome: 'Copiar este',
-                    faz: () => novo({ ...slide()!, id: novoId(), itens: slide()!.itens.map((i) => ({ ...i, id: novoId() })) }),
-                  },
-                ]}
-              >
-                <Icone n="mais" />
-                Slide
-              </Menu>
-            </div>
-            <div class="slide-meio">
-              <Palco
-                nome={`Slide ${n() + 1}`}
-                cena={c()}
-                sel={sel()}
-                escolhe={escolhe}
-                muda={muda}
-                solta={(v, x, y) =>
-                  void imagens(
-                    v.map((i) => i.caminho),
-                    x,
-                    y,
-                  )
-                }
-              />
-              <textarea
-                class="notas-ed"
-                rows="2"
-                aria-label="Notas"
-                placeholder="Notas"
-                value={slide()!.notas ?? ''}
-                onInput={(e) => {
-                  const notas = e.currentTarget.value;
-                  naPagina((s) => ({ ...s, notas }), 'notas');
-                }}
-              />
-            </div>
-            <div class="lado-ed">
-              <Lateral
-                cena={c()}
-                sel={sel()}
-                muda={muda}
-                escolhe={escolhe}
-                vazio={
-                  <Grupo nome="Slide">
-                    <Cor nome="Fundo" valor={c().fundo} muda={(fundo) => naPagina((s) => ({ ...s, fundo }), 'fundo')} />
-                    <Botao
-                      compacto
-                      onClick={() => d.muda((x) => ({ ...x, fundo: c().fundo, slides: x.slides.map(({ fundo: _, ...s }) => s) }))}
-                    >
-                      Usar em todos
-                    </Botao>
-                    <Botao compacto disabled={d.doc()!.slides.length < 2} onClick={() => tira(slide()!.id)}>
-                      Apagar slide
-                    </Botao>
-                  </Grupo>
-                }
-              />
-            </div>
+                </Gaveta>
+                <button
+                  type="button"
+                  class="icone-btn sl-n"
+                  aria-label="Negrito"
+                  title="Negrito (Ctrl+B)"
+                  aria-pressed={f().bold}
+                  onClick={() => muda('format.bold')}
+                >
+                  N
+                </button>
+                <button
+                  type="button"
+                  class="icone-btn sl-i"
+                  aria-label="Itálico"
+                  title="Itálico (Ctrl+I)"
+                  aria-pressed={f().italic}
+                  onClick={() => muda('format.italic')}
+                >
+                  I
+                </button>
+                <button
+                  type="button"
+                  class="icone-btn sl-s"
+                  aria-label="Sublinhado"
+                  title="Sublinhado (Ctrl+U)"
+                  aria-pressed={f().underline}
+                  onClick={() => muda('format.underline')}
+                >
+                  S
+                </button>
+                <Menu
+                  nome="Parágrafo"
+                  classe="pil"
+                  itens={[
+                    { nome: 'Marcadores', icone: 'lista', certo: f().bullets, faz: () => muda('format.bullets') },
+                    { nome: 'Numeração', icone: 'numeros', certo: f().numbering, faz: () => muda('format.numbering') },
+                    { nome: 'Alinhar', titulo: true, faz: () => {} },
+                    ...(
+                      [
+                        ['left', 'À esquerda', ['l', 'left', null], 'alinha'],
+                        ['center', 'No centro', ['ctr', 'center'], 'alinhaMeio'],
+                        ['right', 'À direita', ['r', 'right'], 'alinhaFim'],
+                        ['justify', 'Justificado', ['just', 'justify'], 'alinhaTudo'],
+                      ] as const
+                    ).map(([align, nome, x, icone]) => ({
+                      nome,
+                      icone,
+                      certo: (x as readonly (string | null)[]).includes(f().align),
+                      faz: () => muda('format.align', { align }),
+                    })),
+                  ]}
+                >
+                  <Icone n="lista" t={17} />
+                  <Seta />
+                </Menu>
+              </Show>
+              <Show when={e().sel.length && !e().texto}>
+                <Menu
+                  nome="Alinhar e distribuir"
+                  classe="pil"
+                  itens={[
+                    { nome: e().sel.length > 1 ? 'Alinhar entre si' : 'Alinhar no slide', titulo: true, faz: () => {} },
+                    { nome: 'Esquerda', faz: alinha('left') },
+                    { nome: 'Centro', faz: alinha('center') },
+                    { nome: 'Direita', faz: alinha('right') },
+                    { nome: 'Alto', faz: alinha('top') },
+                    { nome: 'Meio', faz: alinha('middle') },
+                    { nome: 'Base', faz: alinha('bottom') },
+                    e().sel.length > 2 && {
+                      nome: 'Espaços iguais na horizontal',
+                      faz: () => muda('arrange.distribute', { dir: 'horizontal' }),
+                    },
+                    e().sel.length > 2 && {
+                      nome: 'Espaços iguais na vertical',
+                      faz: () => muda('arrange.distribute', { dir: 'vertical' }),
+                    },
+                  ]}
+                >
+                  <Icone n="centroX" t={17} />
+                  <Seta />
+                </Menu>
+              </Show>
+            </Pilula>
+            <Show when={!menorQue(860)}>
+              <span class="canto num">
+                {e().agora + 1} de {e().slides.length}
+              </span>
+              <Zoom escala={escala()} fixo={zoom()} poe={poeZoom} cheio={4 / 3} caber="Caber na tela" />
+            </Show>
           </div>
-          <Show when={mostra()}>
-            <Apresenta deck={d.doc()!} de={n()} projeto={d.projeto} fecha={() => apresenta(false)} />
+          <Show when={painel()}>
+            <Painel o={o} />
           </Show>
-        </section>
-      )}
+        </div>
+        <Show when={mostra() !== null}>
+          <Portal>
+            <Mostra
+              o={o}
+              de={mostra()!}
+              fecha={(n) => {
+                poeMostra(null);
+                void o.manda('slide.go', { index: n }).then(volta);
+              }}
+            />
+          </Portal>
+        </Show>
+      </section>
     </Show>
   );
 }

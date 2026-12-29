@@ -67,6 +67,13 @@ fn limpa_chaves(c: &mut Command) {
     }
 }
 
+/// O programa do agente, sem janela e sem as chaves que cobrariam por uso.
+pub fn programa(a: Agente) -> Result<Command, String> {
+    let mut c = Command::new(achar(a).ok_or_else(|| format!("Instale o {} nesta maquina", a.nome()))?);
+    limpa_chaves(&mut c);
+    sem_janela(&mut c);
+    Ok(c)
+}
 fn capitaliza_plano(s: &str) -> Option<String> {
     let limpo = s.trim();
     if limpo.is_empty() {

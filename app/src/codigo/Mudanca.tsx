@@ -1,9 +1,9 @@
 // Dois lados de um arquivo: o que o agente propoe, o que mudou no disco, ou uma versao antiga. Conflito tambem se resolve aqui.
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { abreArquivo, fechaAba, type Aba } from '../abas';
-import { falha, loja, mexida, recarregaGit, responde, tenta, vivo } from '../loja';
+import { aqui, falha, mexida, recarregaGit, responde, tenta, vivo } from '../loja';
 import { pj, type MudancaAgente } from '../ponte';
-import { Botao, Escolha } from '../partes';
+import { Botao, BotaoIcone } from '../partes';
 import { aplica, semCr } from './diferenca';
 import { citavel } from './citar';
 import { monaco, OPCOES } from './monaco';
@@ -62,7 +62,7 @@ export default function Mudanca(p: { aba: Aba }) {
           if (!x) return poeNao('Você já decidiu esta mudança.');
           const m = x.e.mudancas![0];
           try {
-            antes = (await pj(loja.projeto, 'ler', { caminho: c })).texto ?? '';
+            antes = (await pj(aqui(), 'ler', { caminho: c })).texto ?? '';
           } catch {
             antes = '';
           }
@@ -72,11 +72,11 @@ export default function Mudanca(p: { aba: Aba }) {
             depois = m.trocas.length ? m.trocas.map((t) => t[1]).join('\n\n') : (m.remendo ?? '');
           }
         } else if (emConflito()) {
-          const [, meu] = await pj(loja.projeto, 'conflito', { caminho: c });
+          const [, meu] = await pj(aqui(), 'conflito', { caminho: c });
           antes = meu;
-          depois = (await pj(loja.projeto, 'ler', { caminho: c })).texto;
+          depois = (await pj(aqui(), 'ler', { caminho: c })).texto;
           poeFaltam(blocos(depois ?? ''));
-        } else ({ antes, depois } = await pj(loja.projeto, 'lados', { caminho: c, de: p.aba.de ?? null, lado: p.aba.lado ?? 'mudou' }));
+        } else ({ antes, depois } = await pj(aqui(), 'lados', { caminho: c, de: p.aba.de ?? null, lado: p.aba.lado ?? 'mudou' }));
       } catch (e) {
         return falha(e);
       }
@@ -121,7 +121,7 @@ export default function Mudanca(p: { aba: Aba }) {
     on(
       mexida,
       (m) => {
-        if (m.projeto === loja.projeto && !p.aba.permissao && !emConflito()) void le();
+        if (m.projeto === aqui() && !p.aba.permissao && !emConflito()) void le();
       },
       { defer: true },
     ),
@@ -136,9 +136,8 @@ export default function Mudanca(p: { aba: Aba }) {
   };
   const resolve = async () => {
     const c = p.aba.caminho!;
-    if ((await tenta(pj(loja.projeto, 'gravar', { caminho: c, texto: ed.getModel()!.modified.getValue(), antes: null }))) === undefined)
-      return;
-    await tenta(pj(loja.projeto, 'escolher', { caminhos: [c] }));
+    if ((await tenta(pj(aqui(), 'gravar', { caminho: c, texto: ed.getModel()!.modified.getValue(), antes: null }))) === undefined) return;
+    await tenta(pj(aqui(), 'escolher', { caminhos: [c] }));
     await recarregaGit();
     fechaAba(p.aba.id);
   };
@@ -155,16 +154,11 @@ export default function Mudanca(p: { aba: Aba }) {
         <div class="barra-ed">
           <span class="mono cheio">{p.aba.caminho}</span>
           <span class="folga" />
-          <Escolha
-            nome="Como mostrar"
-            opcoes={
-              [
-                ['lado', 'Lado a lado'],
-                ['junto', 'Junto'],
-              ] as const
-            }
-            valor={jeito()}
-            muda={poeJeito}
+          <BotaoIcone
+            n="encosta"
+            nome="Lado a lado"
+            aria-pressed={jeito() === 'lado'}
+            onClick={() => poeJeito(jeito() === 'lado' ? 'junto' : 'lado')}
           />
           <Show when={!p.aba.permissao && !emConflito()}>
             <Botao compacto onClick={() => abreArquivo(p.aba.caminho!)}>

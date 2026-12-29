@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { contaAtiva, contaLimitada, loja, recarrega, rotuloConta, rotuloCurtoConta, sincronizarContas, tenta } from './loja';
 import { AGENTES, INSTALAR_AGENTE, NOME_AGENTE, nucleo, type Agente, type Conta } from './ponte';
-import { Botao, horaCurta, IconeAgente, Interruptor, Menu } from './partes';
+import { Botao, BotaoIcone, horaCurta, Icone, IconeAgente, Interruptor, Menu } from './partes';
 import { Janelas } from './UsoPopover';
 
 /** Cada janela do plano com a sua barra: a de 5 horas, a da semana. */
@@ -99,9 +99,12 @@ export default function Contas() {
           <div>
             <h1>Contas</h1>
           </div>
-          <Botao compacto disabled={loja.sincronizando} onClick={() => void sincronizarContas()}>
-            {loja.sincronizando ? 'Atualizando' : 'Atualizar'}
-          </Botao>
+          <BotaoIcone
+            n="recarrega"
+            nome={loja.sincronizando ? 'Atualizando' : 'Atualizar'}
+            disabled={loja.sincronizando}
+            onClick={() => void sincronizarContas()}
+          />
         </div>
 
         <div class="painel linhas">
@@ -119,7 +122,7 @@ export default function Contas() {
           <For each={AGENTES}>
             {(a) => {
               const lista = createMemo(() => loja.estado.contas.filter((c) => c.agente === a));
-              const extras = createMemo(() => lista().filter((c) => !c.padrao).length);
+              const quantas = createMemo(() => lista().filter((c) => !c.padrao || c.conectada).length);
               const ativa = createMemo(() => contaAtiva(a));
               const instalado = () => loja.estado.tem[a];
               const aberto = () => !!abertos()[a];
@@ -131,25 +134,12 @@ export default function Contas() {
                     <button type="button" class="provedor-abre" aria-expanded={aberto()} onClick={() => alterna(a)}>
                       <IconeAgente agente={a} tamanho={18} />
                       <strong>{NOME_AGENTE[a]}</strong>
-                      <span class="contagem fraco" title="Contas adicionais">
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.8"
-                          stroke-linecap="round"
-                          stroke-linejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-                          <circle cx="9" cy="7" r="4" />
-                          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-                          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                        </svg>
-                        {extras()}
-                      </span>
+                      <Show when={quantas()}>
+                        <span class="contagem fraco" title={quantas() === 1 ? '1 conta' : `${quantas()} contas`}>
+                          <Icone n="pessoas" t={14} />
+                          {quantas()}
+                        </span>
+                      </Show>
                       <span class="provedor-ativa cheio" classList={{ fraco: !instalado() || !ativa()?.conectada }}>
                         {!instalado() ? 'Não instalado' : ativa()?.conectada ? rotuloCurtoConta(ativa()) : 'Padrão do sistema'}
                       </span>
@@ -164,17 +154,7 @@ export default function Contas() {
                         disabled={!instalado() || !!ocupado()}
                         onClick={() => void adicionar(a)}
                       >
-                        <svg
-                          width="16"
-                          height="16"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          stroke-width="1.8"
-                          stroke-linecap="round"
-                        >
-                          <path d="M12 5v14M5 12h14" />
-                        </svg>
+                        <Icone n="mais" t={16} />
                       </button>
                       <button
                         type="button"

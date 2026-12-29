@@ -14,9 +14,10 @@ import {
   type Thread,
   type Versao,
 } from './ponte';
-import { paleta, PRONTOS } from '../../tema/nucleo.js';
+import { PRONTOS } from '../../tema/nucleo.js';
 import { trechos } from './codigo/diferenca';
 import { tipoMime } from './abrir';
+import { caminhosGravados, oficina, oficinaPinta } from './previa/oficina';
 
 const agora = Math.floor(Date.now() / 1000),
   conta = (id: string, agente: Conta['agente'], email: string | null, usado: number | null, o: Partial<Conta> = {}): Conta => ({
@@ -104,7 +105,7 @@ const arquivos: Record<string, string> = {
   'dados/pedidos.csv':
     'mes,regiao,pedidos,frete\nago,Sudeste,812,15230.50\nago,Sul,340,7120.00\nset,Sudeste,901,16880.10\nset,Sul,372,7704.90\nout,Sudeste,1043,18950.00\nout,Sul,418,8610.30\nnov,Sudeste,1310,22400.75\nnov,Sul,520,10220.00\n',
   'dados/custos.csv':
-    'item,quantidade,valor,total\nCaixa pequena,1200,1.35,=B2*C2\nCaixa grande,430,2.80,=B3*C3\nFita,90,6.10,=B4*C4\nTotal,=SUM(B2:B4),,=SUM(D2:D4)\n',
+    'item,quantidade,valor,total\nCaixa pequena,1200,1.35,=B2*C2\nCaixa grande,430,2.80,=B3*C3\nFita,90,6.10,=B4*C4\nTotal,=SOMA(B2:B4),,=SOMA(D2:D4)\n',
   'atendimento.csv':
     'id,nome,assunto,mensagem\n101,Marina,Cobraram frete com 199 reais,"Oi! Meu pedido deu R$ 199,00 e cobrou frete. Não era grátis a partir desse valor?"\n102,Rafael,Prazo para o Norte,Quantos dias demora para chegar em Belém?\n103,Lúcia,Trocar endereço,Mudei de casa e o pedido já saiu. Dá para trocar?\n',
   '.concat/painel.json': JSON.stringify({
@@ -116,99 +117,8 @@ const arquivos: Record<string, string> = {
     ],
   }),
 };
-// As amostras usam as cores do Índigo, o tema de fábrica.
-const K: Record<string, string> = { ...(paleta(PRONTOS[0]) as unknown as Record<string, string>), cor: PRONTOS[0].cor, c2: PRONTOS[0].c2 };
-const T = (texto: string, x: number, y: number, w: number, h: number, tamanho: number, o: object = {}) => ({
-    tipo: 'texto',
-    texto,
-    x,
-    y,
-    w,
-    h,
-    tamanho,
-    cor: K.tx,
-    ...o,
-  }),
-  F = (forma: string, x: number, y: number, w: number, h: number, fundo: string, o: object = {}) => ({
-    tipo: 'forma',
-    forma,
-    x,
-    y,
-    w,
-    h,
-    fundo,
-    ...o,
-  });
-arquivos['midia/novidade.slides.json'] = JSON.stringify({
-  tipo: 'concat/slides',
-  w: 1280,
-  h: 720,
-  fundo: K.bg,
-  slides: [
-    {
-      itens: [
-        F('retangulo', 80, 232, 96, 12, K.cor),
-        T('Frete grátis de verdade', 80, 272, 1040, 104, 88, { peso: 700, entrelinha: 1.05 }),
-        T('O que muda na versão 2.4.1', 80, 392, 900, 42, 32, { cor: K.mu }),
-      ],
-      notas: 'Abrir com o caso do pedido de 199 reais.',
-    },
-    {
-      itens: [
-        T('O que muda', 80, 72, 1120, 64, 52, { peso: 700 }),
-        T('- Quem chega no limite não paga\n- Cupom entra antes da conta\n- Pedido cancelado não cobra', 80, 190, 1120, 260, 36, {
-          entrelinha: 1.6,
-        }),
-      ],
-    },
-    {
-      itens: [
-        T('+18%', 80, 180, 1120, 270, 240, { peso: 700, cor: K.c2, entrelinha: 1.05 }),
-        T('pedidos fechados no mês de teste', 80, 480, 1000, 48, 38),
-      ],
-    },
-  ],
-});
-arquivos['midia/post.imagem.json'] = JSON.stringify({
-  tipo: 'concat/imagem',
-  w: 1080,
-  h: 1080,
-  fundo: K.cd,
-  itens: [
-    F('elipse', 560, -160, 760, 760, K.cor, { nome: 'Bola' }),
-    F('elipse', 700, 640, 520, 520, K.c2, { nome: 'Bola laranja' }),
-    T('Frete grátis\na partir de\nR$ 199', 90, 360, 860, 400, 124, { peso: 700, entrelinha: 1.05 }),
-    F('retangulo', 90, 850, 330, 92, K.ac, { nome: 'Botão', raio: 8 }),
-    T('Comprar', 90, 850, 330, 92, 42, { peso: 700, cor: K.ao, alinha: 'center', vertical: 'meio' }),
-  ],
-});
-arquivos['midia/novidade.video.json'] = JSON.stringify({
-  tipo: 'concat/video',
-  w: 1920,
-  h: 1080,
-  fps: 30,
-  fundo: K.bg,
-  trilhas: [
-    {
-      clipes: [
-        {
-          de: 0.4,
-          dura: 3.6,
-          entra: 'sobe',
-          sai: 'aparece',
-          item: T('Frete grátis agora vale no limite', 160, 430, 1500, 230, 120, { peso: 700, entrelinha: 1.05 }),
-        },
-        { de: 4.2, dura: 3.8, entra: 'cresce', item: T('Compre a partir de R$ 199', 160, 480, 1600, 130, 110, { peso: 700 }) },
-      ],
-    },
-    {
-      clipes: [
-        { de: 0, dura: 4.1, entra: 'desliza', item: F('elipse', 1180, 200, 900, 900, K.cor) },
-        { de: 4.1, dura: 3.9, item: F('elipse', 1300, -200, 900, 900, K.c2) },
-      ],
-    },
-  ],
-});
+for (const c of caminhosGravados) arquivos[c] = '';
+arquivos['midia/novidade.video.json'] = '{}';
 const base: Record<string, string> = { ...arquivos, 'src/frete/cupom.ts': arquivos['src/frete/cupom.ts'].replace('Math.max(0, ', '(') };
 const estado: Estado = {
   projetos: [
@@ -275,6 +185,7 @@ const linhas: Record<string, Linha[]> = {
   ],
   torq: [
     { de: 'voce', texto: 'Corrige o frete grátis e prepara a versão.' },
+    { de: 'acao', nome: 'Write', texto: '.concat/specs/frete-gratis/tarefas.md' },
     { de: 'agente', texto: 'O Back-end achou a causa e espera o seu aceite. Depois dele os testes passam e a versão pode subir.' },
     {
       de: 'proposta',
@@ -375,7 +286,19 @@ let quadro: { colunas: Coluna[]; cartoes: Cartao[] };
     cartoes: [
       c('1', 'Ir no dentista', 'a'),
       c('2', 'Responder o fornecedor do frete', 'a', { prazo: d(0), hora: '18:00:00' }),
-      c('3', 'Fechar o relatório da semana', 'a', { prazo: d(1), hora: '09:00:00', estimativa: 60 }),
+      c('3', 'Fechar o relatório da semana', 'a', {
+        prazo: d(1),
+        hora: '09:00:00',
+        estimativa: 60,
+        projeto: 'p1',
+        nota: 'O modelo é o da semana passada.',
+        itens: [
+          { texto: 'Juntar os pedidos', feito: true },
+          { texto: 'Conferir os cancelados', feito: true },
+          { texto: 'Escrever o resumo', feito: false },
+        ],
+      }),
+      c('7', 'Renovar o domínio', 'a', { prazo: d(-2), etiquetas: ['casa'] }),
       c('4', 'Revisar a correção do frete', 'f', { prazo: d(0), thread: 't1' }),
       c('5', 'Publicar a 2.4.1', 'e', { prazo: d(0), etiquetas: ['versão'] }),
       c('6', 'Contar pedidos cobrados a mais', 'p', { thread: 't2' }),
@@ -388,7 +311,8 @@ const spec = (): Spec => ({
     '# Frete grátis no limite\n\nHoje quem compra exatamente o valor do limite paga frete.\n\n## 1. Cálculo\n- 1.1 Quando o total com desconto chega a R$ 199, o sistema deve cobrar frete zero.\n- 1.2 Quando o total fica abaixo de R$ 199, o sistema deve cobrar a tabela da região.\n\n## 2. Exceções\n- 2.1 Quando o pedido é cancelado, o sistema deve cobrar frete zero.\n- 2.2 Quando não há faixa para a região, o sistema deve avisar e não fechar o pedido.\n',
   desenho:
     '## O que muda\n\nA conta usa o total com desconto, não o subtotal.\n\n- `frete.ts`: compara o total com o limite\n- `cupom.ts`: desconto nunca passa do subtotal\n\n## Como testar\n\nUm teste por critério, com o número dele no nome.\n',
-  tarefasMd: 'x',
+  tarefasMd:
+    '# Tarefas\n\n- [x] Usar o total com desconto na conta\n- [ ] Limitar o cupom ao valor do pedido\n- [ ] Testar os quatro critérios\n',
   criterios: [
     { id: '1.1', quando: 'o total com desconto chega a R$ 199', deve: 'cobrar frete zero' },
     { id: '1.2', quando: 'o total fica abaixo de R$ 199', deve: 'cobrar a tabela da região' },
@@ -441,6 +365,12 @@ const spec = (): Spec => ({
   problemas: [],
   estado: { titulo: 'Frete grátis no limite', modo: 'direto', thread: 'torq' },
 });
+for (const [n, x] of [
+  ['requisitos', spec().requisitos],
+  ['desenho', spec().desenho],
+  ['tarefas', spec().tarefasMd],
+])
+  arquivos[`.concat/specs/frete-gratis/${n}.md`] = x ?? '';
 const passou = (n: string) => ({ name: n, status: 'COMPLETED', conclusion: 'SUCCESS' }),
   pr = (number: number, title: string, headRefName: string, o: Partial<PedidoGh> = {}): PedidoGh => ({
     number,
@@ -497,11 +427,12 @@ export const urlDe = (c: string) => {
   return URL.createObjectURL(new Blob([b], { type: t }));
 };
 const mexeu = (c: string, git = false) => emite('arquivos', { projeto: 'p1', caminhos: [c], git });
+let telaFalsa = [1280, 800];
 const TELA_FALSA = async () => {
-  const c = new OffscreenCanvas(1280, 800),
+  const c = new OffscreenCanvas(telaFalsa[0], telaFalsa[1]),
     g = c.getContext('2d')!;
   g.fillStyle = 'white';
-  g.fillRect(0, 0, 1280, 800);
+  g.fillRect(0, 0, telaFalsa[0], telaFalsa[1]);
   g.fillStyle = 'black';
   g.font = '600 44px sans-serif';
   g.fillText('Finalizar compra', 90, 130);
@@ -516,6 +447,307 @@ const TELA_FALSA = async () => {
   return (await c.convertToBlob({ type: 'image/jpeg' })).arrayBuffer();
 };
 
+// Um filme de mentira para a previa, no formato que o motor (nucleo/filme) devolve: quatro cenas, um titulo, legendas e musica.
+type Peca = import('./editores/video/filme').Clipe;
+const CENAS = ['Vitrine', 'Carrinho', 'Entrega', 'Assinatura'];
+const peca = (id: number, tipo: Peca['tipo'], nome: string, midia: number, de: number, dura: number): Peca => ({
+  id,
+  midia,
+  nome,
+  tipo,
+  de,
+  dura,
+  ini: 0,
+  vel: 1,
+  volta: false,
+  liga: null,
+  grupo: null,
+  some: false,
+  ganho: 0,
+  volume: tipo === 'som' ? 0 : null,
+  fx: [],
+  chaves: [],
+});
+const trilhaDe = (id: number, clipes: Peca[]) => ({
+  id,
+  nome: '',
+  trava: false,
+  some: false,
+  mudo: false,
+  solo: false,
+  volume: 0,
+  clipes,
+  trocas: [] as object[],
+});
+const filme = {
+  w: 1080,
+  h: 1920,
+  fps: 30,
+  dura: 360,
+  sujo: false,
+  desfaz: false,
+  refaz: false,
+  versao: 1,
+  video: [
+    trilhaDe(
+      1,
+      CENAS.map((n, i) => peca(10 + i, i === 3 ? 'foto' : 'video', n, 100 + i, i * 90, 90)),
+    ),
+    trilhaDe(2, [peca(20, 'texto', 'Frete grátis agora', 0, 12, 110), peca(21, 'texto', 'Chega amanhã', 0, 190, 90)]),
+  ],
+  audio: [trilhaDe(3, [peca(30, 'som', 'trilha.mp3', 104, 0, 360)])],
+  legendas: [
+    {
+      id: 5,
+      nome: 'Legendas',
+      some: false,
+      estilo: { size: 54, color: [255, 255, 255], background: true, ['outline']: 0, anchor: 'bottom', margin: 0.08 },
+      falas: ['O frete ficou grátis', 'para compras a partir de R$ 199', 'e o pedido chega amanhã'].map((texto, i) => ({
+        id: 50 + i,
+        de: 20 + i * 100,
+        dura: 80,
+        texto,
+      })),
+    },
+  ],
+  marcas: [{ id: 60, de: 180, nome: '' }],
+  midia: [...CENAS, 'trilha.mp3'].map((nome, i) => ({
+    id: 100 + i,
+    nome,
+    tipo: i === 4 ? 'som' : i === 3 ? 'foto' : 'video',
+    segundos: i === 4 ? 48 : 8,
+    falta: false,
+    w: 1080,
+    h: 1920,
+    som: false,
+    caminho: `midia/${nome}`,
+  })),
+  trabalhos: [],
+};
+filme.video[0].trocas.push({ id: 40, efeito: 'cross_dissolve', de: 81, dura: 18, a: 10, b: 11 });
+const cena = (g: OffscreenCanvasRenderingContext2D, i: number, w: number, h: number) => {
+  const c = g.createLinearGradient(0, 0, w, h);
+  c.addColorStop(0, ['steelblue', 'darkslateblue', 'sienna', 'darkolivegreen'][i % 4]);
+  c.addColorStop(1, ['midnightblue', 'indigo', 'maroon', 'darkgreen'][i % 4]);
+  g.fillStyle = c;
+  g.fillRect(0, 0, w, h);
+  g.fillStyle = ['gold', 'salmon', 'wheat', 'khaki'][i % 4];
+  g.beginPath();
+  g.arc(w * (0.3 + 0.13 * i), h * 0.42, w * 0.24, 0, 7);
+  g.fill();
+};
+const quadroFalso = (q: number, escala: number) => {
+  const w = Math.round(filme.w * escala),
+    h = Math.round(filme.h * escala),
+    g = new OffscreenCanvas(w, h).getContext('2d')!;
+  cena(g, Math.min(3, Math.floor(q / 90)), w, h);
+  const t = filme.video[1].clipes.find((c) => q >= c.de && q < c.de + c.dura);
+  if (t) {
+    g.fillStyle = 'white';
+    g.textAlign = 'center';
+    g.font = `800 ${Math.round(w * 0.095)}px sans-serif`;
+    g.fillText(t.nome, w / 2, h * 0.27);
+  }
+  const r = new Uint8Array(16 + w * h * 4);
+  new Uint32Array(r.buffer, 0, 4).set([1, q, w, h]);
+  r.set(g.getImageData(0, 0, w, h).data, 16);
+  return r.buffer;
+};
+const ajusteFalso = (id: string, nome: string, valor: unknown, de = 0, ate = 100, un = '%') => ({
+  id,
+  nome,
+  grupo: null,
+  tipo:
+    typeof valor === 'boolean'
+      ? { t: 'liga' }
+      : Array.isArray(valor)
+        ? { t: 'ponto' }
+        : typeof valor === 'string'
+          ? { t: valor[0] === '#' ? 'cor' : 'texto' }
+          : { t: 'numero', de, ate, un, casas: 1 },
+  valor,
+  padrao: valor,
+  anima: typeof valor === 'number' || Array.isArray(valor),
+  chaves: [],
+});
+const naMesa = (p: Record<string, unknown>): unknown => {
+  const todos = [...filme.video, ...filme.audio].flatMap((t) => t.clipes);
+  const c = todos.find((x) => x.id === p.id);
+  const meio = [540, 960];
+  const fx = (n: number, id: string, params: object[]) => ({ n, id, nome: id, liga: true, fixo: true, mascaras: 0, params });
+  switch (p.faz) {
+    case 'clipe':
+      return {
+        ...c,
+        tom: true,
+        w: 1080,
+        h: 1920,
+        efeitos: [
+          ...(c?.tipo === 'som' ? [fx(0, 'volume', [ajusteFalso('level', 'Level', 0, -60, 15, 'dB')])] : []),
+          fx(1, 'motion', [
+            ajusteFalso('position', 'Position', meio),
+            ajusteFalso('scale', 'Scale', 100, 0, 1000),
+            ajusteFalso('rotation', 'Rotation', 0, -360, 360, '°'),
+            ajusteFalso('anchor', 'Anchor', meio),
+          ]),
+          fx(2, 'opacity', [
+            ajusteFalso('opacity', 'Opacity', 100),
+            { ...ajusteFalso('blend', 'Blend', 0), tipo: { t: 'escolha', opcoes: ['Normal'] } },
+          ]),
+          ...(c?.tipo === 'texto'
+            ? [
+                fx(3, 'graphic_text', [
+                  ajusteFalso('text', 'Text', c.nome),
+                  ajusteFalso('font', 'Font', 'Inter'),
+                  ajusteFalso('font_style', 'Style', 'Bold'),
+                  ajusteFalso('size', 'Size', 104, 1, 500, 'px'),
+                  { ...ajusteFalso('align', 'Align', 1), anima: false },
+                  ajusteFalso('fill_color', 'Fill', 'white'),
+                  ajusteFalso('tracking', 'Tracking', 0, -100, 1000, ''),
+                  ajusteFalso('leading', 'Leading', 0, -100, 500, ''),
+                  ajusteFalso('stroke', 'Stroke', false),
+                  ajusteFalso('background', 'Background', false),
+                  ajusteFalso('shadow', 'Shadow', false),
+                  ajusteFalso('position', 'Position', [540, 520]),
+                  ajusteFalso('scale', 'Scale', 100, 0, 1000),
+                  ajusteFalso('rotation', 'Rotation', 0, -360, 360, '°'),
+                ]),
+              ]
+            : []),
+        ],
+        ...(c?.tipo === 'texto'
+          ? {
+              camadas: [
+                {
+                  n: 0,
+                  fx: 3,
+                  nome: 'Texto',
+                  quad: [
+                    [90, 430],
+                    [990, 430],
+                    [990, 550],
+                    [90, 550],
+                  ],
+                },
+              ],
+            }
+          : {}),
+      };
+    case 'tira':
+      return Promise.all(
+        (p.segundos as number[]).map(async () => {
+          const g = new OffscreenCanvas(36, 64).getContext('2d')!;
+          cena(g, (p.midia as number) - 100, 36, 64);
+          const b = new Uint8Array(await (await g.canvas.convertToBlob({ type: 'image/jpeg' })).arrayBuffer());
+          return btoa(String.fromCharCode(...b));
+        }),
+      );
+    case 'onda':
+      return btoa(
+        String.fromCharCode(
+          ...Array.from({ length: 2400 }, (_, i) => Math.round(120 + 90 * Math.sin(i / 9) * Math.sin(i / 31) * Math.cos(i / 3))),
+        ),
+      );
+    case 'comando':
+      if (p.comando === 'fonts.list') return { ...filme, resposta: [{ family: 'Inter', styles: ['Regular', 'Bold'] }] };
+      return { ...filme, resposta: {} };
+    default:
+      return filme;
+  }
+};
+
+// Uma planilha de mentira para a previa: so o bastante para desenhar a tela. A de verdade e o motor em nucleo/planilha.
+const folhaAberta: Record<string, { q: string[][]; larguras: Record<number, number>; sujo: boolean; versao: number }> = {};
+const naPlanilha = (caminho: string, p: Record<string, unknown>): unknown => {
+  const f = (folhaAberta[caminho] ??= {
+    q: (arquivos[caminho] ?? '')
+      .trimEnd()
+      .split('\n')
+      .map((l) => [...l.matchAll(/(?:^|,)(?:"([^"]*)"|([^,]*))/g)].map((m) => m[1] ?? m[2])),
+    larguras: {},
+    sujo: false,
+    versao: 1,
+  });
+  const larga = (c: number) => (f.larguras[c] ??= Math.min(320, Math.max(72, ...f.q.map((l) => (l[c]?.length ?? 0) * 7 + 16)))),
+    esquerda = (c: number) => Array.from({ length: c }, (_, i) => larga(i)).reduce((a, b) => a + b, 0);
+  const cel = (x: string) => valor(+x.slice(1) - 1, x.charCodeAt(0) - 65);
+  const valor = (l: number, c: number): number => {
+    const t = f.q[l]?.[c] ?? '';
+    const soma = t.match(/^=SOMA\(([A-Z])(\d+):[A-Z](\d+)\)$/),
+      vezes = t.match(/^=([A-Z]\d+)\*([A-Z]\d+)$/);
+    if (soma) return f.q.slice(+soma[2] - 1, +soma[3]).reduce((n, _, i) => n + cel(`${soma[1]}${+soma[2] + i}`), 0);
+    return vezes ? cel(vezes[1]) * cel(vezes[2]) : +t || 0;
+  };
+  const estado = () => ({
+    folhas: [
+      {
+        nome: caminho
+          .split('/')
+          .at(-1)!
+          .replace(/\.\w+$/, ''),
+        cor: null,
+        oculta: false,
+      },
+    ],
+    atual: 0,
+    sujo: f.sujo,
+    desfaz: f.sujo,
+    refaz: false,
+    versao: f.versao,
+    soLe: false,
+    paleta: [...new Set(PRONTOS.map((x) => x.cor))],
+  });
+  switch (p.faz) {
+    case 'ver': {
+      const t = f.q.map((l, i) =>
+        l.map((x, c) => (x[0] === '=' ? valor(i, c).toLocaleString('pt-BR') : x.replace(/^(\d+)\.(\d+)$/, '$1,$2'))),
+      );
+      return {
+        versao: f.versao,
+        linhas: Array.from({ length: 80 }, (_, i) => [i, i * 21, 21]),
+        colunas: Array.from({ length: 26 }, (_, i) => [i, esquerda(i), larga(i)]),
+        alto: 80 * 21,
+        largo: esquerda(26),
+        nL: 80,
+        nC: 26,
+        usada: [f.q.length, f.q[0].length],
+        preso: { l: 0, c: 0, alto: 0, largo: 0 },
+        grade: true,
+        estilos: [null, { n: true }],
+        celulas: t.flatMap((l, i) => l.map((x, c) => [i, c, x, i ? 0 : 1, /^[\d.,]+$/.test(x) ? 1 : 0])),
+        juntas: [],
+        objetos: [],
+      };
+    }
+    case 'celula':
+      return {
+        texto: f.q[p.l as number]?.[p.c as number] ?? '',
+        nota: null,
+        elo: null,
+        opcoes: null,
+        formato: 'General',
+        junta: null,
+        estilo: { n: p.l === 0, i: false, s: false, t: false, z: 11, h: null, w: false, c: null, f: null },
+      };
+    case 'escreve':
+      while (f.q.length <= (p.l as number)) f.q.push([]);
+      f.q[p.l as number][p.c as number] = p.texto as string;
+      f.sujo = true;
+      f.versao++;
+      return estado();
+    case 'resumo':
+      return { cheias: 0, numeros: 0, soma: 0, media: null, min: 0, max: 0 };
+    case 'funcoes':
+      return ['SOMA', 'SOMASE', 'SOMASES', 'MÉDIA', 'SE', 'PROCV', 'CONT.SE', 'HOJE'];
+    case 'salvar':
+      f.sujo = false;
+      return estado();
+    case 'pula':
+      return [p.l, p.c];
+    default:
+      return p.faz === 'fechar' ? null : estado();
+  }
+};
 const noProjeto = (p: Record<string, unknown>): unknown => {
   const c = p.caminho as string;
   switch (p.faz) {
@@ -748,6 +980,21 @@ const noProjeto = (p: Record<string, unknown>): unknown => {
 export const atende = async (comando: string, a: Record<string, unknown>): Promise<unknown> => {
   const t = a.thread as string;
   switch (comando) {
+    case 'filme':
+      return copia(await naMesa(a.pedido as Record<string, unknown>));
+    case 'filme_quadro':
+      return quadroFalso(a.quadro as number, a.escala as number);
+    case 'oficina':
+      return copia(oficina(a.caminho as string, a.pedido as { faz: string }));
+    case 'oficina_pinta':
+      return oficinaPinta(a.caminho as string, a.pedido as Record<string, number>);
+    case 'filme_efeitos':
+      return [];
+    case 'filme_toca':
+    case 'filme_para':
+      return null;
+    case 'planilha':
+      return copia(naPlanilha(a.caminho as string, a.pedido as Record<string, unknown>));
     case 'projeto':
       return copia(noProjeto(a.pedido as Record<string, unknown>));
     case 'estado':
@@ -768,6 +1015,24 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
           parada: false,
         },
       ];
+    case 'conectores':
+      return [
+        { nome: 'github', onde: 'https://api.githubcopilot.com/mcp/', estado: 'pronto', motivo: '', da_conta: false },
+        { nome: 'claude.ai Gmail', onde: 'https://gmailmcp.googleapis.com/mcp/v1', estado: 'pronto', motivo: '', da_conta: true },
+        { nome: 'Notion', onde: 'https://mcp.notion.com/mcp', estado: 'entrar', motivo: '', da_conta: false },
+        { nome: 'estoque', onde: 'npx -y servidor-estoque', estado: 'falhou', motivo: 'O programa fechou sozinho', da_conta: false },
+      ];
+    case 'conector_por':
+    case 'conector_tirar':
+    case 'conector_entrar':
+      return null;
+    case 'buscar_conversas': {
+      const q = String(a.texto).toLowerCase();
+      return Object.entries(linhas).flatMap(([id, l]) => {
+        const f = l.find((x) => 'texto' in x && String(x.texto).toLowerCase().includes(q));
+        return f && 'texto' in f ? [{ thread: id, trecho: String(f.texto).slice(0, 140), quando: agora }] : [];
+      });
+    }
     case 'orca_ver':
       return [
         { nome: 'loja', pasta: '/projetos/loja', conversas: 12, tem: false },
@@ -783,10 +1048,51 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
         ['PowerShell', 'pwsh'],
         ['Git Bash', 'bash'],
       ];
+    case 'onde_nasce':
+      return '/casa/Projetos';
     case 'maquinas':
       return ['deploy@entregas.exemplo', 'homologacao', 'casa'];
     case 'pastas_da_maquina':
       return { aqui: (a.dir as string) || '/home', pastas: ['apps', 'site', 'dados'] };
+    case 'vps_ver':
+      return {
+        git: true,
+        agente: true,
+        login: a.maquina !== 'homologacao',
+        livre: 18432,
+        instalaGit: 'apt-get install -y git',
+        instalaAgente: 'curl -fsSL https://claude.ai/install.sh | bash',
+        entra: 'claude auth login',
+      };
+    case 'copia_ver':
+      return { ignorados: ['.env', '.env.local'], ramo: 'corrige-frete', comGit: true, salvou: true };
+    case 'copia_levar': {
+      const alvo = estado.threads.find((x) => x.id === a.thread)!;
+      alvo.copia = {
+        maquina: a.maquina as string | null,
+        pasta: '/home/runner/.concat/copias/t1',
+        ramo: a.maquina ? 'corrige-frete' : 'frete-gratis-nao-aplica',
+        doRamo: 'corrige-frete',
+      };
+      linha(alvo.id, { de: 'lugar', maquina: a.maquina as string | null, ramo: alvo.copia.ramo, foi: true });
+      emite('estado');
+      return null;
+    }
+    case 'copia_trazer': {
+      const alvo = estado.threads.find((x) => x.id === a.thread)!;
+      linha(alvo.id, { de: 'lugar', maquina: alvo.copia!.maquina, foi: false, arquivos: 3, commits: 1, conflitos: [] });
+      alvo.copia = null;
+      emite('estado');
+      return { arquivos: ['src/frete/frete.ts'], conflitos: [], commits: 1, ramo: null };
+    }
+    case 'rotina_ja':
+    case 'rotinas_buscar':
+      return null;
+    case 'trabalhando':
+      return [];
+    case 'mostrar':
+    case 'widget':
+      return null;
     case 'versao_do_app':
       return '0.1.0';
     case 'versao_nova': {
@@ -928,6 +1234,10 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
       quadro.cartoes = quadro.cartoes.map((c) => (c.id === (a.cartao as Cartao).id ? (a.cartao as Cartao) : c));
       emite('quadro');
       return null;
+    case 'quadro_repor':
+      quadro.cartoes.push(a.cartao as Cartao);
+      emite('quadro');
+      return null;
     case 'quadro_tirar':
       quadro.cartoes = quadro.cartoes.filter((c) => c.id !== a.cartao);
       emite('quadro');
@@ -978,6 +1288,9 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
       }, 80);
       return true;
     }
+    case 'navegador_tamanho':
+      telaFalsa = [a.largura as number, a.altura as number];
+      return null;
     case 'navegador_passos':
       return [
         { faz: 'abrir', papel: '', nome: '', valor: 'http://localhost:3000/compra', diz: 'Abrindo a compra' },

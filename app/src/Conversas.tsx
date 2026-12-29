@@ -1,9 +1,9 @@
 // A lista de conversas do projeto: por dia, com as fixadas em cima, busca e renomear no lugar.
-import { createMemo, createSignal, For, onMount } from 'solid-js';
+import { createMemo, createResource, createSignal, For, onMount, Show } from 'solid-js';
 import { Fio } from './Fio';
-import { oficioDe, threads } from './loja';
+import { loja, oficioDe, threads } from './loja';
 import { Icone } from './partes';
-import type { Thread } from './ponte';
+import { nucleo, type Thread } from './ponte';
 
 const meiaNoite = (d = 0) => {
   const h = new Date();
@@ -30,6 +30,18 @@ export function Conversas(p: { fecha: () => void }) {
       .filter((t) => !!t.arquivada === arquivadas() && (!q || `${t.nome} ${oficioDe(t)?.nome}`.toLowerCase().includes(q)))
       .sort((a, b) => (b.mexida ?? 0) - (a.mexida ?? 0));
   });
+  // Procurar no que foi dito espera a pessoa parar de escrever.
+  const [ditas] = createResource(
+    () => busca().trim().length > 2 && ([loja.projeto, busca().trim()] as const),
+    async ([p, q]) => {
+      await new Promise((r) => setTimeout(r, 250));
+      return q === busca().trim() ? nucleo.buscarConversas(p, q).catch(() => []) : [];
+    },
+  );
+  const achadas = () =>
+    (busca().trim().length > 2 ? (ditas.latest ?? []) : [])
+      .map((x) => ({ ...x, t: threads().find((t) => t.id === x.thread) }))
+      .filter((x) => x.t && !lista().includes(x.t));
   const grupos = createMemo((): [string, Thread[]][] => {
     const m = new Map<string, Thread[]>();
     for (const t of lista()) {
@@ -57,7 +69,14 @@ export function Conversas(p: { fecha: () => void }) {
         />
       </div>
       <div class="conversas-lista">
-        <For each={grupos()} fallback={<p class="fraco sub nada">{busca() ? 'Nada encontrado' : 'Nenhuma conversa'}</p>}>
+        <For
+          each={grupos()}
+          fallback={
+            <Show when={!achadas().length && !ditas.loading}>
+              <p class="fraco sub nada">{busca() ? 'Nada encontrado' : 'Nenhuma conversa'}</p>
+            </Show>
+          }
+        >
           {([g, v]) => (
             <>
               <h2 class="grupo-c">{g}</h2>
@@ -65,6 +84,10 @@ export function Conversas(p: { fecha: () => void }) {
             </>
           )}
         </For>
+        <Show when={achadas().length}>
+          <h2 class="grupo-c">No que foi dito</h2>
+          <For each={achadas()}>{(x) => <Fio t={x.t!} trecho={x.trecho} abriu={p.fecha} />}</For>
+        </Show>
       </div>
       <footer>
         <button type="button" class="elo sub" aria-pressed={arquivadas()} onClick={() => veArquivadas(!arquivadas())}>

@@ -1,0 +1,17 @@
+[package]
+name = "concat-planilha"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+base64 = "0.22"
+# So para trocar a lingua do molde do TEXTO dentro do xlsx. A mesma versao que o motor usa.
+zip = { version = "9.10.1", default-features = false, features = ["deflate"] }
+serde.workspace = true
+serde_json.workspace = true
+# O motor do GridCraft, sem a tela dele. Os tres saem da mesma versao.
+gridcraft-engine = { git = "https://github.com/storytold/gridcraft", rev = "62c8582939ce6075146e50decd190b2e40c366e0" }
+gridcraft-chart = { git = "https://github.com/storytold/gridcraft", rev = "62c8582939ce6075146e50decd190b2e40c366e0" }
+gridcraft-pdf = { git = "https://github.com/storytold/gridcraft", rev = "62c8582939ce6075146e50decd190b2e40c366e0" }

@@ -1,8 +1,8 @@
 // O que esta aberto no meio da tela, por projeto. Fechar o Concat e voltar encontra tudo no lugar.
 import { createStore, produce } from 'solid-js/store';
-import { loja, muda } from './loja';
+import { aqui, muda } from './loja';
 
-export type TipoAba = 'arquivo' | 'mudanca' | 'versoes' | 'pedidos' | 'provas' | 'navegador' | 'banco' | 'publicar' | 'busca';
+export type TipoAba = 'arquivo' | 'mudanca' | 'versoes' | 'pedidos' | 'provas' | 'navegador' | 'banco' | 'publicar' | 'busca' | 'comparar';
 export type Aba = {
   id: string;
   tipo: TipoAba;
@@ -12,12 +12,14 @@ export type Aba = {
   de?: string | null;
   linha?: number;
   permissao?: string;
+  /** O nome com que a aba abriu, quando o editor passou a gravar outro arquivo: a tela segue a mesma. */
+  nasceu?: string;
   /** Com que ferramenta o arquivo esta aberto. */
   como?: string;
   /** Oficio que abriu esta aba sozinho, para mostrar o gato dele. */
   quem?: string;
 };
-const NOMES_DE = { versoes: 1, pedidos: 1, provas: 1, navegador: 1, banco: 1, publicar: 1, busca: 1 };
+const NOMES_DE = { versoes: 1, pedidos: 1, provas: 1, navegador: 1, banco: 1, publicar: 1, busca: 1, comparar: 1 };
 type Mesa = { abertas: Aba[]; atual: string; aoLado?: string };
 const CHAVE = 'concat.abas',
   le = <T>(k: string, p: T): T => {
@@ -51,13 +53,16 @@ const guarda = () =>
     CHAVE,
     Object.fromEntries(Object.entries(mesas).map(([p, m]) => [p, { ...m, abertas: m.abertas.filter((a) => a.tipo !== 'mudanca') }])),
   );
-export const abas = () => mesas[loja.projeto]?.abertas ?? [];
-export const abaAtual = () => abas().find((a) => a.id === mesas[loja.projeto]?.atual);
-export const chaveSujo = (caminho: string, projeto = loja.projeto) => `${projeto}:${caminho}`;
+export const abas = () => mesas[aqui()]?.abertas ?? [];
+export const abaAtual = () => abas().find((a) => a.id === mesas[aqui()]?.atual);
+export const chaveSujo = (caminho: string, projeto = aqui()) => `${projeto}:${caminho}`;
 
 export const abre = (a: Omit<Aba, 'id'> & { id?: string }) => {
-  const id = a.id ?? `${a.tipo}:${a.caminho ?? ''}${a.lado ? `@${a.lado}` : ''}`,
-    p = loja.projeto;
+  const p = aqui(),
+    ja = a.id ? undefined : mesas[p]?.abertas.find((y) => y.tipo === a.tipo && y.caminho === a.caminho && y.lado === a.lado),
+    feito = `${a.tipo}:${a.caminho ?? ''}${a.lado ? `@${a.lado}` : ''}`,
+    // A aba que nasceu com este nome pode ja estar com outro arquivo.
+    id = a.id ?? ja?.id ?? (mesas[p]?.abertas.some((y) => y.id === feito) ? `${feito}#${Date.now()}` : feito);
   if (!p) return;
   mudaMesas(
     produce((m) => {
@@ -93,12 +98,12 @@ export const NOMES: Partial<Record<TipoAba, string>> = {
 export const abreFerramenta = (tipo: TipoAba, quem?: string) => abre({ tipo, nome: NOMES[tipo] ?? tipo, quem });
 /** A segunda aba, quando a pessoa pos duas lado a lado. */
 export const abaAoLado = () => {
-  const m = mesas[loja.projeto];
+  const m = mesas[aqui()];
   return m && m.aoLado !== m.atual ? m.abertas.find((a) => a.id === m.aoLado) : undefined;
 };
 export const poeAoLado = (id: string) => {
   mudaMesas(
-    loja.projeto,
+    aqui(),
     produce((m) => {
       m.aoLado = id;
       if (m.atual === id) m.atual = m.abertas.find((a) => a.id !== id)?.id ?? id;
@@ -107,25 +112,25 @@ export const poeAoLado = (id: string) => {
   guarda();
 };
 export const mudaAba = (id: string, m: Partial<Aba>) => {
-  mudaMesas(loja.projeto, 'abertas', (a) => a.id === id, m);
+  mudaMesas(aqui(), 'abertas', (a) => a.id === id, m);
   guarda();
 };
 export const vaiPara = (id: string) => {
   // Trocar para a aba que esta ao lado troca as duas de lugar, em vez de mostrar a mesma duas vezes.
-  if (mesas[loja.projeto]?.aoLado === id) mudaMesas(loja.projeto, 'aoLado', mesas[loja.projeto].atual);
-  mudaMesas(loja.projeto, 'atual', id);
+  if (mesas[aqui()]?.aoLado === id) mudaMesas(aqui(), 'aoLado', mesas[aqui()].atual);
+  mudaMesas(aqui(), 'atual', id);
   muda('tela', 'projeto');
   guarda();
 };
 export const inicio = () => {
-  if (mesas[loja.projeto]) mudaMesas(loja.projeto, 'atual', '');
+  if (mesas[aqui()]) mudaMesas(aqui(), 'atual', '');
   muda('tela', 'projeto');
   guarda();
 };
 export const fechaAba = (id: string) => {
   mudaMesas(
     produce((m) => {
-      const x = m[loja.projeto];
+      const x = m[aqui()];
       if (!x) return;
       const i = x.abertas.findIndex((a) => a.id === id);
       if (i < 0) return;
@@ -140,7 +145,7 @@ export const fechaAba = (id: string) => {
 export const giraAba = (d: number) => {
   const a = abas();
   if (a.length < 2) return;
-  const i = a.findIndex((x) => x.id === mesas[loja.projeto]?.atual);
+  const i = a.findIndex((x) => x.id === mesas[aqui()]?.atual);
   vaiPara(a[(i + d + a.length) % a.length].id);
 };
 /** Um arquivo mudou de nome ou sumiu: as abas acompanham. */

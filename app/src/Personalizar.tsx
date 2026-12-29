@@ -1,10 +1,10 @@
-import { createEffect, createResource, createSignal, For, Show } from 'solid-js';
+// Aparencia: tema, fundo, cor e letra. Tudo muda na hora, na tela inteira.
+import { createEffect, For, Show } from 'solid-js';
 import { coresFundo, CORES, paleta, PRONTOS } from '../../tema/nucleo.js';
 import { FUNDOS, vesteAmostras } from '../../tema/fundo.js';
-import { abreTela, acentua, gosto, loja, mudaGosto, tema, veste } from './loja';
-import { modo, passo, procura } from './novidade';
-import { abreFora, pede, type Tema } from './ponte';
-import { Botao, calmo, Escolha, Interruptor, Menu, pergunta } from './partes';
+import { gosto, mudaGosto, tema, veste } from './loja';
+import type { Tema } from './ponte';
+import { Botao, BotaoIcone, calmo, Escolha, pergunta } from './partes';
 
 declare module 'solid-js' {
   namespace JSX {
@@ -15,8 +15,6 @@ declare module 'solid-js' {
 }
 
 export default function Personalizar() {
-  const [versao] = createResource(() => pede<string>('versao_do_app').catch(() => ''));
-  const [vendo, ve] = createSignal('');
   const meus = () => gosto().temas ?? [];
   const guarda = async () => {
     const name = await pergunta({ titulo: 'Nome do tema', campo: 'Nome', sim: 'Salvar' });
@@ -25,23 +23,14 @@ export default function Personalizar() {
     veste(novo);
     await mudaGosto({ temas: [...meus().filter((t) => t.name !== name), novo] });
   };
-  const atualiza = async () => {
-    ve('Procurando');
-    try {
-      ve((await procura()) ? '' : 'Tudo em dia');
-    } catch (e) {
-      ve(acentua(String(e)));
-    }
-  };
   const muda = (o: Partial<Tema>) => veste({ ...tema(), name: '', ...o });
   createEffect(() => vesteAmostras(coresFundo(tema(), 0.9), !calmo));
 
   return (
     <section class="projeto">
       <div class="cabecalho-tela">
-        <h1>Personalizar</h1>
+        <h1>Aparência</h1>
         <div class="acoes">
-          <Botao onClick={() => abreTela('gatos')}>Gatos</Botao>
           <Botao principal onClick={() => void guarda()}>
             Salvar tema
           </Botao>
@@ -159,94 +148,22 @@ export default function Personalizar() {
         </label>
       </div>
 
-      <div class="painel linhas">
-        <Show when={meus().length}>
-          <div class="linha">
-            <span>Meus temas</span>
-            <Menu
-              nome="Apagar tema"
-              classe="comum compacto"
-              itens={meus().map((t) => ({ nome: t.name, faz: () => void mudaGosto({ temas: meus().filter((x) => x.name !== t.name) }) }))}
-            >
-              Apagar
-            </Menu>
-          </div>
-        </Show>
-        <Interruptor
-          texto="Avisar quando um agente terminar ou precisar de você"
-          ligado={!gosto().semAviso}
-          muda={(v) => void mudaGosto({ semAviso: !v })}
-        />
-        <label class="linha">
-          <span>Atalho para anotar</span>
-          <input
-            class="atalho"
-            readonly
-            value={gosto().atalho ?? 'Ctrl+Alt+Space'}
-            onKeyDown={(e) => {
-              if (e.key === 'Tab') return;
-              e.preventDefault();
-              if (['Control', 'Alt', 'Shift', 'Meta'].includes(e.key)) return;
-              if (e.key === 'Backspace') return void mudaGosto({ atalho: '' });
-              if (!(e.ctrlKey || e.altKey || e.metaKey)) return;
-              const nome = e.code.replace(/^Key|^Digit/, '');
-              void mudaGosto({
-                atalho: [e.ctrlKey && 'Ctrl', e.metaKey && 'Super', e.altKey && 'Alt', e.shiftKey && 'Shift', nome]
-                  .filter(Boolean)
-                  .join('+'),
-              });
-            }}
-          />
-        </label>
-        <div class="linha">
-          <span>Atualizações</span>
-          <Escolha
-            nome="Atualizações"
-            opcoes={
-              [
-                ['sozinho', 'Automáticas'],
-                ['avisa', 'Só avisar'],
-                ['nunca', 'Desligadas'],
-              ] as const
-            }
-            valor={modo()}
-            muda={(m) => void mudaGosto({ atualiza: m })}
-          />
+      <Show when={meus().length}>
+        <div class="painel linhas">
+          <For each={meus()}>
+            {(t) => (
+              <div class="linha">
+                <span class="cheio">{t.name}</span>
+                <BotaoIcone
+                  n="lixo"
+                  nome={`Apagar o tema ${t.name}`}
+                  onClick={() => void mudaGosto({ temas: meus().filter((x) => x.name !== t.name) })}
+                />
+              </div>
+            )}
+          </For>
         </div>
-        <div class="linha">
-          <span>Concat {versao()}</span>
-          <span class="acoes">
-            <span class="fraco sub" role="status">
-              {vendo()}
-            </span>
-            <Show when={loja.nova}>
-              {(n) => (
-                <button
-                  type="button"
-                  class="leve"
-                  onClick={() => void abreFora(`https://github.com/IgorOlive11/concat/releases/tag/v${n().versao}`)}
-                >
-                  O que mudou na {n().versao}
-                </button>
-              )}
-            </Show>
-            <Show
-              when={passo()}
-              fallback={
-                <Botao compacto disabled={vendo() === 'Procurando'} onClick={() => void atualiza()}>
-                  Procurar atualização
-                </Botao>
-              }
-            >
-              {(p) => (
-                <Botao compacto disabled={!p().faz} onClick={() => p().faz?.()}>
-                  {p().nome}
-                </Botao>
-              )}
-            </Show>
-          </span>
-        </div>
-      </div>
+      </Show>
     </section>
   );
 }

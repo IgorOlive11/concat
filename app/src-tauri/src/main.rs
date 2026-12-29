@@ -1,10 +1,17 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod atualiza;
 mod banco;
+mod conectores;
 mod contas;
+mod copia;
 mod estado;
 mod ferramentas;
+mod filme;
+mod janelas;
+mod nascer;
 mod navegador;
+mod oficina;
+mod planilha;
 mod projeto;
 mod quadro;
 mod rotinas;
@@ -38,6 +45,8 @@ pub struct App {
     abertas: Mutex<HashMap<String, Aberta>>,
     /// Conversas com o agente trabalhando agora: ninguem troca a conta delas no meio.
     ocupadas: Mutex<HashSet<String>>,
+    /// Destas, as que pararam numa permissao.
+    esperam: Mutex<HashSet<String>>,
     vez: Mutex<u64>,
     quadro: Mutex<quadro::Quadro>,
 }
@@ -75,6 +84,7 @@ impl App {
             let _ = std::fs::write(indo(&self.raiz, thread), "");
         } else {
             self.ocupadas.lock().unwrap().remove(thread);
+            self.esperam.lock().unwrap().remove(thread);
             let _ = std::fs::remove_file(indo(&self.raiz, thread));
         }
     }
@@ -96,7 +106,7 @@ impl App {
     }
 }
 
-fn conta(app: &AppHandle, thread: &str, mut linha: Value) {
+pub fn conta(app: &AppHandle, thread: &str, mut linha: Value) {
     linha["quando"] = json!(agora());
     anotar(&app.state::<App>().raiz, thread, &linha);
     let _ = app.emit("linha", json!({ "thread": thread, "linha": linha }));
@@ -142,6 +152,8 @@ const ORQUESTRA: &str = "Voce e o Orquestrador deste projeto no Concat. A pessoa
 const GERAL: &str = "Voce e o agente geral do Concat. Voce cuida do todo: os projetos da pessoa e o quadro de tarefas dela. Use ver_projetos para saber o que existe e em que pe esta, ver_tarefas, anotar_tarefa, mudar_tarefa e mover_tarefa para organizar o dia, e propor_agentes com o projeto para passar trabalho a quem mora la. Nao mude codigo de projeto daqui: passe o pedido. Antes de reorganizar muita coisa, diga o plano em poucas linhas. Use agendar para trabalho com hora marcada. Responda curto, em portugues, comecando pelo resultado.";
 const TODOS: &str = "Voce trabalha dentro do Concat, que tem ferramentas proprias (servidor concat): perguntar a pessoa, ver o projeto e as tarefas, e um navegador que ela ve ao vivo. Para testar uma tela, use o navegador do Concat, com um balao curto em cada passo. Trabalho grande ou incerto comeca por uma especificacao em .concat/specs/<nome>/ (requisitos.md, desenho.md, tarefas.md): escreva, mostre para a pessoa, combine e so entao faca, marcando cada tarefa pronta em tarefas.md. Trabalho pequeno vai direto. Quando comecar ou terminar algo que esta no quadro, mova a tarefa. O que a pessoa pedir para lembrar sempre, guarde com lembrar.";
 
+const LONGE: &str = "Voce esta numa copia do projeto dentro da VPS da pessoa, e ela pode estar com o computador desligado. Decida sozinho o que der para decidir, deixe escrito o que escolheu e por que, e junte as perguntas para o fim em vez de parar no meio. O que faltar para rodar o projeto, como as dependencias, instale na propria pasta. As mudancas voltam para o computador dela quando ela pedir.";
+
 /// Existe enquanto o agente trabalha nesta conversa.
 fn indo(raiz: &std::path::Path, thread: &str) -> PathBuf {
     raiz.join("conversas").join(format!("{thread}.indo"))
@@ -150,8 +162,8 @@ fn indo(raiz: &std::path::Path, thread: &str) -> PathBuf {
 fn marca(raiz: &std::path::Path, thread: &str) -> PathBuf {
     raiz.join("conversas").join(format!("{thread}.vps"))
 }
-fn remoto_de(raiz: &std::path::Path, p: &Projeto, thread: &str) -> Option<Remoto> {
-    let Lugar::Ssh { maquina, pasta } = p.lugar() else { return None };
+fn remoto_de(raiz: &std::path::Path, l: Lugar, thread: &str) -> Option<Remoto> {
+    let Lugar::Ssh { maquina, pasta } = l else { return None };
     Some(Remoto {
         maquina,
         pasta,
@@ -185,8 +197,15 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
             e.oficios.iter().find(|o| o.id == t.oficio).cloned(),
         )
     };
-    if p.maquina.is_none() && !p.pasta.is_dir() {
-        return Err("A pasta do projeto nao existe mais".into());
+    let onde = t.lugar(&p);
+    if let Lugar::Local { pasta } = &onde {
+        if !pasta.is_dir() {
+            return Err(if t.copia.is_some() {
+                "A copia desta conversa nao existe mais".into()
+            } else {
+                "A pasta do projeto nao existe mais".into()
+            });
+        }
     }
     // A conta mudou desde a ultima fala: a conversa vai junto, ou recomeca com o resumo do que ja foi dito.
     if let (Some(v), Some(x)) = (velha.filter(|v| v.id != c.id), &t.sessao) {
@@ -207,7 +226,7 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
         *v
     };
     let (a, th) = (app.clone(), thread.to_string());
-    let remoto = remoto_de(&s.raiz, &p, thread);
+    let remoto = remoto_de(&s.raiz, onde.clone(), thread);
     let la = remoto.is_some();
     let papel = o
         .map(|o| {
@@ -221,20 +240,29 @@ fn ligar(app: &AppHandle, thread: &str) -> R<()> {
         })
         .unwrap_or_default();
     let memoria = std::fs::read_to_string(ferramentas::memoria(&s.raiz)).unwrap_or_default();
-    let papel = if la {
+    let lembra: String = memoria.trim().chars().take(8000).collect();
+    let papel = if la && t.copia.is_some() {
+        format!(
+            "{papel}\n\n{LONGE}{}",
+            if lembra.is_empty() {
+                String::new()
+            } else {
+                format!("\n\nO que a pessoa pediu para lembrar:\n{lembra}")
+            }
+        )
+    } else if la {
         papel
     } else if memoria.trim().is_empty() {
         format!("{papel}\n\n{TODOS}")
     } else {
-        let m: String = memoria.chars().take(8000).collect();
-        format!("{papel}\n\n{TODOS}\n\nO que a pessoa pediu para lembrar:\n{m}")
+        format!("{papel}\n\n{TODOS}\n\nO que a pessoa pediu para lembrar:\n{lembra}")
     };
     let anexos = s.raiz.join("anexos").join(thread);
     let _ = std::fs::create_dir_all(&anexos);
     let sessao = abrir(
         Pedido {
             agente: t.agente,
-            pasta: p.pasta.clone(),
+            pasta: onde.raiz().into(),
             conta: c.pasta.clone(),
             modelo: t.modelo,
             retomar: t.sessao,
@@ -305,7 +333,10 @@ fn prepara(s: &App, thread: &str, v: &[Juntado]) -> R<Vec<Anexo>> {
     let la = {
         let t = s.thread(thread)?;
         let e = s.estado.lock().unwrap();
-        e.projetos.iter().find(|p| p.id == t.projeto).and_then(|p| p.maquina.clone())
+        e.projetos.iter().find(|p| p.id == t.projeto).and_then(|p| match t.lugar(p) {
+            Lugar::Ssh { maquina, .. } => Some(maquina),
+            Lugar::Local { .. } => None,
+        })
     };
     v.iter()
         .map(|a| {
@@ -414,6 +445,37 @@ fn manda(app: &AppHandle, thread: &str, x: &str, anexos: &[Anexo]) -> R<()> {
         .ok_or("A conversa fechou. Mande de novo.")?
         .sessao
         .dizer(x, anexos)
+}
+/// Acha uma conversa pelo que foi dito nela.
+#[tauri::command(async)]
+fn buscar_conversas(s: State<App>, projeto: String, texto: String) -> Vec<Value> {
+    let q = texto.trim().to_lowercase();
+    if q.chars().count() < 3 {
+        return vec![];
+    }
+    let mut v: Vec<(i64, String)> = (s.estado.lock().unwrap().threads.iter())
+        .filter(|t| t.projeto == projeto)
+        .map(|t| (t.mexida, t.id.clone()))
+        .collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.0));
+    // Uma fala por conversa, a mais nova: a lista leva ate ela, nao e um extrato.
+    v.into_iter()
+        .filter_map(|(_, id)| {
+            conversa(&s.raiz, &id)
+                .iter()
+                .rev()
+                .filter(|l| l["de"] == "voce" || l["de"] == "agente")
+                .find_map(|l| {
+                    let t = l["texto"].as_str()?;
+                    let i = t.to_lowercase().find(&q)?;
+                    let antes = t.char_indices().map(|c| c.0).filter(|c| *c <= i).next_back()?;
+                    let de = t[..antes].char_indices().rev().nth(40).map_or(0, |c| c.0);
+                    let trecho: String = t[de..].chars().take(140).collect();
+                    Some(json!({ "thread": id, "trecho": trecho.replace('\n', " "), "quando": l["quando"] }))
+                })
+        })
+        .take(40)
+        .collect()
 }
 /// Depois de um erro ou de parar: repete o pedido se nada saiu, ou manda seguir de onde estava.
 #[tauri::command(async)]
@@ -572,8 +634,8 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
                         .threads
                         .iter()
                         .find(|t| t.id == thread)
-                        .and_then(|t| x.projetos.iter().find(|p| p.id == t.projeto))
-                        .map(|p| p.lugar().raiz().replace('\\', "/"))
+                        .and_then(|t| x.projetos.iter().find(|p| p.id == t.projeto).map(|p| t.lugar(p)))
+                        .map(|l| l.raiz().replace('\\', "/"))
                         .unwrap_or_default();
                     let c = alvo.split(", ").next().unwrap_or("").replace('\\', "/");
                     let c = c.strip_prefix(&raiz).unwrap_or(&c).trim_start_matches('/').to_string();
@@ -646,7 +708,10 @@ fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
             }
             avisa(app, thread, if erro.is_some() { "Parou com um erro" } else { "Terminou" });
         }
-        Evento::Permissao { .. } => avisa(app, thread, "Espera a sua resposta"),
+        Evento::Permissao { .. } => {
+            s.esperam.lock().unwrap().insert(thread.into());
+            avisa(app, thread, "Espera a sua resposta");
+        }
         Evento::Caiu { motivo, continua } => {
             let tinha = s.abertas.lock().unwrap().remove(thread);
             if !continua {
@@ -690,7 +755,7 @@ fn trocar(app: &AppHandle, thread: &str, volta: Option<i64>) {
                 c.volta = Some(volta.unwrap_or(agora() + 3600));
                 c.usado = Some(100);
             }
-            let la = e.projetos.iter().any(|p| p.id == t.projeto && p.maquina.is_some()); // na VPS so existe o login de la
+            let la = e.projetos.iter().any(|p| p.id == t.projeto && !t.lugar(p).eh_local()); // na VPS so existe o login de la
             Ok(if e.trocar && !la {
                 e.livre(t.agente, &atual, agora()).cloned()
             } else {
@@ -866,6 +931,32 @@ fn pastas_da_maquina(maquina: String, dir: String) -> R<Value> {
     let aqui = l.next().unwrap_or("/").to_string();
     Ok(json!({ "aqui": aqui, "pastas": l.filter_map(|x| x.strip_suffix('/')).collect::<Vec<_>>() }))
 }
+/// Fecha a conversa e espera a VPS confirmar: depois disso ninguem mais escreve na copia.
+fn encerra(app: &AppHandle, s: &App, thread: &str, precisa: bool) -> R<()> {
+    let r = {
+        let e = s.estado.lock().unwrap();
+        e.threads
+            .iter()
+            .find(|x| x.id == thread)
+            .and_then(|x| e.projetos.iter().find(|p| p.id == x.projeto).map(|p| x.lugar(p)))
+            .and_then(|l| remoto_de(&s.raiz, l, thread))
+    };
+    if let Some(r) = r {
+        let foi = encerrar_remota(&r);
+        if precisa {
+            foi?;
+        }
+    }
+    let _ = std::fs::remove_file(marca(&s.raiz, thread));
+    fecha_conversas(app, s, &[thread.to_string()]);
+    Ok(())
+}
+/// A volta falhou no meio: se o agente ainda esta la, a tela liga nele de novo.
+fn religar_se_viva(app: &AppHandle, thread: &str) {
+    if marca(&app.state::<App>().raiz, thread).exists() {
+        religar(app.clone(), thread.into());
+    }
+}
 fn fecha_conversas(app: &AppHandle, s: &App, quais: &[String]) {
     for t in quais {
         ferramentas::soltar(app, t);
@@ -874,8 +965,8 @@ fn fecha_conversas(app: &AppHandle, s: &App, quais: &[String]) {
             e.threads
                 .iter()
                 .find(|x| x.id == *t)
-                .and_then(|x| e.projetos.iter().find(|p| p.id == x.projeto))
-                .and_then(|p| remoto_de(&s.raiz, p, t))
+                .and_then(|x| e.projetos.iter().find(|p| p.id == x.projeto).map(|p| x.lugar(p)))
+                .and_then(|l| remoto_de(&s.raiz, l, t))
         };
         let viva = marca(&s.raiz, t).exists();
         let _ = std::fs::remove_file(marca(&s.raiz, t));
@@ -1031,6 +1122,9 @@ fn tirar_thread(app: AppHandle, s: State<App>, thread: String) -> R<()> {
     if thread.chars().all(|c| c.is_ascii_alphanumeric()) {
         let _ = std::fs::remove_dir_all(s.raiz.join("anexos").join(&thread));
     }
+    if let Ok(t) = s.thread(&thread) {
+        copia::esquece(&app, &t);
+    }
     s.muda(|e| {
         e.threads.retain(|t| t.id != thread);
         Ok(())
@@ -1088,23 +1182,54 @@ fn captura(app: &AppHandle) -> tauri::Result<()> {
         if j.is_visible()? {
             return j.hide();
         }
-        j.center()?;
+        no_alto(app, &j)?;
         j.show()?;
         j.set_focus()?;
         return app.emit_to("captura", "captura", ());
     }
-    tauri::WebviewWindowBuilder::new(app, "captura", tauri::WebviewUrl::App("index.html#captura".into()))
+    let b = tauri::WebviewWindowBuilder::new(app, "captura", tauri::WebviewUrl::App("index.html#captura".into()))
         .title("Anotar")
-        .inner_size(620.0, 330.0)
+        .inner_size(CAPTURA.0, CAPTURA.1)
         .resizable(false)
         .decorations(false)
+        .shadow(false)
         .always_on_top(true)
         .skip_taskbar(true)
-        .center()
         .focused(true)
-        .browser_accelerator_keys(false)
-        .build()
-        .map(|_| ())
+        .browser_accelerator_keys(false);
+    // Os cantos redondos sao da tela; a janela em volta nao aparece. No macOS isso pede uma API privada.
+    #[cfg(not(target_os = "macos"))]
+    let b = b.transparent(true);
+    no_alto(app, &b.build()?)
+}
+/// Largura e altura da barra de anotar, antes de qualquer pergunta.
+const CAPTURA: (f64, f64) = (680.0, 64.0);
+/// No monitor em que esta o ponteiro, no meio e um pouco acima, onde a barra pode crescer para baixo.
+fn no_alto(app: &AppHandle, j: &tauri::WebviewWindow) -> tauri::Result<()> {
+    let c = app.cursor_position()?;
+    let dentro = |m: &tauri::Monitor| {
+        let (p, t) = (m.position(), m.size());
+        c.x >= f64::from(p.x)
+            && c.y >= f64::from(p.y)
+            && c.x < f64::from(p.x) + f64::from(t.width)
+            && c.y < f64::from(p.y) + f64::from(t.height)
+    };
+    let Some(m) = app.available_monitors()?.into_iter().find(dentro).or(app.primary_monitor()?) else {
+        return j.center();
+    };
+    let (p, t) = (m.position(), m.size());
+    j.set_position(tauri::PhysicalPosition::new(
+        f64::from(p.x) + (f64::from(t.width) - CAPTURA.0 * m.scale_factor()) / 2.0,
+        f64::from(p.y) + f64::from(t.height) * 0.24,
+    ))
+}
+#[tauri::command]
+fn captura_altura(app: AppHandle, alto: f64) -> R<()> {
+    let Some(j) = app.get_webview_window("captura") else {
+        return Ok(());
+    };
+    j.set_size(tauri::LogicalSize::new(CAPTURA.0, alto.clamp(48.0, 400.0)))
+        .map_err(|e| e.to_string())
 }
 #[tauri::command]
 fn responder(app: AppHandle, s: State<App>, thread: String, id: String, sim: bool, sempre: Option<bool>, texto: String) -> R<()> {
@@ -1115,6 +1240,7 @@ fn responder(app: AppHandle, s: State<App>, thread: String, id: String, sim: boo
         .ok_or("A conversa fechou")?
         .sessao
         .responder(&id, sim, sempre.unwrap_or(false))?;
+    s.esperam.lock().unwrap().remove(&thread);
     conta(&app, &thread, json!({ "de": "resposta", "sim": sim, "texto": texto }));
     Ok(())
 }
@@ -1308,7 +1434,7 @@ fn remover_conta(app: AppHandle, s: State<App>, conta_id: String) -> R<()> {
 fn da_casa(origem: Option<&str>) -> bool {
     origem.is_none_or(|o| {
         matches!(o, "tauri://localhost" | "http://tauri.localhost" | "https://tauri.localhost")
-            || (cfg!(debug_assertions) && o == "http://localhost:1420")
+            || (cfg!(dev) && o == "http://localhost:1420")
     })
 }
 fn so_do_concat(
@@ -1336,6 +1462,7 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(j) = app.get_webview_window("main") {
+                let _ = j.show();
                 let _ = j.unminimize();
                 let _ = j.set_focus();
             }
@@ -1347,6 +1474,14 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .register_asynchronous_uri_scheme_protocol("arquivo", saida::arquivo)
         .setup(|app| {
+            // A janela nasce aqui, e nao pelo arquivo, para colar sem o navegador perguntar se pode ler a area de transferencia.
+            let janela = app
+                .config()
+                .app
+                .windows
+                .first()
+                .cloned()
+                .ok_or("falta a janela em tauri.conf.json")?;
             let raiz = std::env::var_os("CONCAT_DADOS")
                 .map(PathBuf::from)
                 .map_or_else(|| app.path().app_data_dir(), Ok)?;
@@ -1373,6 +1508,7 @@ fn main() {
                 raiz,
                 abertas: Mutex::default(),
                 ocupadas: Mutex::default(),
+                esperam: Mutex::default(),
                 vez: Mutex::new(0),
             });
             app.manage(atualiza::Atualiza::default());
@@ -1380,6 +1516,9 @@ fn main() {
             app.manage(vigia::Vigia::default());
             app.manage(quadro::Lembretes::default());
             app.manage(navegador::Navegadores::default());
+            app.manage(planilha::Planilhas::default());
+            app.manage(oficina::Oficinas::default());
+            app.manage(filme::Filmes::default());
             app.manage(ferramentas::Perguntas::default());
             let h = app.handle();
             ferramentas::atender(h)?;
@@ -1391,9 +1530,22 @@ fn main() {
             for t in vivas {
                 religar(h.clone(), t);
             }
+            tauri::WebviewWindowBuilder::from_config(h, &janela)?
+                .enable_clipboard_access()
+                .build()?;
+            janelas::ao_abrir(h);
             Ok(())
         })
         .on_window_event(|j, e| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                if j.label() == "main" && janelas::fica(j.app_handle()) {
+                    api.prevent_close();
+                    let _ = j.hide();
+                }
+            }
+            if let (tauri::WindowEvent::Focused(false), "widget") = (e, j.label()) {
+                janelas::soltou(j.app_handle());
+            }
             // Fechar a janela principal fecha o app, mesmo com a caixinha de anotar escondida.
             if let tauri::WindowEvent::Destroyed = e {
                 if j.label() == "main" {
@@ -1411,9 +1563,21 @@ fn main() {
             sincronizar_contas,
             historico,
             abrir_projeto,
+            captura_altura,
+            nascer::novo_projeto,
+            nascer::onde_nasce,
             renomear_projeto,
             tirar_projeto,
+            janelas::widget,
+            janelas::mostrar,
+            janelas::sair,
+            janelas::trabalhando,
             maquinas,
+            copia::vps_ver,
+            copia::copia_ver,
+            copia::copia_levar,
+            copia::copia_trazer,
+            copia::copia_largar,
             pastas_da_maquina,
             novo_oficio,
             mudar_oficio,
@@ -1423,6 +1587,7 @@ fn main() {
             tirar_thread,
             dizer,
             tentar_de_novo,
+            buscar_conversas,
             juntar,
             responder,
             parar,
@@ -1439,6 +1604,10 @@ fn main() {
             renomear_conta,
             remover_conta,
             projeto::projeto,
+            conectores::conectores,
+            conectores::conector_por,
+            conectores::conector_tirar,
+            conectores::conector_entrar,
             vigia::vigiar,
             terminal::interpretadores,
             terminal::terminal_abrir,
@@ -1451,11 +1620,14 @@ fn main() {
             quadro::quadro_mover,
             quadro::quadro_mudar,
             quadro::quadro_tirar,
+            quadro::quadro_repor,
             quadro::quadro_adiar,
             quadro::quadro_colunas,
             rotinas::rotinas,
             rotinas::rotina_guardar,
             rotinas::rotina_tirar,
+            rotinas::rotina_ja,
+            rotinas::rotinas_buscar,
             trazer::orca_ver,
             trazer::trazer,
             trazer::trazer_do_claude,
@@ -1466,6 +1638,7 @@ fn main() {
             ferramentas::decidir_proposta,
             navegador::navegador_ver,
             navegador::navegador_largar,
+            navegador::navegador_tamanho,
             navegador::navegador_ir,
             navegador::navegador_mao,
             navegador::navegador_apontar,
@@ -1473,8 +1646,17 @@ fn main() {
             navegador::navegador_teste,
             navegador::navegador_fechar,
             saida::exportar,
+            saida::onde_salvar,
             saida::abrir_no_sistema,
             saida::ditar,
+            planilha::planilha,
+            oficina::oficina,
+            oficina::oficina_pinta,
+            filme::filme,
+            filme::filme_efeitos,
+            filme::filme_quadro,
+            filme::filme_toca,
+            filme::filme_para,
             saida::fazer_pdf,
         ]))
         .build(tauri::generate_context!())

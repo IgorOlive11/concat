@@ -391,11 +391,19 @@ pub fn atende(l: &Lugar, p: Pedido) -> R<Value> {
     }
 }
 
+/// `projeto` ou `projeto~conversa`, quando a tela mostra a copia de uma conversa.
 pub fn lugar(s: &App, projeto: &str) -> R<Lugar> {
-    s.estado
-        .lock()
-        .unwrap()
-        .projetos
+    let e = s.estado.lock().unwrap();
+    if let Some((_, t)) = projeto.split_once('~') {
+        return e
+            .threads
+            .iter()
+            .find(|x| x.id == t)
+            .and_then(|x| x.copia.as_ref())
+            .map(|c| c.lugar())
+            .ok_or_else(|| "Essa copia nao existe mais".into());
+    }
+    e.projetos
         .iter()
         .find(|p| p.id == projeto)
         .map(|p| p.lugar())

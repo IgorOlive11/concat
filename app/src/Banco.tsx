@@ -1,9 +1,9 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { abreArquivo } from './abas';
-import { abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto, projeto, tenta } from './loja';
+import { aqui, abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto, projeto, tenta } from './loja';
 import { pede, pj, type Banco as B, type Resposta } from './ponte';
-import { Botao, Escolha, Icone, Menu, pergunta } from './partes';
+import { Botao, BotaoIcone, Escolha, Icone, Menu, pergunta } from './partes';
 import { escolheGato } from './Falas';
 import { monaco, OPCOES } from './codigo/monaco';
 import { comoCsv, Tabela } from './Tabela';
@@ -15,7 +15,7 @@ const [textos, poeTexto] = createSignal<Record<string, string>>({}),
 /** O que a pessoa ja escreveu no formulario continua la se ela trocar de aba. A senha nao: some junto. */
 const [meio, poeMeio] = createStore<Record<string, Partial<B>>>({});
 function Ligar(p: { b?: B; fecha?: () => void }) {
-  const ch = `${loja.projeto}:${p.b?.id ?? 'novo'}`,
+  const ch = `${aqui()}:${p.b?.id ?? 'novo'}`,
     campo = <K extends keyof B>(k: K, padrao: B[K]) =>
       [() => (meio[ch]?.[k] as B[K]) ?? p.b?.[k] ?? padrao, (v: B[K]) => poeMeio(ch, (x) => ({ ...x, [k]: v }))] as const;
   const [tipo, poeTipo] = campo('tipo', 'postgres'),
@@ -25,7 +25,7 @@ function Ligar(p: { b?: B; fecha?: () => void }) {
     [escreve, deixa] = campo('escreve', false),
     [indo, vai] = createSignal(false);
   const [arqs] = createResource(() =>
-    pj(loja.projeto, 'todos', {})
+    pj(aqui(), 'todos', {})
       .then((v) => v.filter((c) => /\.(db|sqlite3?|db3)$/i.test(c)))
       .catch(() => []),
   );
@@ -50,7 +50,7 @@ function Ligar(p: { b?: B; fecha?: () => void }) {
         escreve: escreve(),
       };
       if (tipo() === 'postgres' && s) await pede('banco_senha', { id: b.id, senha: s });
-      await pede('banco_tabelas', { projeto: loja.projeto, banco: b });
+      await pede('banco_tabelas', { projeto: aqui(), banco: b });
       await guarda([...meus().filter((x) => x.id !== b.id), b]);
       poeMeio(ch, undefined!);
       p.fecha?.();
@@ -126,7 +126,7 @@ export default function Banco() {
     b = () => meus().find((x) => x.id === qual()) ?? meus()[0];
   let alvo!: HTMLDivElement, ed: monaco.editor.IStandaloneCodeEditor | undefined;
   const [tabs] = createResource(
-    () => (b() ? ([loja.projeto, b()!.id] as const) : null),
+    () => (b() ? ([aqui(), b()!.id] as const) : null),
     async ([p]) => {
       try {
         const r = await pede<Resposta>('banco_tabelas', { projeto: p, banco: JSON.parse(JSON.stringify(b())) });
@@ -152,7 +152,7 @@ export default function Banco() {
     )
       return;
     anda(true);
-    const r = await tenta(pede<Resposta>('banco_consultar', { projeto: loja.projeto, banco: JSON.parse(JSON.stringify(x)), sql: t }));
+    const r = await tenta(pede<Resposta>('banco_consultar', { projeto: aqui(), banco: JSON.parse(JSON.stringify(x)), sql: t }));
     if (r) poeResposta((v) => ({ ...v, [x.id]: r }));
     anda(false);
   };
@@ -167,6 +167,7 @@ export default function Banco() {
       ...OPCOES,
       language: 'sql',
       value: textos()[b()!.id] ?? '',
+      placeholder: 'select * from …',
       minimap: { enabled: false },
       lineNumbers: 'off',
       folding: false,
@@ -211,7 +212,7 @@ export default function Banco() {
   const exporta = async () => {
     const n = await pergunta({ titulo: 'Salvar resultado', campo: 'Arquivo', valor: 'consulta.csv', sim: 'Salvar' });
     if (!n) return;
-    if (await tenta(pj(loja.projeto, 'gravar', { caminho: n, texto: comoCsv(r()!.colunas, r()!.linhas), antes: null }))) abreArquivo(n);
+    if (await tenta(pj(aqui(), 'gravar', { caminho: n, texto: comoCsv(r()!.colunas, r()!.linhas), antes: null }))) abreArquivo(n);
   };
   const ajuda = async () => {
     const q = await pergunta({ titulo: 'O que você quer saber?', campo: 'Pergunta', sim: 'Pedir' });
@@ -275,16 +276,14 @@ export default function Banco() {
                 <details>
                   <summary>
                     <span class="cheio">{n}</span>
-                    <button
-                      type="button"
-                      class="elo sub"
+                    <BotaoIcone
+                      n="tabela"
+                      nome="Ver dados"
                       onClick={(e) => {
                         e.preventDefault();
                         poe(`select * from ${n} limit 200`);
                       }}
-                    >
-                      Ver
-                    </button>
+                    />
                   </summary>
                   <For each={c}>
                     {([x, k]) => (
@@ -302,23 +301,27 @@ export default function Banco() {
         <div class="banco-meio">
           <div class="banco-sql" ref={monta} />
           <div class="barra-ed">
-            <Botao compacto principal disabled={indo()} onClick={() => void roda()}>
+            <Botao compacto disabled={indo()} onClick={() => void roda()}>
+              <Icone n="roda" t={16} />
               {indo() ? 'Rodando' : 'Executar'}
             </Botao>
             <Show when={!b()!.escreve}>
               <span class="fraco sub">Só leitura</span>
             </Show>
             <span class="folga" />
-            <Botao compacto onClick={() => void ajuda()}>
-              Pedir ao agente
-            </Botao>
+            <BotaoIcone n="gato" nome="Pedir ao agente" onClick={() => void ajuda()} />
             <Show when={r()}>
-              <Botao compacto onClick={() => void exporta()}>
-                Salvar em CSV
-              </Botao>
+              <BotaoIcone n="baixa" nome="Salvar em CSV" onClick={() => void exporta()} />
             </Show>
           </div>
-          <Show when={r()}>
+          <Show
+            when={r()}
+            fallback={
+              <Show when={!indo()}>
+                <p class="espera">{tabs.loading ? 'Lendo as tabelas' : 'Escolha uma tabela ou escreva uma consulta'}</p>
+              </Show>
+            }
+          >
             {(x) => (
               <>
                 <Show when={x().colunas.length} fallback={<div class="espera">{x().mudou ?? 0} linhas mudaram</div>}>

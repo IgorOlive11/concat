@@ -13,6 +13,29 @@ use tauri::{AppHandle, Emitter, State};
 pub struct Vigia(Mutex<Option<(String, RecommendedWatcher)>>);
 const CALADAS: [&str; 5] = ["node_modules", "target", "dist", ".next", "__pycache__"];
 
+#[derive(Debug, PartialEq)]
+enum Conta {
+    Git,
+    Arquivo,
+    Nada,
+}
+/// O que um caminho mexido quer dizer. O Windows avisa tambem da propria pasta `.git`, a cada trava que o Git cria e apaga:
+/// contar isso como mudanca fazia a tela perguntar ao Git, que criava outra trava, sem fim.
+fn conta(r: &str) -> Conta {
+    if let Some(d) = r.strip_prefix(".git/") {
+        return if d.ends_with(".lock") || d == "objects" || d.starts_with("objects/") {
+            Conta::Nada
+        } else {
+            Conta::Git
+        };
+    }
+    if r.is_empty() || r == ".git" || r.split('/').any(|x| CALADAS.contains(&x)) {
+        Conta::Nada
+    } else {
+        Conta::Arquivo
+    }
+}
+
 #[tauri::command(async)]
 pub fn vigiar(app: AppHandle, s: State<App>, v: State<Vigia>, projeto: String) -> R<()> {
     let mut atual = v.0.lock().unwrap();
@@ -40,10 +63,10 @@ pub fn vigiar(app: AppHandle, s: State<App>, v: State<Vigia>, projeto: String) -
                     for c in e.paths {
                         let Ok(r) = c.strip_prefix(&pasta) else { continue };
                         let r = r.to_string_lossy().replace('\\', "/");
-                        if r.starts_with(".git/") {
-                            git |= !r.ends_with(".lock") && !r.starts_with(".git/objects");
-                        } else if !r.split('/').any(|x| CALADAS.contains(&x)) && mudou.len() < 500 {
-                            mudou.insert(r);
+                        match conta(&r) {
+                            Conta::Git => git = true,
+                            Conta::Arquivo if mudou.len() < 500 => drop(mudou.insert(r)),
+                            _ => {}
                         }
                     }
                 }
@@ -63,4 +86,65 @@ pub fn vigiar(app: AppHandle, s: State<App>, v: State<Vigia>, projeto: String) -
     });
     *atual = Some((projeto, w));
     Ok(())
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    #[test]
+    fn trava_do_git_nao_conta_como_mudanca() {
+        for r in [
+            "",
+            ".git",
+            ".git/index.lock",
+            ".git/refs/heads/main.lock",
+            ".git/objects",
+            ".git/objects/ab/cd",
+            "node_modules/a.js",
+        ] {
+            assert_eq!(conta(r), Conta::Nada, "{r}");
+        }
+        for r in [".git/HEAD", ".git/index", ".git/refs/heads/main"] {
+            assert_eq!(conta(r), Conta::Git, "{r}");
+        }
+        for r in ["src/main.rs", ".gitignore", ".github/workflows/a.yml"] {
+            assert_eq!(conta(r), Conta::Arquivo, "{r}");
+        }
+    }
+    /// O ciclo inteiro, no sistema em que roda: perguntar a situacao ao Git nao pode acordar o vigia.
+    #[test]
+    fn perguntar_ao_git_nao_acorda_o_vigia() {
+        let d = std::env::temp_dir().join(format!("concat-vigia-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let pasta = d.canonicalize().unwrap();
+        let l = Lugar::Local { pasta: pasta.clone() };
+        l.roda("git", &["init", "-q"], b"").unwrap();
+        std::fs::write(pasta.join("a.txt"), "um").unwrap();
+        l.roda("git", &["add", "a.txt"], b"").unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        let (tx, rx) = mpsc::channel::<notify::Result<notify::Event>>();
+        let mut w = notify::recommended_watcher(tx).unwrap();
+        w.watch(&pasta, RecursiveMode::Recursive).unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        while rx.try_recv().is_ok() {}
+        for _ in 0..3 {
+            concat_projeto::git::situacao(&l).unwrap();
+        }
+        let mut acordou = vec![];
+        while let Ok(e) = rx.recv_timeout(Duration::from_millis(600)) {
+            let e = e.unwrap();
+            if e.kind.is_access() {
+                continue;
+            }
+            for c in e.paths {
+                let r = c.strip_prefix(&pasta).unwrap().to_string_lossy().replace('\\', "/");
+                if conta(&r) != Conta::Nada {
+                    acordou.push(r);
+                }
+            }
+        }
+        drop(w);
+        let _ = std::fs::remove_dir_all(&d);
+        assert!(acordou.is_empty(), "{acordou:?}");
+    }
 }

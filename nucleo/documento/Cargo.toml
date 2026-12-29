@@ -1,0 +1,14 @@
+[package]
+name = "concat-documento"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+wordcraft-engine = { git = "https://github.com/storytold/wordcraft", rev = "835203a8478c5193852a7e037b2ea118e961cd53" }
+wordcraft-doc = { git = "https://github.com/storytold/wordcraft", rev = "835203a8478c5193852a7e037b2ea118e961cd53" }
+wordcraft-layout = { git = "https://github.com/storytold/wordcraft", rev = "835203a8478c5193852a7e037b2ea118e961cd53" }
+wordcraft-render = { git = "https://github.com/storytold/wordcraft", rev = "835203a8478c5193852a7e037b2ea118e961cd53" }

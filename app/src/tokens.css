@@ -2,6 +2,14 @@
 :root {
   --botao-fundo: #f5ec1e;
   --botao-texto: #0b0b1e;
+  /* Uma coisa se separa da outra pelo tom, nao por contorno. Cartao, cheio (campo, botao, bloco), o que flutua, e o fio entre linhas. */
+  --s1: light-dark(var(--cd), color-mix(in srgb, var(--cd) 90%, var(--a2)));
+  --s2: rgba(var(--ar), calc(var(--as) * 0.5));
+  --fl: light-dark(var(--cd), color-mix(in srgb, var(--cd) 82%, var(--a2)));
+  /* So para grade de dados: celula, regua, amostra de cor. */
+  --grade: var(--l2);
+  --fio: color-mix(in srgb, var(--l1) 55%, transparent);
+  --sombra: 0 18px 50px light-dark(rgb(20 21 29 / 18%), rgb(0 0 0 / 55%)), 0 2px 8px light-dark(rgb(20 21 29 / 10%), rgb(0 0 0 / 35%));
   --c-fundo: -1;
   --c-painel: 1;
   --c-menu: 3;

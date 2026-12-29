@@ -1,4 +1,5 @@
 // Versao nova do Concat: procura ao abrir e quando a pessoa volta para a janela, no maximo uma vez por hora.
+import { createSignal } from 'solid-js';
 import { sujos } from './abas';
 import { gosto, loja, muda, tenta } from './loja';
 import { pergunta } from './partes';
@@ -74,3 +75,11 @@ export const passo = () => {
   if (n.baixando >= 0) return { nome: `Baixando ${n.baixando} %`, faz: null };
   return { nome: `Baixar ${n.versao}`, faz: () => void tenta(baixa()) };
 };
+
+const [adiada, poeAdiada] = createSignal('');
+/** O aviso que pede para atualizar. "Depois" vale ate abrir o app de novo; o botao do topo continua la. */
+export const aviso = () => {
+  const n = loja.nova;
+  return n && n.baixando < 0 && adiada() !== n.versao ? n : null;
+};
+export const adia = () => poeAdiada(loja.nova?.versao ?? '');

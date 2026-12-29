@@ -1,0 +1,187 @@
+/* PDF. A moldura e a mesma dos slides e do documento. */
+.pd-palco {
+  cursor: default;
+}
+.pd-folha.mira {
+  cursor: crosshair;
+}
+.pd-modos {
+  display: flex;
+  gap: 2px;
+}
+.pd-modos button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 5px;
+  color: var(--t2);
+  font-size: 13.5px;
+}
+.pd-modos button:hover:not(:disabled) {
+  background: rgba(var(--ar), var(--as));
+  color: var(--tx);
+}
+.pd-modos [aria-checked='true'] {
+  background: var(--cd);
+  color: var(--tx);
+  background: rgba(var(--ar), var(--as));
+}
+.pd-modos button:disabled {
+  opacity: 0.4;
+}
+.pd-busca {
+  width: 210px;
+}
+.pd-letras {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  line-height: 1;
+  user-select: text;
+}
+.pd-letras span {
+  position: absolute;
+  color: transparent;
+  font-family: sans-serif;
+  white-space: pre;
+  transform-origin: 0 0;
+  cursor: text;
+}
+.pd-letras span::selection {
+  color: transparent;
+  background: rgba(var(--ar), 0.38);
+}
+.pd-achado {
+  position: absolute;
+  background: rgba(var(--ar), 0.24);
+  pointer-events: none;
+}
+.pd-achado.agora {
+  background: rgba(var(--ar), 0.5);
+  box-shadow: 0 0 0 1.5px var(--a2);
+}
+.pd-comentario,
+.pd-posto,
+.pd-paragrafo {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  border-radius: 2px;
+}
+.pd-comentario.nota {
+  min-width: 18px;
+}
+.pd-comentario:hover,
+.pd-comentario.sel,
+.pd-posto:hover,
+.pd-posto:focus-visible {
+  box-shadow: 0 0 0 1.5px var(--a2);
+}
+.pd-posto {
+  cursor: move;
+}
+.pd-paragrafo {
+  box-shadow: 0 0 0 1px var(--l3);
+  cursor: text;
+}
+.pd-paragrafo:hover {
+  background: rgba(var(--ar), 0.12);
+  box-shadow: 0 0 0 1.5px var(--a2);
+}
+.pd-escrita {
+  position: absolute;
+  z-index: var(--c-painel);
+  padding: 2px;
+  border: 1.5px solid var(--a2);
+  background: white;
+  color: black;
+  font-family: Helvetica, Arial, sans-serif;
+  line-height: 1.18;
+  resize: none;
+  overflow: hidden;
+}
+.pd-campo {
+  position: absolute;
+  min-height: 0;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 2px;
+  background: rgba(var(--ar), 0.14);
+  color: black;
+  font-family: Helvetica, Arial, sans-serif;
+  resize: none;
+  overflow: hidden;
+}
+.pd-campo:hover {
+  box-shadow: 0 0 0 1px var(--a2);
+}
+.pd-marcavel {
+  background: none;
+}
+.pd-comentarios {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.pd-comentarios h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+.pd-comentarios article {
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--s2);
+}
+.pd-comentarios article.sel {
+  border-color: var(--a2);
+}
+.pd-comentarios article > button {
+  width: 100%;
+  min-height: 34px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  text-align: left;
+}
+.pd-comentarios article > button strong {
+  flex: 1;
+  font-weight: 600;
+}
+.pd-comentarios i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.pd-comentarios p {
+  margin: 0;
+  padding: 0 10px 9px 28px;
+  color: var(--t2);
+  font-size: 13.5px;
+  white-space: pre-wrap;
+}
+.pd-comentarios textarea {
+  width: calc(100% - 20px);
+  min-height: 64px;
+  margin: 0 10px 8px;
+}
+.pd-comentarios .acoes {
+  padding: 0 10px 10px;
+}
+.pd-assina {
+  width: 520px;
+}
+.pd-tinta {
+  width: 100%;
+  aspect-ratio: 92 / 34;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--s2);
+  cursor: crosshair;
+  touch-action: none;
+}

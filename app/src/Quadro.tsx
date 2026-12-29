@@ -401,9 +401,9 @@ export default function Quadro() {
           </button>
         </Show>
         <span class="folga" />
-        <Botao compacto onClick={() => foto.click()}>
+        <Botao compacto title="Ler uma foto do caderno" onClick={() => foto.click()}>
           <Icone n="imagem" t={16} />
-          Folha do caderno
+          Caderno
         </Botao>
         <Botao principal compacto onClick={() => abreAnota(true)}>
           Anotar

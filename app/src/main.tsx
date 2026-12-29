@@ -75,8 +75,9 @@ import Centro from './Centro';
 import Conversa from './Conversa';
 import Lado from './Lado';
 import Lembretes from './Lembretes';
-import { abrePasta, renomeiaProjeto, SemProjeto, tiraProjeto, trazConversas } from './Projeto';
+import { abreInstrucoes, abrePasta, renomeiaProjeto, SemProjeto, tiraProjeto, trazConversas } from './Projeto';
 import { abreVps, VpsSeAberta } from './Vps';
+import { ComparaSeAberta } from './Comparar';
 import { LevarSeAberta } from './Levar';
 const Terminais = lazy(() => import('./Terminal')),
   Paleta = lazy(() => import('./Paleta')),
@@ -140,6 +141,9 @@ function Abas() {
             >
               <Show when={loja.estado.oficios.find((o) => o.id === a.quem)}>{(o) => <Gato gato={o().gato} lado={20} />}</Show>
               {a.nome}
+              <Show when={a.caminho && abas().some((x) => x.id !== a.id && x.nome === a.nome && x.caminho !== a.caminho)}>
+                <span class="fraco sub">{a.caminho!.split('/').at(-2) ?? projeto()?.nome}</span>
+              </Show>
               <Show when={a.tipo === 'mudanca'}>
                 <span class="fraco sub">{a.permissao ? 'proposta' : 'mudança'}</span>
               </Show>
@@ -214,7 +218,7 @@ function App() {
       const t = (PRONTOS as Tema[]).find((x) => x.name === nomeTema);
       if (t) veste(t);
     }
-    if (['ajustes', 'contas', 'tema', 'gatos', 'rotinas', 'trazer', 'maquinas', 'atalhos', 'memoria'].includes(vista))
+    if (['ajustes', 'contas', 'tema', 'gatos', 'rotinas', 'trazer', 'maquinas', 'atalhos', 'memoria', 'conectores'].includes(vista))
       muda('tela', vista as 'contas');
     else if (vista === 'quadro') abreProjeto(geral()!.id);
     else if (vista === 'conversa' && threads()[1]) await abreThread(threads()[1].id);
@@ -392,6 +396,7 @@ function App() {
                 { nome: 'Widget na tela', icone: 'alfinete', certo: !!gosto().widget?.aberto, faz: () => comandos.widget() },
                 { nome: 'Todos os comandos', icone: 'busca', faz: () => abrePaleta('comandos') },
                 !!projeto() && !noGeral() && { nome: projeto()!.nome, titulo: true, faz: () => {} },
+                !!projeto() && !noGeral() && { nome: 'Instruções do projeto', icone: 'texto', faz: () => void abreInstrucoes() },
                 !!projeto() && !noGeral() && { nome: 'Renomear', icone: 'lapis', faz: () => void renomeiaProjeto() },
                 !!projeto() &&
                   !noGeral() &&
@@ -477,6 +482,7 @@ function App() {
         <Aviso />
         <VpsSeAberta />
         <LevarSeAberta />
+        <ComparaSeAberta />
         <Dialogos />
       </div>
     </Show>

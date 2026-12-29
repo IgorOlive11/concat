@@ -4,7 +4,7 @@ import { abreThread, loja, oficioDe, recarrega, tenta, vivo } from './loja';
 import { nucleo, type Thread } from './ponte';
 import { estadoTexto, Gato, Icone, Itens, Menu, pergunta, type ItemMenu } from './partes';
 
-export function Fio(p: { t: Thread; semGato?: boolean; abriu?: () => void }) {
+export function Fio(p: { t: Thread; semGato?: boolean; trecho?: string; abriu?: () => void }) {
   const [renomeando, renomeia] = createSignal(false),
     [menu, abreMenu] = createSignal<{ x: number; y: number } | null>(null),
     vida = () => vivo(p.t.id).vida;
@@ -74,7 +74,12 @@ export function Fio(p: { t: Thread; semGato?: boolean; abriu?: () => void }) {
           <Show when={!p.semGato}>
             <Gato gato={oficioDe(p.t)?.gato ?? 0} vida={vida()} lado={24} />
           </Show>
-          <span class="cheio">{p.t.nome}</span>
+          <span class="cheio">
+            {p.t.nome}
+            <Show when={p.trecho}>
+              <small>{p.trecho}</small>
+            </Show>
+          </span>
           <Show when={p.t.copia} keyed>
             {(c) => (
               <span class="fio-lugar" title={c.maquina ? `Roda em ${c.maquina}` : `Cópia separada, ramo ${c.ramo}`}>

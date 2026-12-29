@@ -4,7 +4,7 @@ import { escolheArquivos, pj } from '../../ponte';
 import { falha } from '../../loja';
 import { Botao, BotaoIcone, Icone, pergunta, type NomeIcone } from '../../partes';
 import { tipoMime } from '../../abrir';
-import { guardaMidia } from '../cena';
+import { guardaMidia, tinta } from '../midia';
 import type { Midia } from './filme';
 import { ICONE, poeVoando, trazDoProjeto } from './Linha';
 import type { Mesa } from './mesa';
@@ -24,28 +24,28 @@ const SONS = ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'];
 
 /** Textos prontos: o nome, o desenho da amostra e o que muda no motor. */
 const TEXTOS: { nome: string; texto: string; css: string; props: Record<string, unknown>; y?: number }[] = [
-  { nome: 'Simples', texto: 'Seu texto', css: '', props: { fill_color: '#ffffff' } },
-  { nome: 'Forte', texto: 'SEU TÍTULO', css: 'font-weight:900', props: { fill_color: '#ffffff', faux_bold: true, size: 150 } },
+  { nome: 'Simples', texto: 'Seu texto', css: '', props: { fill_color: tinta('white') } },
+  { nome: 'Forte', texto: 'SEU TÍTULO', css: 'font-weight:900', props: { fill_color: tinta('white'), faux_bold: true, size: 150 } },
   {
     nome: 'Contorno',
     texto: 'Seu texto',
     css: 'font-weight:800;-webkit-text-stroke:3px black;paint-order:stroke fill',
-    props: { fill_color: '#ffffff', faux_bold: true, stroke: true, stroke_color: '#000000', stroke_width: 12 },
+    props: { fill_color: tinta('white'), faux_bold: true, stroke: true, stroke_color: tinta('black'), stroke_width: 12 },
   },
   {
     nome: 'Amarelo',
     texto: 'Seu texto',
     css: 'font-weight:800;color:gold;-webkit-text-stroke:3px black;paint-order:stroke fill',
-    props: { fill_color: '#ffd400', faux_bold: true, stroke: true, stroke_color: '#000000', stroke_width: 12 },
+    props: { fill_color: tinta('gold'), faux_bold: true, stroke: true, stroke_color: tinta('black'), stroke_width: 12 },
   },
   {
     nome: 'Tarja escura',
     texto: 'Seu texto',
     css: 'background:black;padding:4px 10px;border-radius:5px',
     props: {
-      fill_color: '#ffffff',
+      fill_color: tinta('white'),
       background: true,
-      background_color: '#000000',
+      background_color: tinta('black'),
       background_opacity: 85,
       background_size: 24,
       background_radius: 14,
@@ -56,9 +56,9 @@ const TEXTOS: { nome: string; texto: string; css: string; props: Record<string, 
     texto: 'Seu texto',
     css: 'background:white;color:black;padding:4px 10px;border-radius:5px',
     props: {
-      fill_color: '#000000',
+      fill_color: tinta('black'),
       background: true,
-      background_color: '#ffffff',
+      background_color: tinta('white'),
       background_opacity: 100,
       background_size: 24,
       background_radius: 14,
@@ -68,13 +68,20 @@ const TEXTOS: { nome: string; texto: string; css: string; props: Record<string, 
     nome: 'Sombra',
     texto: 'Seu texto',
     css: 'font-weight:700;text-shadow:3px 3px 5px black',
-    props: { fill_color: '#ffffff', faux_bold: true, shadow: true, shadow_distance: 10, shadow_blur: 24, shadow_opacity: 90 },
+    props: { fill_color: tinta('white'), faux_bold: true, shadow: true, shadow_distance: 10, shadow_blur: 24, shadow_opacity: 90 },
   },
   {
     nome: 'Rodapé',
     texto: 'Nome\nO que a pessoa faz',
     css: 'font-size:13px;background:black;padding:4px 10px;text-align:center',
-    props: { fill_color: '#ffffff', size: 60, background: true, background_color: '#000000', background_opacity: 80, background_size: 20 },
+    props: {
+      fill_color: tinta('white'),
+      size: 60,
+      background: true,
+      background_color: tinta('black'),
+      background_opacity: 80,
+      background_size: 20,
+    },
     y: 0.8,
   },
 ];
@@ -372,7 +379,7 @@ export function Acervo(p: { m: Mesa; aba: Aba; poeAba: (a: Aba) => void }) {
             <button
               type="button"
               onClick={async () => {
-                const r = await m.manda<{ item: number }>('file.newColorMatte', { color: '#101018', seconds: 5 });
+                const r = await m.manda<{ item: number }>('file.newColorMatte', { color: tinta('black'), seconds: 5 });
                 const x = r && m.midia(r.item);
                 if (x) await m.poe(x);
               }}

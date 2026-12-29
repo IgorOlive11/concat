@@ -50,7 +50,9 @@ fn abre(app: &AppHandle) -> tauri::Result<()> {
             .iter()
             .any(|&(a, b, l, h)| x + lar > a + 60.0 && x < a + l - 60.0 && y >= b - 4.0 && y < b + h - 60.0)
     };
-    let canto = monitores.first().map_or((40.0, 40.0), |&(a, b, l, h)| (a + l - lar - 24.0, b + h - alt - 72.0));
+    let canto = monitores
+        .first()
+        .map_or((40.0, 40.0), |&(a, b, l, h)| (a + l - lar - 24.0, b + h - alt - 72.0));
     let (x, y) = match (n("x"), n("y")) {
         (Some(x), Some(y)) if cabe(x, y) => (x, y),
         _ => canto,

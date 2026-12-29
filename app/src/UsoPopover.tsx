@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { abreTela, contaAtiva, contaLimitada, loja, recarrega, rotuloCurtoConta, sincronizarContas, tenta } from './loja';
 import { AGENTES, NOME_AGENTE, nucleo, type Agente, type Conta, type Janela } from './ponte';
-import { IconeAgente, Interruptor, tempoRestante } from './partes';
+import { Escolha, IconeAgente, Interruptor, tempoRestante } from './partes';
 
 export function Janelas(p: { v: Janela[] }) {
   return (
@@ -65,6 +65,15 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
     p.fecha();
   };
 
+  const conversa = () => loja.estado.threads.find((t) => t.id === p.emConversa?.threadId);
+  /** Os que o agente contou na ultima vez que abriu. O Claude atende pelos apelidos mesmo antes disso. */
+  const modelos = () => {
+    const v = loja.sabe[foco()]?.modelos ?? [];
+    const sem = v.filter((m) => m.id !== 'default');
+    return sem.length || foco() !== 'claude'
+      ? sem
+      : ['Opus', 'Sonnet', 'Haiku'].map((nome) => ({ id: nome.toLowerCase(), nome, sobre: '' }));
+  };
   const abrirGestao = () => {
     p.fecha();
     if (loja.tela !== 'contas') abreTela('contas');
@@ -196,6 +205,14 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
           </Show>
         </div>
 
+        <Show when={p.emConversa?.agenteAtual === foco() && modelos().length}>
+          <Escolha
+            nome="Modelo"
+            valor={conversa()?.modelo ?? ''}
+            opcoes={[['', 'O padrão do agente'], ...modelos().map((m) => [m.id, m.nome || m.id] as const)]}
+            muda={(m) => void tenta(nucleo.mudarThread(p.emConversa!.threadId, { modelo: m })).then(recarrega)}
+          />
+        </Show>
         <Show when={ativaDoFoco()?.janelas?.length}>
           <div class="uso-cartao">
             <Janelas v={ativaDoFoco()!.janelas!} />

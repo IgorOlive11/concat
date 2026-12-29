@@ -22,13 +22,17 @@ Vêm do npm e do crates.io, com versão presa no arquivo de trava.
 | Telas | SolidJS | MIT |
 | Código | Monaco | MIT |
 | Terminal | xterm.js, portable-pty | MIT |
-| Documento | Tiptap | MIT |
+| Nota em Markdown | Tiptap | MIT |
 | Ler Markdown | marked | MIT |
-| PDF | pdf.js | Apache 2.0 |
 | Modelo 3D | three.js | MIT |
 | Planilha | GridCraft (motor, gráficos e PDF) e craft-libs, sem a tela deles | MIT ou Apache 2.0 |
-| Word e PowerPoint | fflate, para o zip | MIT |
+| Documento (Word, OpenDocument, RTF) | WordCraft (motor, desenho e formatos), revisão `835203a` | MIT ou Apache 2.0, usado sem mudança |
+| Apresentação (PowerPoint) | DeckCraft (motor, desenho e formatos), revisão `4daa5f9` | MIT ou Apache 2.0, usado sem mudança |
+| Imagem (PSD, foto, SVG) | PhotoCraft (motor, pincel, ajuste, filtro e formatos), revisão `3550f44` | MIT ou Apache 2.0, usado sem mudança |
+| PDF | PdfCraft (motor, comentário, formulário e proteção), revisão `244fae6` | MIT ou Apache 2.0, usado sem mudança |
+| Nota em Markdown para Word | fflate, para o zip | MIT |
 | Vídeo | FilmCraft (motor de corte, efeitos, texto e gravação), revisão `ac0624e` | MIT ou Apache 2.0, usado sem mudança |
+| Ouvir os sons do vídeo | Symphonia | MPL 2.0, usado sem mudança |
 | Banco | rusqlite, rust-postgres | MIT |
 | Navegador do agente | tungstenite | MIT ou Apache 2.0 |
 | Senha do banco | keyring | MIT ou Apache 2.0 |

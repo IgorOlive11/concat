@@ -138,7 +138,12 @@ impl Quadro {
         // O que acabou de entrar fica a vista, no alto da coluna e na ordem em que foi escrito.
         let ids: Vec<String> = novos.iter().map(|&n| self.cartoes[n].id.clone()).collect();
         for id in &ids {
-            let coluna = self.cartoes.iter().find(|c| c.id == *id).map(|c| c.coluna.clone()).unwrap_or_default();
+            let coluna = self
+                .cartoes
+                .iter()
+                .find(|c| c.id == *id)
+                .map(|c| c.coluna.clone())
+                .unwrap_or_default();
             let velho = (self.cartoes.iter().filter(|c| c.coluna == coluna && !ids.contains(&c.id)))
                 .min_by(|a, b| (&a.ordem, &a.id).cmp(&(&b.ordem, &b.id)))
                 .map(|c| c.id.clone());
@@ -146,7 +151,9 @@ impl Quadro {
                 let _ = self.mover(id, &coluna, velho.as_deref());
             }
         }
-        ids.iter().filter_map(|id| self.cartoes.iter().find(|c| c.id == *id).cloned()).collect()
+        ids.iter()
+            .filter_map(|id| self.cartoes.iter().find(|c| c.id == *id).cloned())
+            .collect()
     }
     pub fn mover(&mut self, cartao: &str, coluna: &str, antes_de: Option<&str>) -> R<()> {
         if !self.colunas.iter().any(|c| c.id == coluna) {

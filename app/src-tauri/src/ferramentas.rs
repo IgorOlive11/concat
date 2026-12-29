@@ -215,11 +215,129 @@ fn lista() -> Value {
             &["busca"],
             true
         ),
-        f("video_efeitos", "Lista os efeitos e as transicoes que o editor de video tem.", json!({}), &[], true),
+        f(
+            "video_efeitos",
+            "Lista os efeitos e as transicoes que o editor de video tem.",
+            json!({}),
+            &[],
+            true
+        ),
         f(
             "video_fazer",
             "Monta ou muda um video do projeto, em passos, com um desfazer so. Arquivo que nao existe nasce em pe, 1080 x 1920. Tempo: { q: 45 } e o quadro 45, { s: 1.5 } e o segundo 1,5. '$0.items.0' usa a resposta do passo 0. Midia vem pelo caminho no projeto. Ex.: { comando: 'file.import', params: { paths: ['midia/cena.mp4'] } }, { comando: 'timeline.place', params: { item: '$0.items.0', track: 'V1', time: { s: 0 } } }, { comando: 'graphics.newText', params: { text: 'Hoje, 20h', size: 120, position: [540, 400], seconds: 3, time: { s: 0 }, newClip: true } }. Confira com video_ver.",
             json!({ "arquivo": t("nome.video.json, dentro do projeto"), "passos": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "type": "object", "required": ["comando"], "properties": { "comando": t("O id, de video_comandos"), "params": { "type": "object" } } } } }),
+            &["arquivo", "passos"],
+            false
+        ),
+        f(
+            "slides_ler",
+            "Le uma apresentacao do projeto (pptx): slides, objetos com id, posicao em pontos e texto do slide atual. `pergunta` detalha: slide.inspect { index }, document.inspect, shape.inspect { id }, design.themes, animation.list, format.state.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "pergunta": t("Opcional"), "params": { "type": "object" } }),
+            &["arquivo"],
+            true
+        ),
+        f(
+            "slides_ver",
+            "Mostra um slide como imagem. Use em cada slide que voce mudou, antes de dizer que terminou: texto cortado, sobreposto ou pequeno demais so aparece aqui.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "slide": n("O primeiro e 0") }),
+            &["arquivo", "slide"],
+            true
+        ),
+        f(
+            "slides_comandos",
+            "Procura os comandos do editor de slides e o que cada um recebe. Busque em ingles. Ex.: slide.new, insert.textBox, shape, chart, table, smartArt, picture, theme, transition, animation, arrange.",
+            json!({ "busca": t("Uma palavra em ingles") }),
+            &["busca"],
+            true
+        ),
+        f(
+            "slides_fazer",
+            "Monta ou muda uma apresentacao do projeto, em passos, com um desfazer so. Arquivo que nao existe nasce. Prefira isto a gerar o pptx por programa. A pagina tem 960 x 540 pontos. Os comandos agem no slide atual (slide.go { index }) e no que esta escolhido, ou em `ids`. Imagem vem pelo caminho no projeto. Ex.: { comando: 'design.theme', params: { name: 'Nocturne' } }, { comando: 'slide.new', params: { layout: 'titleAndContent', title: 'Resultado', body: 'Vendas 12% acima' } }, { comando: 'insert.chart', params: { type: 'column', rect: [520,150,380,300], categories: ['jan','fev'], series: [{ name: 'Vendas', values: [10,12] }] } }. Uma apresentacao nova nasce sem slide: comece com slide.new. Confira com slides_ver.",
+            json!({ "arquivo": t("nome.pptx, dentro do projeto"), "passos": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "type": "object", "required": ["comando"], "properties": { "comando": t("O id, de slides_comandos"), "params": { "type": "object" } } } } }),
+            &["arquivo", "passos"],
+            false
+        ),
+        f(
+            "documento_ler",
+            "Le um documento do projeto (docx, odt, rtf): paginas, titulos, estilos, formato no cursor e palavras. `pergunta` detalha: document.text, document.inspect, document.paragraph, document.layout, review.comments, review.changes, styles.list.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "pergunta": t("Opcional"), "params": { "type": "object" } }),
+            &["arquivo"],
+            true
+        ),
+        f(
+            "documento_ver",
+            "Mostra uma pagina do documento como imagem. Use em cada pagina que voce mudou, antes de dizer que terminou.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "pagina": n("A primeira e 0") }),
+            &["arquivo", "pagina"],
+            true
+        ),
+        f(
+            "documento_comandos",
+            "Procura os comandos do editor de documentos e o que cada um recebe. Busque em ingles. Ex.: text.insert, styles.apply, select, insert.table, insert.picture, insert.chart, edit.replaceAll, caret, comment, header, toc, layout.",
+            json!({ "busca": t("Uma palavra em ingles") }),
+            &["busca"],
+            true
+        ),
+        f(
+            "documento_fazer",
+            "Escreve ou muda um documento do projeto, em passos, com um desfazer so. Arquivo que nao existe nasce. Prefira isto a gerar o docx por programa. Os comandos agem no cursor ou no trecho escolhido (select.text, caret.docEnd). Ex.: { comando: 'styles.apply', params: { style: 'Heading1' } }, { comando: 'text.insert', params: { text: 'Resultado' } }, { comando: 'text.newParagraph' }. Para nota simples use .md. Confira com documento_ver.",
+            json!({ "arquivo": t("nome.docx, dentro do projeto"), "passos": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "type": "object", "required": ["comando"], "properties": { "comando": t("O id, de documento_comandos"), "params": { "type": "object" } } } } }),
+            &["arquivo", "passos"],
+            false
+        ),
+        f(
+            "pdf_ler",
+            "Le um PDF do projeto: paginas, indice, campos de formulario e comentarios. `pergunta` detalha: text_extract { pages }, text_find { query }, text_paragraphs { page }, form_fields, comment_list, sign_list. A primeira pagina e 1.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "pergunta": t("Opcional"), "params": { "type": "object" } }),
+            &["arquivo"],
+            true
+        ),
+        f(
+            "pdf_ver",
+            "Mostra uma pagina do PDF como imagem.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "pagina": n("A primeira e 1") }),
+            &["arquivo", "pagina"],
+            true
+        ),
+        f(
+            "pdf_comandos",
+            "Procura os comandos do editor de PDF e o que cada um recebe. Busque em ingles. Ex.: text_edit, page_move, comment_add, form_fill, redact, watermark, insert.",
+            json!({ "busca": t("Uma palavra em ingles") }),
+            &["busca"],
+            true
+        ),
+        f(
+            "pdf_fazer",
+            "Muda um PDF do projeto, em passos: trocar texto, comentar, preencher campos, mexer nas paginas, proteger. Pontos contados do canto de cima da pagina. Confira com pdf_ver.",
+            json!({ "arquivo": t("nome.pdf, dentro do projeto"), "passos": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "type": "object", "required": ["comando"], "properties": { "comando": t("O id, de pdf_comandos"), "params": { "type": "object" } } } } }),
+            &["arquivo", "passos"],
+            false
+        ),
+        f(
+            "imagem_ler",
+            "Le uma imagem do projeto (psd, png, jpg): tamanho, camadas com id, tipo e lugar, e a camada ativa. `pergunta` detalha: layer.list, type.info { layer }, shape.info { layer }, document.sampleColor { x, y }.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "pergunta": t("Opcional"), "params": { "type": "object" } }),
+            &["arquivo"],
+            true
+        ),
+        f(
+            "imagem_ver",
+            "Mostra a imagem como esta agora. Use antes de dizer que terminou: texto cortado, sobreposto ou sem contraste so aparece aqui.",
+            json!({ "arquivo": t("Caminho dentro do projeto") }),
+            &["arquivo"],
+            true
+        ),
+        f(
+            "imagem_comandos",
+            "Procura os comandos do editor de imagem e o que cada um recebe. Busque em ingles. Ex.: shape.create, type.create, insert.picture, newAdjustmentLayer, layerStyle, gradient, select, mask, removeBackground, transform, crop, blur.",
+            json!({ "busca": t("Uma palavra em ingles") }),
+            &["busca"],
+            true
+        ),
+        f(
+            "imagem_fazer",
+            "Monta ou muda uma imagem em camadas, em passos, com um desfazer so. Arquivo que nao existe nasce como psd, 1080 x 1350. Mexer numa foto cria um psd ao lado e a foto fica igual. Medidas em pontos da imagem. Ex.: { comando: 'insert.picture', params: { path: 'fotos/show.jpg' } }, { comando: 'type.create', params: { x: 80, y: 300, text: 'HOJE', size: 160, font: 'Archivo', weight: 900, color: '#ffffff' } }, { comando: 'layer.layerStyle.dropShadow', params: { size: 30 } }. Confira com imagem_ver.",
+            json!({ "arquivo": t("nome.psd, dentro do projeto"), "passos": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "type": "object", "required": ["comando"], "properties": { "comando": t("O id, de imagem_comandos"), "params": { "type": "object" } } } } }),
             &["arquivo", "passos"],
             false
         ),
@@ -356,6 +474,23 @@ fn projeto_de(s: &App, n: &str) -> R<String> {
         .ok_or_else(|| format!("Nao achei o projeto {n}"))
 }
 
+/// O arquivo que o agente montou aparece na conversa, uma vez por pedido da pessoa, para abrir dali.
+fn feito(app: &AppHandle, thread: &str, faz: &str, p: &Value, r: R<Value>) -> R<Value> {
+    if let (true, Ok(x)) = (faz == "fazer", &r)
+        && let Some(a) = x["arquivo"].as_str().or(p["arquivo"].as_str())
+    {
+        let l = crate::estado::conversa(&app.state::<App>().raiz, thread);
+        let ja = l
+            .iter()
+            .rev()
+            .take_while(|x| x["de"] != "voce")
+            .any(|x| x["de"] == "arquivo" && x["texto"] == a);
+        if !ja {
+            crate::conta(app, thread, json!({ "de": "arquivo", "texto": a }));
+        }
+    }
+    r
+}
 /// Poe a pergunta na conversa e espera.
 pub fn pergunta(app: &AppHandle, thread: &str, texto: &str, opcoes: Vec<String>) -> R<String> {
     let id = crate::id();
@@ -423,10 +558,23 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
         return r;
     }
     if let Some(faz) = nome.strip_prefix("video_") {
-        return crate::filme::agente(app, &t.onde(), t.modo, faz, p);
+        return feito(app, thread, faz, p, crate::filme::agente(app, &t.onde(), t.modo, faz, p));
+    }
+    if let Some((tipo @ ("slides" | "documento" | "pdf" | "imagem"), faz)) = nome.split_once('_') {
+        let mut p = p.clone();
+        if faz == "ver" {
+            let folha = p["slide"].as_u64().or(p["pagina"].as_u64()).unwrap_or(0);
+            p["params"] = match tipo {
+                "slides" => json!({ "n": folha, "escala": 1.0, "como": "mini" }),
+                "pdf" => json!({ "n": folha.max(1) - 1, "escala": 1.4 }),
+                "imagem" => json!({ "lado": 1280 }),
+                _ => json!({ "n": folha, "escala": 1.4 }),
+            };
+        }
+        return feito(app, thread, faz, &p, crate::oficina::agente(app, &t.onde(), t.modo, tipo, faz, &p));
     }
     if let Some(faz) = nome.strip_prefix("planilha_") {
-        return crate::planilha::agente(app, &t.onde(), t.modo, faz, p);
+        return feito(app, thread, faz, p, crate::planilha::agente(app, &t.onde(), t.modo, faz, p));
     }
     match nome {
         "perguntar" => {

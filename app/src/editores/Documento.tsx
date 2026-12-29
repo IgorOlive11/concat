@@ -1,4 +1,4 @@
-// Editor de texto rico para Markdown e Word. O Markdown continua limpo, para o Git e os agentes lerem.
+// Editor de texto rico para Markdown, que continua limpo, para o Git e os agentes lerem.
 import { Editor, Extension } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 import Image from '@tiptap/extension-image';
@@ -9,17 +9,18 @@ import TaskList from '@tiptap/extension-task-list';
 import { Markdown } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js';
-import { abre as abreAba, abreArquivo, chaveSujo, marcaSujo } from '../abas';
+import { abre as abreAba, chaveSujo, marcaSujo } from '../abas';
 import { comandos } from '../comandos';
-import { aqui, falha, mexida, muda, tenta } from '../loja';
-import { Botao, BotaoIcone, Menu, pergunta, type NomeIcone } from '../partes';
+import { aqui, falha, mexida, muda } from '../loja';
+import { Botao, BotaoIcone, Menu, pergunta, type NomeIcone, palavras } from '../partes';
 import { abreFora, fazPdf, pj } from '../ponte';
+import { Abrindo } from './Abrindo';
 import { Barra } from './Barra';
-import { deBase64, endereco, guardaMidia, paraBase64 } from './cena';
+import { deBase64, endereco, guardaMidia, paraBase64 } from './midia';
 import type { Foto, No } from './docx';
 import { escapaHtml, exporta, fontesCss, semFim } from './exporta';
 import { Fiel } from './fiel';
-import { Escolhe } from './Imagem';
+import { Escolhe } from './Escolhe';
 
 const pastaDe = (c: string) => c.split('/').slice(0, -1);
 /** Caminho de imagem escrito no documento, visto a partir da raiz do projeto. */
@@ -72,12 +73,13 @@ const extensoes = (caminho: string, projeto: string, guarda: Extension) => [
 
 export default function Documento(p: { caminho: string }) {
   const projeto = aqui();
-  const word = /\.docx$/i.test(p.caminho);
   const nome = semFim(p.caminho);
   const chave = chaveSujo(p.caminho, projeto);
   const [ed, poeEd] = createSignal<Editor | null>(null);
   const [vez, avisa] = createSignal(0, { equals: false });
-  const [soTexto, poeSoTexto] = createSignal(false);
+  const [soTexto, poeSoTexto] = createSignal(false),
+    [falhou, poeFalhou] = createSignal('');
+  let folha!: HTMLDivElement;
   let versao: string | null = null;
   let topo = '';
   let quebra = '\n';
@@ -94,7 +96,7 @@ export default function Documento(p: { caminho: string }) {
     addProseMirrorPlugins: () => [
       new Plugin({
         filterTransaction: (tr) => {
-          if (calado || word || !tr.docChanged || fiel.cabe(tr.doc)) return true;
+          if (calado || !tr.docChanged || fiel.cabe(tr.doc)) return true;
           muda('aviso', 'Este trecho só muda no código.');
           return false;
         },
@@ -102,42 +104,36 @@ export default function Documento(p: { caminho: string }) {
     ],
   });
   const casa = (e: Editor, conteudo: string) => {
-    if (word) return;
     // Sem mudar nada, o texto tem que sair igual ao do disco. Se nao sai, aqui so se le.
     const bom = fiel.liga(e, conteudo.replace(/\r\n/g, '\n')) && texto(e) === topo + conteudo;
     poeSoTexto(!bom);
     e.setEditable(bom);
     if (bom) gravado = texto(e);
   };
-  const poe = (e: Editor, conteudo: string, tipo: 'markdown' | 'html') => {
+  const poe = (e: Editor, conteudo: string) => {
     calado = true;
-    if (word)
-      e.chain().setMeta('addToHistory', false).setContent(conteudo, { contentType: tipo, emitUpdate: false }).setTextSelection(1).run();
-    else casa(e, conteudo);
+    casa(e, conteudo);
     calado = false;
     avisa(0);
   };
   const le = async () => {
     try {
-      if (word) {
-        const { leDocx } = await import('./docx');
-        return { t: leDocx(deBase64(await pj(projeto, 'bytes', { caminho: p.caminho }))), tipo: 'html' as const };
-      }
       const a = await pj(projeto, 'ler', { caminho: p.caminho });
       if (a.texto === null || a.versao === versao) return null;
       versao = a.versao;
       quebra = a.texto.includes('\r\n') ? '\r\n' : '\n';
       const [cab, corpo] = separaTopo(a.texto);
       topo = cab;
-      return { t: corpo, tipo: 'markdown' as const };
+      return corpo;
     } catch (e) {
-      falha(e);
+      if (ed()) falha(e);
+      else poeFalhou(String(e));
       return null;
     }
   };
   const grava = async () => {
     const e = ed();
-    if (!e || word) return;
+    if (!e) return;
     const t = texto(e);
     if (soTexto() || t === gravado) return marcaSujo(chave, false);
     try {
@@ -153,7 +149,7 @@ export default function Documento(p: { caminho: string }) {
         })) === null
       ) {
         const c = await le();
-        if (c) poe(e, c.t, c.tipo);
+        if (c !== null) poe(e, c);
         return;
       }
       try {
@@ -173,9 +169,8 @@ export default function Documento(p: { caminho: string }) {
   const mudou = () => {
     avisa(0);
     const e = ed();
-    if (calado || !e || soTexto() || (!word && texto(e) === gravado)) return;
+    if (calado || !e || soTexto() || texto(e) === gravado) return;
     marcaSujo(chave, true);
-    if (word) return;
     clearTimeout(relogio);
     relogio = window.setTimeout(manda, 600);
   };
@@ -216,31 +211,15 @@ export default function Documento(p: { caminho: string }) {
       `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>${escapaHtml(nome)}</title><style>${await fontesCss()}@page{size:A4;margin:22mm 20mm}body{font:11pt/1.55 'Archivo Variable',sans-serif;margin:0;overflow-wrap:anywhere}h1{font-size:23pt;line-height:1.15;margin:0 0 .5em}h2{font-size:16pt;margin:1.3em 0 .4em}h3{font-size:12.5pt;margin:1.2em 0 .3em}h1,h2,h3{break-after:avoid;letter-spacing:-.01em}p{margin:0 0 .75em}ul,ol{padding-left:1.4em;margin:0 0 .75em}li p{margin:0 0 .2em}img{max-width:100%}pre{font:9pt/1.5 'JetBrains Mono Variable',monospace;background:whitesmoke;padding:10px 12px;white-space:pre-wrap;break-inside:avoid}code{font-family:'JetBrains Mono Variable',monospace;font-size:.9em}blockquote{margin:0 0 .75em;padding-left:14px;border-left:3px solid silver}table{border-collapse:collapse;width:100%;margin:0 0 1em}th,td{border:1px solid silver;padding:5px 9px;text-align:left;vertical-align:top}td p,th p{margin:0}tr{break-inside:avoid}ul[data-type=taskList]{list-style:none;padding:0}ul[data-type=taskList] li{display:flex;gap:8px}hr{border:0;border-top:1px solid silver}</style><body>${h.body.innerHTML}</body></html>`,
     );
   };
-  /** O Word original pode ter coisa que o editor nao mostra. Por isso o padrao e salvar ao lado. */
-  const salvaWord = async () => {
-    const n = await pergunta({
-      titulo: 'Salvar em Word',
-      texto: 'Com o mesmo nome, troca o original. Cabeçalho, comentários e outras coisas que não aparecem aqui se perdem.',
-      campo: 'Arquivo',
-      valor: p.caminho.replace(/( \(editado\))?\.docx$/i, ' (editado).docx'),
-      sim: 'Salvar',
-    });
-    if (!n) return;
-    const c = /\.docx$/i.test(n) ? n : `${n}.docx`;
-    if (await tenta(docx().then((b) => pj(projeto, 'gravarBytes', { caminho: c, dados: paraBase64(b) })))) {
-      marcaSujo(chave, false);
-      if (c !== p.caminho) abreArquivo(c);
-    }
-  };
-
   const monta = async (alvo: HTMLDivElement) => {
+    poeFalhou('');
     const c = await le();
-    if (!c) return;
+    if (c === null) return;
     const e = new Editor({
       element: alvo,
       extensions: extensoes(p.caminho, projeto, guarda),
-      content: c.t,
-      contentType: c.tipo,
+      content: c,
+      contentType: 'markdown',
       onUpdate: mudou,
       onSelectionUpdate: () => avisa(0),
       editorProps: {
@@ -257,7 +236,7 @@ export default function Documento(p: { caminho: string }) {
         },
       },
     });
-    casa(e, c.t);
+    casa(e, c);
     poeEd(e);
   };
   const recebe = (f: File[]) => {
@@ -284,20 +263,17 @@ export default function Documento(p: { caminho: string }) {
           .replace(/\.\w+$/, ''),
       })
       .run();
-  const salvar = () => {
-    if (word) void salvaWord();
-    else manda();
-  };
+  const salvar = () => manda();
   comandos.salvar = salvar;
   createEffect(
     on(
       mexida,
       async (m) => {
-        if (word || m.projeto !== projeto || (m.caminhos.length && !m.caminhos.includes(p.caminho)) || relogio) return;
+        if (m.projeto !== projeto || (m.caminhos.length && !m.caminhos.includes(p.caminho)) || relogio) return;
         await fila;
         const e = ed();
         const c = await le();
-        if (e && c) poe(e, c.t, c.tipo);
+        if (e && c !== null) poe(e, c);
       },
       { defer: true },
     ),
@@ -367,10 +343,6 @@ export default function Documento(p: { caminho: string }) {
         exporta={[
           { nome: 'Word', faz: () => void exporta(`${nome}.docx`, docx, p.caminho) },
           { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, pdf, p.caminho) },
-          word && {
-            nome: 'Markdown',
-            faz: () => void exporta(`${nome}.md`, async () => new TextEncoder().encode(texto(ed()!)), p.caminho),
-          },
         ]}
       >
         <Show when={ed() && !soTexto()}>
@@ -413,11 +385,6 @@ export default function Documento(p: { caminho: string }) {
               ]}
             />
           </Show>
-          <Show when={word}>
-            <Botao compacto onClick={() => void salvaWord()}>
-              Salvar
-            </Botao>
-          </Show>
         </Show>
       </Barra>
       <Show when={soTexto()}>
@@ -434,10 +401,13 @@ export default function Documento(p: { caminho: string }) {
           if (e.target === e.currentTarget) ed()?.commands.focus('end');
         }}
       >
-        <div class="folha-doc" ref={(e) => void monta(e)} />
+        <Show when={falhou()}>
+          <Abrindo caminho={p.caminho} erro={falhou()} deNovo={() => void monta(folha)} />
+        </Show>
+        <div class="folha-doc" classList={{ some: !!falhou() }} ref={(e) => void monta((folha = e))} />
       </div>
       <footer class="rodape-ed">
-        <span class="num">{(vez(), ed()?.state.doc.textContent.trim().split(/\s+/).filter(Boolean).length ?? 0)} palavras</span>
+        <span class="num">{palavras((vez(), ed()?.state.doc.textContent.trim().split(/\s+/).filter(Boolean).length ?? 0))}</span>
       </footer>
     </section>
   );

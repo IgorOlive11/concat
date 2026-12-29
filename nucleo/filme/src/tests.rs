@@ -197,7 +197,8 @@ fn a_fila_encosta_empurra_e_nao_apaga_ninguem() {
         x.faz("clip.link", json!({ "clips": [v[i].0, a[i].0] })).unwrap();
     }
     // Uma musica na mesma trilha do som, bem onde o terceiro som cairia, e um texto em cima.
-    x.faz("timeline.place", json!({ "item": m[1], "track": "A1", "time": { "q": 100 } })).unwrap();
+    x.faz("timeline.place", json!({ "item": m[1], "track": "A1", "time": { "q": 100 } }))
+        .unwrap();
     let musica = de(&x, "audio", 0).last().unwrap().0;
     x.faz(
         "graphics.newText",

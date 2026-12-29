@@ -2,7 +2,7 @@
 import { createStore, produce } from 'solid-js/store';
 import { aqui, muda } from './loja';
 
-export type TipoAba = 'arquivo' | 'mudanca' | 'versoes' | 'pedidos' | 'provas' | 'navegador' | 'banco' | 'publicar' | 'busca';
+export type TipoAba = 'arquivo' | 'mudanca' | 'versoes' | 'pedidos' | 'provas' | 'navegador' | 'banco' | 'publicar' | 'busca' | 'comparar';
 export type Aba = {
   id: string;
   tipo: TipoAba;
@@ -12,12 +12,14 @@ export type Aba = {
   de?: string | null;
   linha?: number;
   permissao?: string;
+  /** O nome com que a aba abriu, quando o editor passou a gravar outro arquivo: a tela segue a mesma. */
+  nasceu?: string;
   /** Com que ferramenta o arquivo esta aberto. */
   como?: string;
   /** Oficio que abriu esta aba sozinho, para mostrar o gato dele. */
   quem?: string;
 };
-const NOMES_DE = { versoes: 1, pedidos: 1, provas: 1, navegador: 1, banco: 1, publicar: 1, busca: 1 };
+const NOMES_DE = { versoes: 1, pedidos: 1, provas: 1, navegador: 1, banco: 1, publicar: 1, busca: 1, comparar: 1 };
 type Mesa = { abertas: Aba[]; atual: string; aoLado?: string };
 const CHAVE = 'concat.abas',
   le = <T>(k: string, p: T): T => {
@@ -56,8 +58,11 @@ export const abaAtual = () => abas().find((a) => a.id === mesas[aqui()]?.atual);
 export const chaveSujo = (caminho: string, projeto = aqui()) => `${projeto}:${caminho}`;
 
 export const abre = (a: Omit<Aba, 'id'> & { id?: string }) => {
-  const id = a.id ?? `${a.tipo}:${a.caminho ?? ''}${a.lado ? `@${a.lado}` : ''}`,
-    p = aqui();
+  const p = aqui(),
+    ja = a.id ? undefined : mesas[p]?.abertas.find((y) => y.tipo === a.tipo && y.caminho === a.caminho && y.lado === a.lado),
+    feito = `${a.tipo}:${a.caminho ?? ''}${a.lado ? `@${a.lado}` : ''}`,
+    // A aba que nasceu com este nome pode ja estar com outro arquivo.
+    id = a.id ?? ja?.id ?? (mesas[p]?.abertas.some((y) => y.id === feito) ? `${feito}#${Date.now()}` : feito);
   if (!p) return;
   mudaMesas(
     produce((m) => {

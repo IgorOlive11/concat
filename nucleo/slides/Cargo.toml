@@ -1,0 +1,16 @@
+[package]
+name = "concat-slides"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+# O motor do DeckCraft, sem a tela dele: le e grava PowerPoint, desenha, anima e entende ponteiro e teclado.
+deckcraft-anim = { git = "https://github.com/storytold/deckcraft", rev = "4daa5f9d6bddae84be5801a2f7ee5b58aa0d57c5" }
+deckcraft-engine = { git = "https://github.com/storytold/deckcraft", rev = "4daa5f9d6bddae84be5801a2f7ee5b58aa0d57c5" }
+deckcraft-fonts = { git = "https://github.com/storytold/deckcraft", rev = "4daa5f9d6bddae84be5801a2f7ee5b58aa0d57c5" }
+deckcraft-text = { git = "https://github.com/storytold/deckcraft", rev = "4daa5f9d6bddae84be5801a2f7ee5b58aa0d57c5" }

@@ -14,9 +14,10 @@ import {
   type Thread,
   type Versao,
 } from './ponte';
-import { paleta, PRONTOS } from '../../tema/nucleo.js';
+import { PRONTOS } from '../../tema/nucleo.js';
 import { trechos } from './codigo/diferenca';
 import { tipoMime } from './abrir';
+import { caminhosGravados, oficina, oficinaPinta } from './previa/oficina';
 
 const agora = Math.floor(Date.now() / 1000),
   conta = (id: string, agente: Conta['agente'], email: string | null, usado: number | null, o: Partial<Conta> = {}): Conta => ({
@@ -116,72 +117,7 @@ const arquivos: Record<string, string> = {
     ],
   }),
 };
-// As amostras usam as cores do Índigo, o tema de fábrica.
-const K: Record<string, string> = { ...(paleta(PRONTOS[0]) as unknown as Record<string, string>), cor: PRONTOS[0].cor, c2: PRONTOS[0].c2 };
-const T = (texto: string, x: number, y: number, w: number, h: number, tamanho: number, o: object = {}) => ({
-    tipo: 'texto',
-    texto,
-    x,
-    y,
-    w,
-    h,
-    tamanho,
-    cor: K.tx,
-    ...o,
-  }),
-  F = (forma: string, x: number, y: number, w: number, h: number, fundo: string, o: object = {}) => ({
-    tipo: 'forma',
-    forma,
-    x,
-    y,
-    w,
-    h,
-    fundo,
-    ...o,
-  });
-arquivos['midia/novidade.slides.json'] = JSON.stringify({
-  tipo: 'concat/slides',
-  w: 1280,
-  h: 720,
-  fundo: K.bg,
-  slides: [
-    {
-      itens: [
-        F('retangulo', 80, 232, 96, 12, K.cor),
-        T('Frete grátis de verdade', 80, 272, 1040, 104, 88, { peso: 700, entrelinha: 1.05 }),
-        T('O que muda na versão 2.4.1', 80, 392, 900, 42, 32, { cor: K.mu }),
-      ],
-      notas: 'Abrir com o caso do pedido de 199 reais.',
-    },
-    {
-      itens: [
-        T('O que muda', 80, 72, 1120, 64, 52, { peso: 700 }),
-        T('- Quem chega no limite não paga\n- Cupom entra antes da conta\n- Pedido cancelado não cobra', 80, 190, 1120, 260, 36, {
-          entrelinha: 1.6,
-        }),
-      ],
-    },
-    {
-      itens: [
-        T('+18%', 80, 180, 1120, 270, 240, { peso: 700, cor: K.c2, entrelinha: 1.05 }),
-        T('pedidos fechados no mês de teste', 80, 480, 1000, 48, 38),
-      ],
-    },
-  ],
-});
-arquivos['midia/post.imagem.json'] = JSON.stringify({
-  tipo: 'concat/imagem',
-  w: 1080,
-  h: 1080,
-  fundo: K.cd,
-  itens: [
-    F('elipse', 560, -160, 760, 760, K.cor, { nome: 'Bola' }),
-    F('elipse', 700, 640, 520, 520, K.c2, { nome: 'Bola laranja' }),
-    T('Frete grátis\na partir de\nR$ 199', 90, 360, 860, 400, 124, { peso: 700, entrelinha: 1.05 }),
-    F('retangulo', 90, 850, 330, 92, K.ac, { nome: 'Botão', raio: 8 }),
-    T('Comprar', 90, 850, 330, 92, 42, { peso: 700, cor: K.ao, alinha: 'center', vertical: 'meio' }),
-  ],
-});
+for (const c of caminhosGravados) arquivos[c] = '';
 arquivos['midia/novidade.video.json'] = '{}';
 const base: Record<string, string> = { ...arquivos, 'src/frete/cupom.ts': arquivos['src/frete/cupom.ts'].replace('Math.max(0, ', '(') };
 const estado: Estado = {
@@ -556,7 +492,7 @@ const filme = {
       id: 5,
       nome: 'Legendas',
       some: false,
-      estilo: { size: 54, color: [255, 255, 255], background: true, outline: 0, anchor: 'bottom', margin: 0.08 },
+      estilo: { size: 54, color: [255, 255, 255], background: true, ['outline']: 0, anchor: 'bottom', margin: 0.08 },
       falas: ['O frete ficou grátis', 'para compras a partir de R$ 199', 'e o pedido chega amanhã'].map((texto, i) => ({
         id: 50 + i,
         de: 20 + i * 100,
@@ -657,7 +593,7 @@ const naMesa = (p: Record<string, unknown>): unknown => {
                   ajusteFalso('font_style', 'Style', 'Bold'),
                   ajusteFalso('size', 'Size', 104, 1, 500, 'px'),
                   { ...ajusteFalso('align', 'Align', 1), anima: false },
-                  ajusteFalso('fill_color', 'Fill', '#ffffff'),
+                  ajusteFalso('fill_color', 'Fill', 'white'),
                   ajusteFalso('tracking', 'Tracking', 0, -100, 1000, ''),
                   ajusteFalso('leading', 'Leading', 0, -100, 500, ''),
                   ajusteFalso('stroke', 'Stroke', false),
@@ -1039,6 +975,10 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
       return copia(await naMesa(a.pedido as Record<string, unknown>));
     case 'filme_quadro':
       return quadroFalso(a.quadro as number, a.escala as number);
+    case 'oficina':
+      return copia(oficina(a.caminho as string, a.pedido as { faz: string }));
+    case 'oficina_pinta':
+      return oficinaPinta(a.caminho as string, a.pedido as Record<string, number>);
     case 'filme_efeitos':
       return [];
     case 'filme_toca':
@@ -1066,6 +1006,24 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
           parada: false,
         },
       ];
+    case 'conectores':
+      return [
+        { nome: 'github', onde: 'https://api.githubcopilot.com/mcp/', estado: 'pronto', motivo: '', da_conta: false },
+        { nome: 'claude.ai Gmail', onde: 'https://gmailmcp.googleapis.com/mcp/v1', estado: 'pronto', motivo: '', da_conta: true },
+        { nome: 'Notion', onde: 'https://mcp.notion.com/mcp', estado: 'entrar', motivo: '', da_conta: false },
+        { nome: 'estoque', onde: 'npx -y servidor-estoque', estado: 'falhou', motivo: 'O programa fechou sozinho', da_conta: false },
+      ];
+    case 'conector_por':
+    case 'conector_tirar':
+    case 'conector_entrar':
+      return null;
+    case 'buscar_conversas': {
+      const q = String(a.texto).toLowerCase();
+      return Object.entries(linhas).flatMap(([id, l]) => {
+        const f = l.find((x) => 'texto' in x && String(x.texto).toLowerCase().includes(q));
+        return f && 'texto' in f ? [{ thread: id, trecho: String(f.texto).slice(0, 140), quando: agora }] : [];
+      });
+    }
     case 'orca_ver':
       return [
         { nome: 'loja', pasta: '/projetos/loja', conversas: 12, tem: false },
@@ -1101,7 +1059,7 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
       const alvo = estado.threads.find((x) => x.id === a.thread)!;
       alvo.copia = {
         maquina: a.maquina as string | null,
-        pasta: '/home/deploy/.concat/copias/t1',
+        pasta: '/home/runner/.concat/copias/t1',
         ramo: a.maquina ? 'corrige-frete' : 'frete-gratis-nao-aplica',
         doRamo: 'corrige-frete',
       };

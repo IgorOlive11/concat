@@ -153,7 +153,14 @@ pub fn copia_ver(s: State<App>, projeto: String) -> R<Value> {
 
 /// Leva a conversa. `maquina` vazia: copia separada aqui. Se o agente estava no meio, ele continua de la.
 #[tauri::command(async)]
-pub fn copia_levar(app: AppHandle, s: State<App>, thread: String, maquina: Option<String>, junto: Vec<String>, modo: Option<Modo>) -> R<()> {
+pub fn copia_levar(
+    app: AppHandle,
+    s: State<App>,
+    thread: String,
+    maquina: Option<String>,
+    junto: Vec<String>,
+    modo: Option<Modo>,
+) -> R<()> {
     let t = s.thread(&thread)?;
     if t.copia.is_some() {
         return Err("Esta conversa ja esta numa copia. Traga de volta antes.".into());
@@ -197,7 +204,11 @@ pub fn copia_levar(app: AppHandle, s: State<App>, thread: String, maquina: Optio
     let _ = app.emit("estado", ());
     match r {
         Ok(c) => {
-            conta(&app, &thread, json!({ "de": "lugar", "maquina": c.maquina, "ramo": c.ramo, "foi": true }));
+            conta(
+                &app,
+                &thread,
+                json!({ "de": "lugar", "maquina": c.maquina, "ramo": c.ramo, "foi": true }),
+            );
             if trabalhava {
                 crate::ligar(&app, &thread)?;
                 manda(&app, &thread, "Continue de onde parou.", &[])?;
@@ -286,7 +297,11 @@ pub fn copia_largar(app: AppHandle, s: State<App>, thread: String) -> R<()> {
         }
         Ok(())
     })?;
-    conta(&app, &thread, json!({ "de": "lugar", "maquina": c.maquina, "foi": false, "largou": true }));
+    conta(
+        &app,
+        &thread,
+        json!({ "de": "lugar", "maquina": c.maquina, "foi": false, "largou": true }),
+    );
     let _ = app.emit("estado", ());
     Ok(())
 }
@@ -307,8 +322,8 @@ mod testes {
     use super::*;
     #[test]
     fn a_sessao_vai_para_a_pasta_certa() {
-        assert_eq!(nome_da_pasta("/home/eu/.concat/copias/t1"), "-home-eu--concat-copias-t1");
-        assert_eq!(nome_da_pasta(r"C:\Users\eu\site"), "C--Users-eu-site");
+        assert_eq!(nome_da_pasta("/home/runner/.concat/copias/t1"), "-home-runner--concat-copias-t1");
+        assert_eq!(nome_da_pasta(r"D:\obra\site"), "D--obra-site");
         assert_eq!(
             lugar_da_sessao(Agente::Codex, "x", "/p", Some(Path::new("sessions/2026/12/a-x.jsonl"))).as_deref(),
             Some("sessions/2026/12/a-x.jsonl")

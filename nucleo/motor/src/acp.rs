@@ -1,6 +1,6 @@
 //! Protocolo ACP (Agent Client Protocol): JSON-RPC 2.0 por linha sobre stdio.
 //! Usado por Gemini CLI (`gemini --acp`), Antigravity (`agy acp --stdio`) e OpenCode (`opencode acp`).
-use crate::{Anexo, Evento, Modo, Mudanca, Passo, Pedido, Protocolo, alvo, texto};
+use crate::{Anexo, Evento, Modo, Mudanca, Passo, Pedido, Protocolo, alvo, opcoes, texto};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -195,10 +195,12 @@ impl Protocolo for Acp {
                 let fila = std::mem::take(&mut self.fila);
                 let mut mandar: Vec<Value> = self.modo_pedido(l).into_iter().collect();
                 mandar.extend(fila.iter().map(|t| self.enviar_turno(t)));
-                return Passo {
-                    eventos: vec![Evento::Pronto { sessao: s }],
-                    mandar,
-                };
+                let modelos = opcoes(&l["result"]["models"]["availableModels"], "/modelId", "/name", "/description");
+                let mut eventos = vec![Evento::Pronto { sessao: s }];
+                if !modelos.is_empty() {
+                    eventos.push(Evento::Sabe { comandos: vec![], modelos });
+                }
+                return Passo { eventos, mandar };
             }
             if id.is_some() && id == self.turno {
                 self.turno = None;
@@ -300,6 +302,13 @@ impl Protocolo for Acp {
                     self.acumulado.push_str(&pedaco);
                     let id = format!("acp-{}", self.turno.unwrap_or(0));
                     return vec![Evento::Pedaco { id, texto: pedaco }].into();
+                }
+                "available_commands_update" => {
+                    return vec![Evento::Sabe {
+                        comandos: opcoes(&u["availableCommands"], "/name", "/input/hint", "/description"),
+                        modelos: vec![],
+                    }]
+                    .into();
                 }
                 "tool_call" | "toolCall" => {
                     let id = texto(u, "/toolCallId");

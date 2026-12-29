@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import { abreProjeto, abreTela, loja, muda, novaConversa, projeto, projetos, recarrega, tenta } from './loja';
-import { AGENTES, INSTALAR_AGENTE, NOME_AGENTE, nucleo, type Agente } from './ponte';
+import { abreArquivo } from './abas';
+import { abreProjeto, abreTela, aqui, loja, muda, novaConversa, projeto, projetos, recarrega, tenta } from './loja';
+import { AGENTES, INSTALAR_AGENTE, NOME_AGENTE, nucleo, pj, type Agente } from './ponte';
 import { Botao, Gato, IconeAgente, pergunta } from './partes';
 import { escolheGato } from './Falas';
 import { abreVps } from './Vps';
@@ -127,6 +128,17 @@ export const tiraProjeto = async () => {
 export const renomeiaProjeto = async () => {
   const n = await pergunta({ titulo: 'Nome do projeto', campo: 'Nome', valor: projeto()!.nome, sim: 'Salvar' });
   if (n) await tenta(nucleo.renomearProjeto(loja.projeto, n)).then(recarrega);
+};
+/** O que todo agente le antes de trabalhar neste projeto. */
+export const abreInstrucoes = async () => {
+  const p = aqui(),
+    raiz = await tenta(pj(p, 'listar', { dir: '' }));
+  if (!raiz) return;
+  const tem = ['AGENTS.md', 'CLAUDE.md'].find((n) => raiz.some((x) => x.nome === n));
+  if (tem) return void abreArquivo(tem);
+  if ((await pergunta({ titulo: 'Criar as instruções do projeto?', texto: 'AGENTS.md e CLAUDE.md', sim: 'Criar' })) === null) return;
+  const poe = (caminho: string, texto: string) => tenta(pj(p, 'gravar', { caminho, texto, antes: null }).then(() => true));
+  if ((await poe('AGENTS.md', `# ${projeto()!.nome}\n\n`)) && (await poe('CLAUDE.md', '@AGENTS.md\n'))) abreArquivo('AGENTS.md');
 };
 export const trazConversas = async () => {
   const n = await tenta(nucleo.trazerDoClaude(loja.projeto));

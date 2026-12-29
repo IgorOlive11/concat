@@ -15,8 +15,13 @@
 - **Pedido grande vira especificação.** É um jeito de o agente trabalhar, dentro da conversa. A pessoa escolhe entre aprovar cada fase ou receber tudo pronto.
 - **Existe um agente fora dos projetos.** No Geral, ele vê o quadro e todos os projetos.
 - **O gato é o estado do agente.** Trabalha, espera você, dorme sem limite, fala.
+- **Mandar enquanto o agente trabalha entra na fila.** Nada se perde e nada interrompe.
+- **Comparar é lado a lado.** O mesmo pedido vai para dois a quatro agentes, cada um na sua cópia, e a pessoa fica com um.
+- **Senha de serviço nunca passa pelo Concat.** Conectar Notion ou GitHub usa o programa oficial do agente.
 - **O limite acaba, o trabalho continua.** A thread passa para a próxima conta da própria pessoa e avisa.
-- **Os editores ficam dentro do app**, com código aberto reaproveitado. Cada um tem uma régua: CapCut, Photoshop, Excel, Word, PowerPoint.
+- **Os editores ficam dentro do app**, com código aberto reaproveitado e a tela do Concat por cima. Cada um tem uma régua: CapCut, Photoshop, Excel, Word, PowerPoint, Acrobat.
+- **Pessoa e agente mexem no mesmo arquivo aberto.** O que o agente faz aparece na hora, num desfazer só, e no modo de perguntar fica sem salvar.
+- **A foto original não muda sozinha.** Mexer num formato sem camadas grava um PSD ao lado.
 - **Tudo sai em formato comum:** DOCX, XLSX, PPTX, PDF, PNG, MP4, CSV.
 - **Anotar não interrompe.** Um atalho configurável abre a caixa, e ela só pergunta o que faltou.
 - **Leve.** Se uma parte pesa, ela carrega só quando alguém abre.

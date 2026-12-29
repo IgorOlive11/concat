@@ -321,7 +321,9 @@ pwd",
         if self.sombra.is_some() {
             return Err("Uma copia separada precisa de um projeto com Git. Comece em Versoes.".into());
         }
-        let base = self.cabeca().ok_or("Salve a primeira versao do projeto antes de separar uma copia")?;
+        let base = self
+            .cabeca()
+            .ok_or("Salve a primeira versao do projeto antes de separar uma copia")?;
         let foto = self.foto()?;
         let nome = apelido(titulo);
         let existe = |r: &str| self.git(&["show-ref", "--verify", "-q", &format!("refs/heads/{r}")], &[]).is_ok();
@@ -555,11 +557,7 @@ pub fn recebe(maquina: &str, caminho: &str) -> R<Vec<u8>> {
         .spawn()
         .map_err(|e| format!("Nao consegui abrir o ssh: {e}"))?;
     let mut v = vec![];
-    f.stdout
-        .take()
-        .ok_or("sem saida")?
-        .read_to_end(&mut v)
-        .map_err(|e| e.to_string())?;
+    f.stdout.take().ok_or("sem saida")?.read_to_end(&mut v).map_err(|e| e.to_string())?;
     let o = f.wait_with_output().map_err(|e| e.to_string())?;
     if o.status.success() {
         Ok(v)

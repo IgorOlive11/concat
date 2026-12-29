@@ -113,7 +113,7 @@ export function Agentes() {
       </nav>
       <Show when={aberto()}>
         <div class="agentes-fim">
-          <Divisa nome="Altura dos agentes" guarda="l-agentes" padrao={260} min={110} max={640} deitada />
+          <Divisa nome="Altura dos agentes" guarda="l-agentes" padrao={Math.round(innerHeight * 0.42)} min={110} max={640} deitada />
         </div>
       </Show>
     </>

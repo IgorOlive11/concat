@@ -184,7 +184,13 @@ pub fn filme(app: AppHandle, f: State<Filmes>, projeto: String, caminho: String,
         Pedido::Fechar => Value::Null,
         // Miniatura e onda demoram: saem do retrato, sem segurar quem edita.
         Pedido::Tira { midia, segundos, alto } => {
-            json!(x.retrato().tira(midia, &segundos, alto).iter().map(|b| B64.encode(b)).collect::<Vec<_>>())
+            json!(
+                x.retrato()
+                    .tira(midia, &segundos, alto)
+                    .iter()
+                    .map(|b| B64.encode(b))
+                    .collect::<Vec<_>>()
+            )
         }
         Pedido::Onda { midia, por_segundo } => json!(B64.encode(x.retrato().onda(midia, por_segundo))),
         Pedido::Foto { quadro } => {
@@ -260,7 +266,9 @@ fn pacote(tipo: u32, a: u32, b: u32, c: u32, dados: &[u8]) -> Vec<u8> {
 #[tauri::command(async)]
 pub fn filme_quadro(app: AppHandle, projeto: String, caminho: String, quadro: i64, escala: f32) -> R<Response> {
     let r = abre(&app, &projeto, &caminho, false)?.retrato();
-    let (w, h, px) = r.quadro(quadro, escala.clamp(0.05, 1.0)).ok_or("Não consegui desenhar esse quadro")?;
+    let (w, h, px) = r
+        .quadro(quadro, escala.clamp(0.05, 1.0))
+        .ok_or("Não consegui desenhar esse quadro")?;
     Ok(Response::new(pacote(1, quadro as u32, w, h, &px)))
 }
 
@@ -296,7 +304,10 @@ pub fn filme_toca(app: AppHandle, projeto: String, caminho: String, de: i64, esc
                 continue;
             }
             let b: Vec<u8> = r.som(agora, bloco).iter().flat_map(|s| s.to_le_bytes()).collect();
-            if cs.send(InvokeResponseBody::Raw(pacote(2, feito as u32, sr, bloco as u32, &b))).is_err() {
+            if cs
+                .send(InvokeResponseBody::Raw(pacote(2, feito as u32, sr, bloco as u32, &b)))
+                .is_err()
+            {
                 vs.store(false, Relaxed);
                 break;
             }
@@ -316,7 +327,9 @@ pub fn filme_toca(app: AppHandle, projeto: String, caminho: String, de: i64, esc
                 continue;
             }
             proximo.store(q + 1, Relaxed);
-            let Some((w, h, px)) = r.quadro(q, escala.clamp(0.05, 1.0)) else { continue };
+            let Some((w, h, px)) = r.quadro(q, escala.clamp(0.05, 1.0)) else {
+                continue;
+            };
             if !vivo.load(Relaxed) || canal.send(InvokeResponseBody::Raw(pacote(1, q as u32, w, h, &px))).is_err() {
                 vivo.store(false, Relaxed);
                 break;

@@ -1,0 +1,596 @@
+/* O editor de slides. Cor, camada e letra vem do tema. */
+.sl-barra {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.sl-barra > .comum,
+.sl-novo > .comum {
+  gap: 7px;
+}
+/* Com um texto escolhido, os botoes de por ficam so com o icone, e a barra cabe numa linha. */
+.sl-barra.encolhe > .comum {
+  gap: 0;
+  padding: 0 9px;
+  font-size: 0;
+}
+.encolhe .sl-fonte {
+  width: 116px;
+}
+.encolhe .campo-n > span {
+  display: none;
+}
+.encolhe .campo-n select {
+  max-width: 132px;
+}
+.sl-risco {
+  align-self: stretch;
+  width: 1px;
+  margin: 4px 4px;
+  background: var(--l2);
+}
+.sl-fonte {
+  width: 148px;
+  min-height: 32px;
+}
+.sl-tam {
+  width: 64px;
+  min-height: 32px;
+}
+.sl-n {
+  font-weight: 700;
+}
+.sl-i {
+  font-style: italic;
+}
+.sl-s {
+  text-decoration: underline;
+}
+.sl-cor {
+  padding: 0 4px;
+  border-bottom: 3px solid;
+  line-height: 1.15;
+}
+.sl-falta {
+  flex: none;
+  margin: 0;
+  padding: 6px 14px;
+  border-bottom: 1px solid var(--l1);
+  color: var(--wa);
+  font-size: 13.5px;
+}
+.sl-area {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* ---- miniaturas ---- */
+.sl-tiras {
+  flex: none;
+  width: 204px;
+  min-height: 0;
+  padding-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-right: 1px solid var(--l1);
+  background: var(--pn);
+}
+.sl-novo {
+  margin: 0 12px;
+  display: flex;
+}
+.sl-novo > .comum {
+  min-height: 34px;
+  padding: 0 9px;
+}
+.sl-novo > .comum:first-child {
+  flex: 1;
+  border-radius: 4px 0 0 4px;
+}
+.sl-novo > .comum:last-child {
+  border-left: 0;
+  border-radius: 0 4px 4px 0;
+}
+.sl-tiras ol {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 12px 16px 4px;
+  overflow: auto;
+  list-style: none;
+}
+.sl-tiras li {
+  position: relative;
+  padding: 5px 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.sl-tiras li > button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--l2);
+  border-radius: 4px;
+  background: white;
+}
+.sl-tiras li > button canvas {
+  width: 100%;
+  display: block;
+}
+.sl-tiras li > button:hover {
+  border-color: var(--lk);
+}
+.sl-tiras li.sel > button {
+  border-color: var(--a2);
+  box-shadow: 0 0 0 2px var(--a2);
+}
+.sl-tiras li.pula > button {
+  opacity: 0.4;
+}
+.sl-ordem {
+  flex: none;
+}
+.sl-tiras .sl-ordem {
+  width: 24px;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+  color: var(--mu);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+.sl-tiras li.sel .sl-ordem {
+  color: var(--tx);
+}
+.sl-tiras li.pula .sl-ordem {
+  text-decoration: line-through;
+}
+.sl-tiras li.antes::before,
+.sl-tiras li.depois::after {
+  content: '';
+  position: absolute;
+  left: 30px;
+  right: 0;
+  top: -1px;
+  height: 2px;
+  background: var(--a2);
+}
+.sl-tiras li.depois::after {
+  top: auto;
+  bottom: -1px;
+}
+.sl-tiras .sl-secao {
+  padding: 8px 0 2px 8px;
+  align-items: center;
+  color: var(--t2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.sl-secao .icone-btn {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---- a pagina ---- */
+.sl-miolo {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--so);
+}
+.sl-palco {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  touch-action: none;
+}
+.of-teclado {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  resize: none;
+  pointer-events: none;
+}
+.sl-centro {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+}
+.sl-folha {
+  position: relative;
+  background: white;
+  box-shadow: 0 0 0 1px var(--l2);
+}
+.sl-folha.escondido canvas {
+  opacity: 0.45;
+}
+.sl-folha canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.sl-marcas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.sl-marcas * {
+  vector-effect: non-scaling-stroke;
+}
+.sl-caixa {
+  fill: none;
+  stroke: var(--a2);
+  stroke-width: 1.5px;
+}
+.sl-caixa.escreve {
+  stroke-dasharray: 4 3;
+}
+.sl-alca {
+  fill: white;
+  stroke: var(--a2);
+  stroke-width: 1.5px;
+}
+.sl-alca.jeito,
+.sl-alca.sel {
+  fill: var(--wa);
+}
+.sl-guia {
+  fill: none;
+  stroke: var(--wa);
+  stroke-width: 1px;
+}
+.sl-laco {
+  fill: rgba(var(--ar), 0.14);
+  stroke: var(--a2);
+  stroke-width: 1px;
+}
+.sl-trecho {
+  fill: rgba(var(--ar), 0.38);
+}
+.sl-cursor {
+  fill: none;
+  stroke: gray;
+  stroke-width: 1.5px;
+  mix-blend-mode: difference;
+  animation: sl-pisca 1.06s steps(1) 12;
+}
+@keyframes sl-pisca {
+  50% {
+    opacity: 0;
+  }
+}
+.sl-vazio {
+  width: min(70%, 640px);
+  aspect-ratio: 16 / 9;
+  border: 1px dashed var(--l3);
+  border-radius: 6px;
+  color: var(--t2);
+}
+.sl-notas {
+  flex: none;
+  height: 120px;
+  padding: 12px 18px;
+  border: 0;
+  border-top: 1px solid var(--l1);
+  background: var(--pn);
+  color: var(--tx);
+  font: inherit;
+  resize: vertical;
+}
+.sl-pe {
+  flex: none;
+  min-height: 36px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--l1);
+  background: var(--pn);
+  color: var(--t2);
+  font-size: 13.5px;
+}
+.sl-pe > button {
+  min-height: 28px;
+  padding: 0 8px;
+  border-radius: 4px;
+}
+.sl-pe > button:not(.icone-btn):hover,
+.sl-pe > button[aria-pressed='true'] {
+  background: rgba(var(--ar), var(--as));
+  color: var(--tx);
+}
+.sl-pe .icone-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+/* ---- ajustes ---- */
+.sl-painel {
+  flex: none;
+  width: 288px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--l1);
+  background: var(--pn);
+}
+.sl-abas {
+  flex: none;
+  display: flex;
+  border-bottom: 1px solid var(--l1);
+}
+.sl-abas button {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  font-size: 13.5px;
+  color: var(--mu);
+}
+.sl-abas button:hover {
+  color: var(--tx);
+}
+.sl-abas [aria-selected='true'] {
+  color: var(--tx);
+  box-shadow: inset 0 -2px 0 var(--a2);
+}
+.sl-corpo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+.sl-corpo .grupo-ed .acoes {
+  flex-wrap: wrap;
+}
+.sl-dica {
+  padding: 16px;
+}
+.sl-opcoes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.sl-opcoes button {
+  min-height: 34px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: var(--cd);
+  color: var(--t2);
+  font-size: 13.5px;
+  text-align: left;
+}
+.sl-opcoes button:hover {
+  background: rgba(var(--ar), var(--as));
+  color: var(--tx);
+}
+.sl-temas {
+  max-height: 268px;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.sl-temas button {
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  color: var(--mu);
+}
+.sl-temas span {
+  height: 48px;
+  padding: 5px 7px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 1px solid var(--l2);
+  border-radius: 4px;
+  font-size: 15px;
+  line-height: 1;
+  text-align: left;
+}
+.sl-temas button:hover span {
+  border-color: var(--lk);
+}
+.sl-temas i {
+  height: 5px;
+  display: flex;
+}
+.sl-temas b {
+  flex: 1;
+}
+.sl-temas small {
+  font-size: 11.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sl-animas {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+.grupo-ed .sl-animas {
+  margin: 0 -8px;
+  padding: 0;
+}
+.sl-animas li {
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+}
+.sl-animas li:hover,
+.sl-animas li.sel {
+  background: rgba(var(--ar), var(--as));
+}
+.sl-animas li > button:first-child {
+  min-height: 34px;
+  padding: 0 8px;
+  font-size: 13.5px;
+  text-align: left;
+}
+.sl-animas .icone-btn {
+  flex: none;
+  width: 28px;
+  height: 28px;
+}
+.sl-dados {
+  overflow: auto;
+  max-height: 260px;
+  border: 1px solid var(--l2);
+  border-radius: 4px;
+}
+.sl-dados table {
+  border-collapse: collapse;
+}
+.sl-dados td {
+  padding: 0;
+  border: 1px solid var(--l1);
+}
+.sl-dados input {
+  width: 74px;
+  min-height: 30px;
+  padding: 0 7px;
+  border: 0;
+  background: none;
+  color: var(--tx);
+  font: inherit;
+  font-size: 13px;
+}
+.sl-dados input.num {
+  text-align: right;
+}
+
+/* ---- gavetas ---- */
+.of-gaveta {
+  width: 316px;
+  max-height: min(520px, 76vh);
+  padding: 10px 12px 14px;
+  overflow: auto;
+}
+.of-gaveta h3 {
+  margin: 10px 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mu);
+}
+.of-gaveta h3:first-child {
+  margin-top: 0;
+}
+.sl-galeria {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+}
+.sl-galeria button {
+  min-height: 34px;
+  padding: 5px;
+  display: grid;
+  place-items: center;
+  border-radius: 4px;
+  color: var(--t2);
+}
+.sl-galeria button:hover {
+  background: rgba(var(--ar), var(--as));
+  color: var(--tx);
+}
+.sl-galeria svg {
+  width: 23px;
+  height: 23px;
+}
+.sl-galeria path {
+  fill: rgba(var(--ar), 0.18);
+  fill-rule: evenodd;
+  stroke: currentColor;
+  stroke-width: 1.3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.sl-galeria path[fill='none'] {
+  fill: none;
+}
+.sl-quadrados > div {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 3px;
+}
+.sl-quadrados button {
+  min-height: 0;
+  aspect-ratio: 1;
+  border: 1px solid var(--l3);
+  border-radius: 2px;
+}
+.sl-quadrados button.cheio {
+  border-color: var(--a2);
+  background: rgba(var(--ar), 0.3);
+}
+.sl-quadrados p {
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+/* ---- apresentando ---- */
+.sl-mostra {
+  position: fixed;
+  inset: 0;
+  z-index: var(--c-caixa);
+  display: grid;
+  place-items: center;
+  background: black;
+}
+.sl-mostra.calmo {
+  cursor: none;
+}
+.sl-mostra canvas {
+  max-width: 100%;
+  max-height: 100%;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.sl-mostra canvas.apagada {
+  opacity: 0;
+}
+.sl-fim {
+  position: absolute;
+  color: white;
+}
+.sl-anota {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 34%;
+  padding: 16px 28px;
+  display: flex;
+  gap: 28px;
+  overflow: auto;
+  background: var(--pn);
+  color: var(--tx);
+  font-size: 20px;
+  cursor: default;
+}
+.sl-anota p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.sl.estreito .sl-tiras {
+  width: 124px;
+}
+.sl.estreito .sl-painel {
+  width: 240px;
+}

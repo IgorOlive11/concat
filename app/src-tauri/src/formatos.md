@@ -1,18 +1,11 @@
-Arquivos que o Concat abre num editor visual. Escreva o JSON no projeto e a pessoa ve na hora. Ids sao opcionais. Medidas em pixels. Cores em #rrggbb.
+Arquivos que o Concat abre num editor visual. Monte e mude pelas ferramentas: a pessoa ve acontecer e desfaz com um clique. Nao gere esses arquivos por programa nem a mao.
 
-ITEM (imagem e slide usam o mesmo)
-{ "tipo": "texto", "x": 80, "y": 72, "w": 1120, "h": 64, "texto": "Linha 1\n- item de lista", "tamanho": 52, "peso": 400|600|700|900, "italico": false, "cor": "#ffffff", "alinha": "left|center|right", "vertical": "topo|meio|base", "entrelinha": 1.2, "fonte": "Archivo Variable" }
-{ "tipo": "forma", "forma": "retangulo|elipse|linha", "x":0,"y":0,"w":200,"h":200, "fundo": "#5b5be6", "borda": "#ffffff", "bordaL": 4, "raio": 12 }
-{ "tipo": "imagem", "src": "midia/foto.png", "x":0,"y":0,"w":600,"h":400, "encaixe": "cobre|cabe", "zoom": 1, "focoX": 0.5, "focoY": 0.5, "raio": 0, "filtros": { "brilho": 100, "contraste": 100, "saturacao": 100, "desfoque": 0 } }
-Em todos: "giro" (graus), "opacidade" (0 a 100), "sombra", "nome". O ultimo da lista fica na frente. "src" e o caminho a partir da raiz do projeto.
+Documento: .docx (tambem .odt e .rtf), pelas ferramentas documento_*. Nota simples: .md, escrita direto.
+Planilha: .xlsx ou .csv, pelas ferramentas planilha_*. Formula em portugues ou ingles.
+Apresentacao: .pptx, pelas ferramentas slides_*. Um assunto por slide, texto com 24 pontos ou mais.
+Imagem em camadas: .psd, pelas ferramentas imagem_*. Mexer num .png ou .jpg cria um .psd ao lado; a foto fica igual.
+PDF: .pdf, pelas ferramentas pdf_*: comentar, preencher, trocar texto, mexer nas paginas, proteger.
+Video: nome.video.json, pelas ferramentas video_*.
 
-nome.imagem.json
-{ "tipo": "concat/imagem", "w": 1080, "h": 1080, "fundo": "#101024", "itens": [ITEM] }
-
-nome.slides.json (1280 x 720)
-{ "tipo": "concat/slides", "w": 1280, "h": 720, "fundo": "#0b0b14", "slides": [{ "fundo": "#...", "itens": [ITEM], "notas": "o que falar" }] }
-Um assunto por slide, texto grande (24 ou mais), margem de 80.
-
-Video: nome.video.json, pelas ferramentas video_*. Nao escreva esse arquivo a mao.
-
-Planilha: .xlsx ou .csv, pelas ferramentas planilha_*. Para comecar uma nova, grave um .csv simples ou use planilha_fazer num .xlsx que ja existe. Formula em portugues ou ingles. Documento: .md. A pessoa exporta para Excel, Word, PowerPoint, PDF, PNG e MP4 pelo botao Exportar.
+Em cada um: `*_ler` conta como esta, `*_comandos` procura o que da para fazer, `*_fazer` faz em passos e `*_ver` mostra. Confira com `*_ver` antes de dizer que terminou.
+Para entregar noutro formato, a pessoa usa Exportar: Word, Excel, PowerPoint, PDF, PNG, JPG, MP4.

@@ -10,6 +10,7 @@ import { abreFora, NOME_AGENTE, nucleo, pede, pj, type Agente } from './ponte';
 import { explica } from './Vps';
 
 const Contas = lazy(() => import('./Contas')),
+  Conectores = lazy(() => import('./Conectores')),
   Gatos = lazy(() => import('./Gatos')),
   Aparencia = lazy(() => import('./Personalizar')),
   Rotinas = lazy(() => import('./Rotinas')),
@@ -18,6 +19,7 @@ const Contas = lazy(() => import('./Contas')),
 const ASSUNTOS: [Tela, string, NomeIcone, string][] = [
   ['ajustes', 'Geral', 'ajustes', 'avisos notificação atalho anotar modo permissão automático atualização versão widget bandeja'],
   ['contas', 'Contas', 'pessoas', 'login claude codex gemini limite plano provedor agente trocar'],
+  ['conectores', 'Conectores', 'elo', 'mcp servidor gmail notion jira github figma ferramenta serviço integração'],
   ['maquinas', 'Máquinas', 'nuvem', 'vps servidor ssh pc desligado remoto instalar'],
   ['rotinas', 'Agendados', 'relogio', 'hora rotina todo dia automático'],
   ['memoria', 'Memória', 'spec', 'lembrar instruções preferências agentes'],
@@ -90,6 +92,9 @@ export default function Config() {
           </Match>
           <Match when={loja.tela === 'contas'}>
             <Contas />
+          </Match>
+          <Match when={loja.tela === 'conectores'}>
+            <Conectores />
           </Match>
           <Match when={loja.tela === 'maquinas'}>
             <Maquinas />

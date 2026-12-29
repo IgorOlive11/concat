@@ -54,7 +54,11 @@ fn vps() -> &'static str {
         use std::os::unix::fs::PermissionsExt;
         let casa = pasta("vps");
         let f = casa.join("ssh");
-        fs::write(&f, format!("#!/bin/sh\nfor c; do :; done\ncd {0}; HOME={0} exec sh -c \"$c\"\n", casa.display())).unwrap();
+        fs::write(
+            &f,
+            format!("#!/bin/sh\nfor c; do :; done\ncd {0}; HOME={0} exec sh -c \"$c\"\n", casa.display()),
+        )
+        .unwrap();
         fs::set_permissions(&f, fs::Permissions::from_mode(0o755)).unwrap();
         unsafe { std::env::set_var("CONCAT_SSH", &f) };
     });
@@ -104,7 +108,11 @@ fn ao_lado() {
     roteiro("aolado", |o| {
         let c = o.separa("t1", "Arruma o frete grátis!", &onde).unwrap();
         assert_eq!((c.ramo.as_str(), c.do_ramo.as_str()), ("arruma-o-frete-gratis", "main"));
-        assert_eq!(le(Path::new(&c.pasta), ".env"), "SEGREDO=1\n", "neste computador a configuracao vai junto");
+        assert_eq!(
+            le(Path::new(&c.pasta), ".env"),
+            "SEGREDO=1\n",
+            "neste computador a configuracao vai junto"
+        );
         c
     });
 }
@@ -134,11 +142,24 @@ fn briga_vira_conflito_e_nada_se_perde() {
     escreve(&d, "a.txt", &le(&d, "a.txt").replace("cinco", "da pessoa"));
     let v = o.traz("t2", &c).unwrap();
     assert_eq!(v.conflitos, ["a.txt"]);
-    assert_eq!(v.ramo.as_deref(), Some("copia/t2"), "o commit de la fica num ramo, sem atropelar o daqui");
+    assert_eq!(
+        v.ramo.as_deref(),
+        Some("copia/t2"),
+        "o commit de la fica num ramo, sem atropelar o daqui"
+    );
     let t = le(&d, "a.txt");
     assert!(t.contains("da pessoa") && t.contains("do agente") && t.contains("<<<<<<<"));
     let l = Lugar::local(&d);
-    assert_eq!(git::situacao(&l).unwrap().mudancas.iter().find(|x| x.caminho == "a.txt").unwrap().tipo, 'U');
+    assert_eq!(
+        git::situacao(&l)
+            .unwrap()
+            .mudancas
+            .iter()
+            .find(|x| x.caminho == "a.txt")
+            .unwrap()
+            .tipo,
+        'U'
+    );
     let [_, meu, dele] = git::conflito(&l, "a.txt").unwrap();
     assert!(meu.unwrap().contains("da pessoa") && dele.unwrap().contains("do agente"));
     assert_eq!(git_(&d, &["log", "-1", "--format=%s"]), "da pessoa");
@@ -165,7 +186,17 @@ fn clone_raso_tambem_vai() {
     let cheio = projeto("cheio");
     git_(&cheio, &["commit", "-qam", "dois"]);
     let d = pasta("raso").join("p");
-    git_(&cheio, &["clone", "-q", "--depth", "1", &format!("file://{}", cheio.display()), d.to_str().unwrap()]);
+    git_(
+        &cheio,
+        &[
+            "clone",
+            "-q",
+            "--depth",
+            "1",
+            &format!("file://{}", cheio.display()),
+            d.to_str().unwrap(),
+        ],
+    );
     let o = origem(&d);
     let c = o.leva("p4", "t4", m, &[]).unwrap();
     escreve(Path::new(&c.pasta), "la.txt", "l\n");

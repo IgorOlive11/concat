@@ -1,13 +1,15 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod atualiza;
 mod banco;
+mod conectores;
 mod contas;
 mod copia;
 mod estado;
 mod ferramentas;
-mod navegador;
 mod filme;
 mod janelas;
+mod navegador;
+mod oficina;
 mod planilha;
 mod projeto;
 mod quadro;
@@ -103,7 +105,7 @@ impl App {
     }
 }
 
-fn conta(app: &AppHandle, thread: &str, mut linha: Value) {
+pub fn conta(app: &AppHandle, thread: &str, mut linha: Value) {
     linha["quando"] = json!(agora());
     anotar(&app.state::<App>().raiz, thread, &linha);
     let _ = app.emit("linha", json!({ "thread": thread, "linha": linha }));
@@ -330,13 +332,10 @@ fn prepara(s: &App, thread: &str, v: &[Juntado]) -> R<Vec<Anexo>> {
     let la = {
         let t = s.thread(thread)?;
         let e = s.estado.lock().unwrap();
-        e.projetos
-            .iter()
-            .find(|p| p.id == t.projeto)
-            .and_then(|p| match t.lugar(p) {
-                Lugar::Ssh { maquina, .. } => Some(maquina),
-                Lugar::Local { .. } => None,
-            })
+        e.projetos.iter().find(|p| p.id == t.projeto).and_then(|p| match t.lugar(p) {
+            Lugar::Ssh { maquina, .. } => Some(maquina),
+            Lugar::Local { .. } => None,
+        })
     };
     v.iter()
         .map(|a| {
@@ -445,6 +444,37 @@ fn manda(app: &AppHandle, thread: &str, x: &str, anexos: &[Anexo]) -> R<()> {
         .ok_or("A conversa fechou. Mande de novo.")?
         .sessao
         .dizer(x, anexos)
+}
+/// Acha uma conversa pelo que foi dito nela.
+#[tauri::command(async)]
+fn buscar_conversas(s: State<App>, projeto: String, texto: String) -> Vec<Value> {
+    let q = texto.trim().to_lowercase();
+    if q.chars().count() < 3 {
+        return vec![];
+    }
+    let mut v: Vec<(i64, String)> = (s.estado.lock().unwrap().threads.iter())
+        .filter(|t| t.projeto == projeto)
+        .map(|t| (t.mexida, t.id.clone()))
+        .collect();
+    v.sort_by_key(|x| std::cmp::Reverse(x.0));
+    // Uma fala por conversa, a mais nova: a lista leva ate ela, nao e um extrato.
+    v.into_iter()
+        .filter_map(|(_, id)| {
+            conversa(&s.raiz, &id)
+                .iter()
+                .rev()
+                .filter(|l| l["de"] == "voce" || l["de"] == "agente")
+                .find_map(|l| {
+                    let t = l["texto"].as_str()?;
+                    let i = t.to_lowercase().find(&q)?;
+                    let antes = t.char_indices().map(|c| c.0).filter(|c| *c <= i).next_back()?;
+                    let de = t[..antes].char_indices().rev().nth(40).map_or(0, |c| c.0);
+                    let trecho: String = t[de..].chars().take(140).collect();
+                    Some(json!({ "thread": id, "trecho": trecho.replace('\n', " "), "quando": l["quando"] }))
+                })
+        })
+        .take(40)
+        .collect()
 }
 /// Depois de um erro ou de parar: repete o pedido se nada saiu, ou manda seguir de onde estava.
 #[tauri::command(async)]
@@ -1447,6 +1477,7 @@ fn main() {
             app.manage(quadro::Lembretes::default());
             app.manage(navegador::Navegadores::default());
             app.manage(planilha::Planilhas::default());
+            app.manage(oficina::Oficinas::default());
             app.manage(filme::Filmes::default());
             app.manage(ferramentas::Perguntas::default());
             let h = app.handle();
@@ -1510,6 +1541,7 @@ fn main() {
             tirar_thread,
             dizer,
             tentar_de_novo,
+            buscar_conversas,
             juntar,
             responder,
             parar,
@@ -1526,6 +1558,10 @@ fn main() {
             renomear_conta,
             remover_conta,
             projeto::projeto,
+            conectores::conectores,
+            conectores::conector_por,
+            conectores::conector_tirar,
+            conectores::conector_entrar,
             vigia::vigiar,
             terminal::interpretadores,
             terminal::terminal_abrir,
@@ -1567,6 +1603,8 @@ fn main() {
             saida::abrir_no_sistema,
             saida::ditar,
             planilha::planilha,
+            oficina::oficina,
+            oficina::oficina_pinta,
             filme::filme,
             filme::filme_efeitos,
             filme::filme_quadro,

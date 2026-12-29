@@ -1,5 +1,5 @@
 //! Codex em `app-server`: JSON-RPC por linha, sem o campo `jsonrpc`.
-use crate::{Anexo, Evento, Janela, Modo, Mudanca, Passo, Pedido, Protocolo, Uso, texto};
+use crate::{Anexo, Evento, Janela, Modo, Mudanca, Passo, Pedido, Protocolo, Uso, opcoes, texto};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 
@@ -13,6 +13,7 @@ pub struct Codex {
     mudancas: HashMap<String, Vec<Mudanca>>,
 }
 const ABRIR: i64 = 1;
+const MODELOS: i64 = 2;
 
 impl Codex {
     pub fn novo(p: Pedido) -> Self {
@@ -68,11 +69,20 @@ impl Protocolo for Codex {
             json!({ "id": 0, "method": "initialize", "params": { "clientInfo": { "name": "concat", "title": "Concat", "version": env!("CARGO_PKG_VERSION") } } }),
             json!({ "method": "initialized" }),
             json!({ "id": ABRIR, "method": metodo, "params": params }),
+            json!({ "id": MODELOS, "method": "model/list", "params": {} }),
         ]
     }
 
     fn ler(&mut self, l: &Value) -> Passo {
         let Some(m) = l["method"].as_str() else {
+            if l["id"] == MODELOS {
+                let modelos = opcoes(&l["result"]["data"], "/model", "/displayName", "/description");
+                return if modelos.is_empty() {
+                    Passo::default()
+                } else {
+                    vec![Evento::Sabe { comandos: vec![], modelos }].into()
+                };
+            }
             if let Some(e) = l.get("error") {
                 return vec![Evento::Fim {
                     erro: Some(texto(e, "/message")),

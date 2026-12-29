@@ -15,10 +15,11 @@ const alterna = (c: string, v = !aberta(c)) => {
 };
 const [vez, conta] = createSignal(0);
 const MODELOS: [string, string, string][] = [
-  ['Novo documento', 'documento.md', ''],
+  ['Novo documento', 'documento.docx', ''],
+  ['Nova nota', 'nota.md', ''],
   ['Nova planilha', 'planilha.xlsx', ''],
-  ['Nova apresentação', 'apresentacao.slides.json', ''],
-  ['Nova imagem', 'arte.imagem.json', ''],
+  ['Nova apresentação', 'apresentacao.pptx', ''],
+  ['Nova imagem', 'imagem.psd', ''],
   ['Novo vídeo', 'corte.video.json', ''],
 ];
 
@@ -34,6 +35,7 @@ const cria = async (dir: string, pasta: boolean, sugestao = '', texto = '') => {
   const c = dir ? `${dir}/${n}` : n;
   try {
     if (!pasta && /\.xlsx$/i.test(c)) await pede('planilha', { projeto: aqui(), caminho: c, pedido: { faz: 'nova' } });
+    else if (!pasta && /\.(pptx|docx|psd|pdf)$/i.test(c)) await pede('oficina', { projeto: aqui(), caminho: c, pedido: { faz: 'novo' } });
     else await pj(aqui(), 'criar', { caminho: c, pasta });
     if (texto) await pj(aqui(), 'gravar', { caminho: c, texto, antes: null });
     if (dir) alterna(dir, true);

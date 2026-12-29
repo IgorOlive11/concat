@@ -104,6 +104,9 @@ const TRACOS = {
   grafico: 'M4 4v16h16M8 16v-5M12 16V7M16 16v-3',
   borda: 'M4 4h16v16H4zM12 4v16M4 12h16',
   alinha: 'M4 6h16M4 12h10M4 18h13',
+  alinhaMeio: 'M4 6h16M7 12h10M5 18h14',
+  alinhaFim: 'M4 6h16M10 12h10M7 18h13',
+  alinhaTudo: 'M4 6h16M4 12h16M4 18h16',
   numero: 'M9 4 7 20M17 4l-2 16M4 9h17M3 15h17',
   balde: 'M5 12l7-7 7 7-7 7zM12 5 9 2M5 12h14M20 16c1 1.5 1.5 2.3 1.5 3a1.5 1.5 0 0 1-3 0c0-.7.5-1.5 1.5-3',
   mao: 'M8 12V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11 6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-3 0-4.500-1.500-6-4.500L4 13a1.500 1.500 0 0 1 2.500-1.500z',
@@ -111,6 +114,8 @@ const TRACOS = {
   gato: 'M5 20V6l4 4h6l4-4v14zM9 14h.01M15 14h.01',
   frente: 'M8 8h12v12H8zM4 16V4h12',
   tras: 'M4 4h12v12H4zM20 8v12H8',
+  menos: 'M5 12h14',
+  diagrama: 'M9 3h6v5H9zM3 16h6v5H3zM15 16h6v5h-6zM12 8v4M6 16v-4h12v4',
   centroX: 'M12 4v16M7 8h10v8H7z',
   centroY: 'M4 12h16M8 7h8v10H8z',
   cadeado: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
@@ -133,10 +138,24 @@ const TRACOS = {
   codigo: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
   alfinete: 'M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5',
   caixa: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
+  marcador: 'M4 20.500h16M9 15l-2.500 2.500h4L12 16M9 15l7-10.500L20.500 8 13 17z',
+  assina: 'M3 16c3-1 6-6 6.500-10 .3-2-1.800-2-2.200 0C6.500 10 8 16 10 16s2.500-4 4-4 .5 4 2 4 2-1.500 5-1.500M3 20.500h18',
+  seta: 'M5 19 19 5M9.500 5H19v9.500',
+  tarja: 'M3 9h18v6H3zM7 9l-4 4M12 9l-6 6M17 9l-6 6M21 10l-5 5',
   desce: 'M12 5v14M6 13l6 6 6-6',
+  entrelinha: 'M11 6h10M11 12h10M11 18h10M5 5v14M2.500 7.500 5 5l2.500 2.500M2.500 16.500 5 19l2.500-2.500',
   monitor: 'M4 5h16v11H4zM9 20h6M12 16v4',
   relogio: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 8v4l3 2',
   soma: 'M18 5H6l6 7-6 7h12',
+  mover: 'M5 3l14 8-6 1.5L10 19z',
+  area: 'M5 8V5h3M10.5 5h3M16 5h3v3M19 10.5v3M19 16v3h-3M13.5 19h-3M8 19H5v-3M5 13.5v-3',
+  laco: 'M7.8 16.4c1.2.4 2.7.6 4.2.6 5 0 9-2.5 9-6s-4-6-9-6-9 2.5-9 6c0 2 1 3.7 2.7 4.7M9 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0M7 19c0 1-.7 1.7-2 2',
+  varinha: 'M4 20L14 10M16 3v4M14 5h4M20 10v3M18.5 11.5h3M9 4v2M8 5h2',
+  borracha: 'M9 19l-5-5 9-9 7 7-7 7zM8.5 9.5l7 7M9 19h11',
+  carimbo: 'M9 4h6l-1 7h4v4H6v-4h4zM5 19h14',
+  contaGotas: 'M14 6l4 4M12 8l4 4-8 8H4v-4zM15 5l2-2 4 4-2 2',
+  curativo: 'M8 4l12 12-4 4L4 8zM9 12h.01M12 12h.01M12 9h.01M15 12h.01M12 15h.01',
+  enquadra: 'M6 2v16h16M2 6h16v16',
 } as const;
 export type NomeIcone = keyof typeof TRACOS;
 export function Icone(p: { n: NomeIcone; t?: number }) {
@@ -468,18 +487,57 @@ export function Interruptor(p: { ligado: boolean; muda: (v: boolean) => void; te
   );
 }
 
-/** Duas a quatro opcoes curtas num controle so. */
-export function Escolha<T extends string>(p: { nome: string; opcoes: readonly (readonly [T, string])[]; valor: T; muda: (v: T) => void }) {
+/** Poucas opcoes ficam lado a lado, todas a vista; da quinta em diante, viram uma lista. */
+export function Escolha<T extends string>(p: {
+  nome: string;
+  opcoes: readonly (readonly [T, string])[];
+  valor: T;
+  muda: (v: T) => void;
+  lista?: boolean;
+}) {
   return (
-    <span class="escolha" role="group" aria-label={p.nome}>
-      <For each={p.opcoes}>
-        {([v, n]) => (
-          <button type="button" aria-pressed={p.valor === v} onClick={() => p.muda(v)}>
-            {n}
-          </button>
-        )}
-      </For>
-    </span>
+    <Show
+      when={p.lista || p.opcoes.length > 4}
+      fallback={
+        <span class="escolha" role="group" aria-label={p.nome}>
+          <For each={p.opcoes}>
+            {([v, n]) => (
+              <button type="button" aria-pressed={p.valor === v} onClick={() => p.muda(v)}>
+                {n}
+              </button>
+            )}
+          </For>
+        </span>
+      }
+    >
+      <label class="campo-n">
+        <span>{p.nome}</span>
+        <select onChange={(e) => p.muda(e.currentTarget.value as T)}>
+          <For each={p.opcoes}>
+            {([v, n]) => (
+              <option value={v} selected={p.valor === v}>
+                {n}
+              </option>
+            )}
+          </For>
+        </select>
+      </label>
+    </Show>
+  );
+}
+export const palavras = (n: number) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'palavra' : 'palavras'}`;
+/** Uma janela por cima, com nome e botao de fechar. */
+export function Janela(p: { nome: string; classe?: string; fecha: () => void; children: JSX.Element }) {
+  let caixa!: HTMLDialogElement;
+  onMount(() => caixa.showModal());
+  return (
+    <dialog class={`dialogo ${p.classe ?? ''}`} ref={caixa} aria-label={p.nome} onClose={p.fecha}>
+      <header>
+        <h2>{p.nome}</h2>
+        <BotaoIcone n="fecha" nome="Fechar" onClick={p.fecha} />
+      </header>
+      {p.children}
+    </dialog>
   );
 }
 

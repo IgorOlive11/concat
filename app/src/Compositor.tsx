@@ -13,11 +13,14 @@ import {
   falha,
   focoNaCaixa,
   juntaNaMensagem,
+  mudaFila,
+  para,
   loja,
   lugar,
   mudaModoNovo,
   mudaRascunho,
   nasceConversa,
+  noGeral,
   oficioDe,
   orquestrador,
   rascunho,
@@ -29,7 +32,10 @@ import {
 import { NOME_AGENTE, nucleo, type Modo } from './ponte';
 import { tipoMime } from './abrir';
 import { BotaoIcone, Icone, IconeAgente, Menu } from './partes';
+import { comparaCom } from './Comparar';
+import { Fila } from './Fila';
 import { OndeRoda } from './Levar';
+import { usaSugere } from './Sugere';
 import { UsoPopover } from './UsoPopover';
 
 export const MODOS: [Modo, string][] = [
@@ -80,6 +86,8 @@ export default function Compositor() {
     agente = () => t()?.agente ?? orquestrador()?.agente ?? 'claude',
     contaAtual = () => loja.estado.contas.find((c) => c.id === t()?.conta) ?? contaAtiva(agente()),
     ruim = () => !lugar().maquina && (contaLimitada(contaAtual()) || !!contaAtual()?.sem_plano),
+    /** Com uma conta so, o nome do agente diz mais que o e-mail. */
+    varias = () => loja.estado.contas.filter((c) => c.agente === agente()).length > 1,
     podeMandar = () => !!(r().texto.trim() || r().anexos.length) && !subindo();
   const modos = createMemo(() => MODOS.filter(([m]) => m !== 'automatico' || ['claude', 'codex'].includes(agente())));
   const cresce = () => {
@@ -106,6 +114,7 @@ export default function Compositor() {
     const alvo = await garante();
     if (!alvo) return;
     mudaRascunho({ texto: '', anexos: [] }, alvo);
+    if (ocupado()) return mudaFila(alvo, (v) => [...v, m]);
     // Nao saiu: tudo volta para a caixa.
     if (!(await diz(alvo, m.texto, m.anexos)) && !loja.rascunhos[alvo]) mudaRascunho(m, alvo);
   };
@@ -134,6 +143,7 @@ export default function Compositor() {
     if (lugar().maquina) juntaNaMensagem({ nome: c.split('/').at(-1)!, caminho: `${lugar().pasta}/${c}`, tipo: '' });
     else juntaNaMensagem({ nome: c.split('/').at(-1)!, caminho: `${lugar().pasta}/${c}`, tipo: tipoMime(c) });
   };
+  const sugere = usaSugere(() => campo, agente);
   comandos.juntarArquivo = () => pega.click();
   let dentro = 0;
   return (
@@ -165,6 +175,8 @@ export default function Compositor() {
           <UsoPopover fecha={() => abreContas(false)} emConversa={t() ? { threadId: id(), agenteAtual: agente() } : undefined} />
         </div>
       </Show>
+      <Fila id={id()} volta={() => campo.focus()} />
+      <sugere.Lista />
       <form
         class="caixa"
         classList={{ sobre: solta() }}
@@ -180,7 +192,11 @@ export default function Compositor() {
           ref={campo}
           rows="2"
           value={r().texto}
-          onInput={(e) => mudaRascunho({ texto: e.currentTarget.value })}
+          onInput={(e) => {
+            mudaRascunho({ texto: e.currentTarget.value });
+            sugere.olha();
+          }}
+          onBlur={sugere.fecha}
           onPaste={(e) => {
             const f = [...(e.clipboardData?.files ?? [])];
             if (f.length) {
@@ -189,6 +205,7 @@ export default function Compositor() {
             }
           }}
           onKeyDown={(e) => {
+            if (sugere.tecla(e)) return;
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
               e.preventDefault();
               void manda();
@@ -219,6 +236,9 @@ export default function Compositor() {
                 icone: 'arquivo',
                 faz: () => juntaDoProjeto(abaAtual()!.caminho!),
               },
+              !lugar().maquina &&
+                !atual()?.copia &&
+                !noGeral() && { nome: 'Comparar agentes', icone: 'encosta', faz: () => comparaCom(r()) },
               {
                 nome: 'Ditar',
                 icone: 'som',
@@ -255,13 +275,19 @@ export default function Compositor() {
           >
             <IconeAgente agente={agente()} tamanho={15} />
             <span class="cheio" classList={{ quente: ruim(), fraco: !ruim() }}>
-              {lugar().maquina ?? rotuloCurtoConta(contaAtual())}
+              {lugar().maquina ?? (varias() ? rotuloCurtoConta(contaAtual()).split('@')[0] : NOME_AGENTE[agente()])}
             </span>
           </button>
           <Show when={ocupado()}>
-            <BotaoIcone n="para" nome="Parar" onClick={() => void tenta(nucleo.parar(id()))} />
+            <BotaoIcone n="para" nome="Parar" onClick={() => para(id())} />
           </Show>
-          <button type="submit" class="enviar-btn" aria-label="Enviar" title="Enviar" disabled={!podeMandar()}>
+          <button
+            type="submit"
+            class="enviar-btn"
+            aria-label={ocupado() ? 'Pôr na fila' : 'Enviar'}
+            title={ocupado() ? 'Pôr na fila' : 'Enviar'}
+            disabled={!podeMandar()}
+          >
             <Icone n="envia" t={18} />
           </button>
         </div>

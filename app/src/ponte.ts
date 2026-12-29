@@ -127,7 +127,20 @@ export type Estado = {
 
 export type Proposta = { nome: string; papel: string; titulo: string; pedido: string; programa?: Agente; projeto?: string };
 export type Linha = {
-  de: 'voce' | 'agente' | 'acao' | 'aviso' | 'troca' | 'limite' | 'resposta' | 'escolha' | 'proposta' | 'propostaFim' | 'mandou' | 'lugar';
+  de:
+    | 'voce'
+    | 'agente'
+    | 'acao'
+    | 'aviso'
+    | 'troca'
+    | 'limite'
+    | 'resposta'
+    | 'escolha'
+    | 'proposta'
+    | 'propostaFim'
+    | 'mandou'
+    | 'lugar'
+    | 'arquivo';
   id?: string;
   texto?: string;
   nome?: string;
@@ -149,6 +162,10 @@ export type Linha = {
   commits?: number;
 };
 export type MudancaAgente = { arquivo: string; trocas: [string, string][]; inteiro: string | null; remendo: string | null };
+/** Um servico que o agente alcanca. */
+export type Conector = { nome: string; onde: string; estado: 'pronto' | 'entrar' | 'falhou' | 'parado'; motivo: string; da_conta: boolean };
+/** Algo que o agente disse que sabe fazer ou usar. */
+export type Opcao = { id: string; nome: string; sobre: string };
 export type Evento = {
   tipo:
     | 'pronto'
@@ -166,7 +183,10 @@ export type Evento = {
     | 'perguntaFim'
     | 'comecou'
     | 'longe'
-    | 'perto';
+    | 'perto'
+    | 'sabe';
+  comandos?: Opcao[];
+  modelos?: Opcao[];
   id?: string;
   texto?: string;
   nome?: string;
@@ -464,6 +484,12 @@ export const nucleo = {
   tirarThread: (thread: string) => pede<void>('tirar_thread', { thread }),
   dizer: (thread: string, texto: string, anexos: Anexo[] = []) => pede<void>('dizer', { thread, texto, anexos }),
   tentarDeNovo: (thread: string) => pede<void>('tentar_de_novo', { thread }),
+  conectores: (conta: string) => pede<Conector[]>('conectores', { conta }),
+  conectorPor: (conta: string, nome: string, onde: string) => pede<void>('conector_por', { conta, nome, onde }),
+  conectorTirar: (conta: string, nome: string) => pede<void>('conector_tirar', { conta, nome }),
+  conectorEntrar: (conta: string, nome: string) => pede<void>('conector_entrar', { conta, nome }),
+  buscarConversas: (projeto: string, texto: string) =>
+    pede<{ thread: string; trecho: string; quando: number }[]>('buscar_conversas', { projeto, texto }),
   juntar: (thread: string, nome: string, dados: string) => pede<string>('juntar', { thread, nome, dados }),
   responder: (thread: string, id: string, sim: boolean, texto: string, sempre = false) =>
     pede<void>('responder', { thread, id, sim, sempre, texto }),

@@ -1,9 +1,10 @@
 import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
 import { abre, abreArquivo, lembra, lembrado } from '../abas';
 import { comandos } from '../comandos';
-import { aqui, falha, loja, mexida, recarregaGit, tenta } from '../loja';
+import { aqui, loja, mexida, recarregaGit, tenta } from '../loja';
 import { pj } from '../ponte';
 import { Botao, quanto } from '../partes';
+import { Abrindo } from '../editores/Abrindo';
 import { citavel } from './citar';
 import { remendo, trechos, type Trecho } from './diferenca';
 import { abreModelo, acompanha, caminhoDe, conflitos, guardado, salva, salvaTudo, usaDisco } from './modelos';
@@ -123,8 +124,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
       ed!.focus();
     } catch (e) {
       ed?.setModel(null);
-      poeNao('');
-      falha(e);
+      poeNao(String(e));
     }
   };
   onMount(() => {
@@ -255,7 +255,7 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
           </div>
         </Show>
         <Show when={nao()}>
-          <div class="espera">{nao()}</div>
+          <Abrindo caminho={p.caminho} erro={nao()} deNovo={() => void poe(p.caminho)} />
         </Show>
         <div class="monaco" ref={alvo} classList={{ some: !!nao() }} />
         <Show when={aberto()}>

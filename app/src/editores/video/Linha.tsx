@@ -1,7 +1,7 @@
 // A linha do tempo: trilhas, clipes com miniatura e onda, corte, aparo e ima.
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { Botao, BotaoIcone, Divisa, Icone, Itens, Menu, type ItemMenu, type NomeIcone } from '../../partes';
-import { deBase64 } from '../cena';
+import { deBase64 } from '../midia';
 import { relogio, type Clipe, type Fala, type Midia, type Trilha, type Troca } from './filme';
 import type { Mesa } from './mesa';
 import { nomeEfeito } from './nomes';
@@ -148,11 +148,14 @@ export function Linha(p: { m: Mesa }) {
     caixa.scrollLeft = q * ppq() - emX + CABECA;
     mede();
   };
-  // Tocando, a janela acompanha a agulha virando a pagina.
+  // A janela acompanha a agulha: tocando, vira a pagina; parada, vai ate onde ela pulou.
   createEffect(
     on(m.agora, (q) => {
-      const x = q * ppq() - caixa.scrollLeft;
-      if (m.tocando() && (x > caixa.clientWidth - CABECA - 30 || x < 0)) caixa.scrollLeft = Math.max(0, q * ppq() - 40);
+      const x = q * ppq() - caixa.scrollLeft,
+        fim = caixa.clientWidth - CABECA;
+      // O clipe novo ainda pode estar crescendo a linha: espera ela medir.
+      if (x < 0 || x > fim - (m.tocando() ? 30 : 0))
+        requestAnimationFrame(() => (caixa.scrollLeft = Math.max(0, q * ppq() - (m.tocando() ? 40 : fim / 2))));
     }),
   );
   const qDe = (x: number) => (x - caixa.getBoundingClientRect().left + caixa.scrollLeft - CABECA) / ppq();

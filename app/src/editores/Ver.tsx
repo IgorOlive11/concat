@@ -1,13 +1,12 @@
 // Ver o que nao se edita aqui: pagina, imagem, som, PDF, fonte e modelo 3D. O arquivo vem do proprio projeto.
 import { createEffect, createResource, createSignal, lazy, Match, on, onCleanup, Show, Suspense, Switch } from 'solid-js';
 import { recarga, type Como } from '../abrir';
-import { enderecoMidia } from './cena';
+import { enderecoMidia } from './midia';
 import { aqui, falha, lugar, mexida, tenta } from '../loja';
 import { abreNoSistema, mostraNaPasta, urlDo } from '../ponte';
 import { Botao } from '../partes';
 
-const Pdf = lazy(() => import('./Pdf')),
-  Modelo = lazy(() => import('./Modelo'));
+const Modelo = lazy(() => import('./Modelo'));
 const FRASE = 'Pangaré, voz, jiló e quixotesco: 0123456789';
 
 function Fonte(p: { url: string; nome: string }) {
@@ -84,9 +83,6 @@ export default function Ver(p: { caminho: string; como: Como }) {
                   <p>{nome()}</p>
                   <audio controls src={u} />
                 </div>
-              </Match>
-              <Match when={p.como === 'pdf'}>
-                <Pdf url={u} nome={nome()} />
               </Match>
               <Match when={p.como === 'fonte'}>
                 <Fonte url={u} nome={nome()} />

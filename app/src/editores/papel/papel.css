@@ -1,0 +1,54 @@
+/* As folhas do documento. O resto da moldura e a mesma dos slides. */
+.pp-palco {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+  cursor: text;
+}
+.pp-folha {
+  position: relative;
+  margin: 0 auto 20px;
+  background: white;
+  box-shadow: 0 0 0 1px var(--l2);
+}
+.pp-folha canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.pp-indice {
+  flex: none;
+  width: 204px;
+  min-height: 0;
+  padding: 10px 6px;
+  overflow: auto;
+  border-right: 1px solid var(--l1);
+  background: var(--pn);
+}
+.pp-indice button {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  overflow: hidden;
+  border-radius: 4px;
+  color: var(--t2);
+  font-size: 13.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pp-indice button:hover {
+  background: rgba(var(--ar), var(--as));
+  color: var(--tx);
+}
+.pp-cabecalho {
+  flex: none;
+  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--l1);
+  color: var(--t2);
+}

@@ -13,10 +13,14 @@ description = "Agentes de IA, arquivos e tarefas no mesmo lugar"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+concat-documento = { path = "../../nucleo/documento" }
 concat-filme = { path = "../../nucleo/filme" }
+concat-imagem = { path = "../../nucleo/imagem" }
 concat-motor = { path = "../../nucleo/motor" }
+concat-pdf = { path = "../../nucleo/pdf" }
 concat-planilha = { path = "../../nucleo/planilha" }
 concat-projeto = { path = "../../nucleo/projeto" }
+concat-slides = { path = "../../nucleo/slides" }
 concat-spec = { path = "../../nucleo/spec" }
 concat-tarefas = { path = "../../nucleo/tarefas" }
 base64 = "0.22"
@@ -52,6 +56,19 @@ lto = "thin"
 codegen-units = 1
 strip = true
 opt-level = "s"
+
+# Os motores contam com os consertos que o craft-libs fez nestas pecas de desenho e de PDF.
+[patch.crates-io]
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+vello_common = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+vello_cpu = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
 
 # Duas pecas pequenas do GridCraft com o texto em portugues: `"Total "&A1` e TEXTO saem com virgula, como no Excel daqui.
 [patch."https://github.com/storytold/gridcraft"]

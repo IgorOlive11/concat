@@ -2,104 +2,14 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show, type JSX } from 'solid-js';
 import { Botao, BotaoIcone, Escolha, Icone, Menu } from '../../partes';
 import { Cor, Grupo } from '../Lateral';
+import { br, doBr, Regua } from '../regua';
 import { param, type Efeito, type Param, type Passo, type Valor } from './filme';
 import { ICONE } from './Linha';
 import type { Mesa } from './mesa';
 import { EFEITOS, EFEITOS_SOM, MISTURAS, nomeAjuste, nomeEfeito, TROCAS } from './nomes';
 import { lugarDe } from './Visor';
+import { tinta } from '../midia';
 
-const br = (n: number, casas = 1) => (+n.toFixed(casas)).toLocaleString('pt-BR');
-const doBr = (t: string) => {
-  const n = +t
-    .trim()
-    .replace(/\s|%|°/g, '')
-    .replace(',', '.');
-  return t.trim() && Number.isFinite(n) ? n : null;
-};
-/** Um ajuste com regua, numero e, quando da para animar, o losango das chaves. */
-function Regua(p: {
-  nome: string;
-  valor: number;
-  de: number;
-  ate: number;
-  passo?: number;
-  un?: string;
-  casas?: number;
-  padrao?: number;
-  muda: (n: number, arrasto?: string) => void;
-  chave?: JSX.Element;
-  /** So vale quando a pessoa solta: para o que demora ou refaz a linha do tempo. */
-  solta?: boolean;
-}) {
-  let k = 0,
-    pega = false;
-  const [indo, poeIndo] = createSignal<number | null>(null);
-  // Enquanto a pessoa arrasta, a regua segue a mao, e nao a resposta do motor, que chega um pouco depois.
-  createEffect(
-    on(
-      () => p.valor,
-      () => !pega && poeIndo(null),
-      { defer: true },
-    ),
-  );
-  const agora = () => indo() ?? p.valor;
-  const pct = () => `${Math.max(0, Math.min(100, ((agora() - p.de) / (p.ate - p.de)) * 100))}%`;
-  return (
-    <div class="vd-regua-a">
-      <span
-        class="vd-rotulo"
-        title={p.padrao === undefined ? undefined : 'Dois cliques voltam ao começo'}
-        onDblClick={() => p.padrao !== undefined && p.muda(p.padrao)}
-      >
-        {p.nome}
-      </span>
-      {p.chave}
-      <span class="vd-valor">
-        <input
-          class="num"
-          aria-label={p.nome}
-          value={br(agora(), p.casas ?? 0)}
-          onFocus={(e) => e.currentTarget.select()}
-          onKeyDown={(e) => {
-            const d = { ArrowUp: 1, ArrowDown: -1 }[e.key];
-            if (e.key === 'Enter') e.currentTarget.blur();
-            if (d) {
-              e.preventDefault();
-              p.muda(+(p.valor + d * (p.passo ?? 1) * (e.shiftKey ? 10 : 1)).toFixed(4));
-            }
-          }}
-          onChange={(e) => {
-            const n = doBr(e.currentTarget.value);
-            if (n === null) e.currentTarget.value = br(p.valor, p.casas ?? 0);
-            else p.muda(n);
-          }}
-        />
-        <small>{p.un}</small>
-      </span>
-      <input
-        type="range"
-        aria-label={p.nome}
-        min={p.de}
-        max={p.ate}
-        step={p.passo ?? 1}
-        value={agora()}
-        style={{ '--pct': pct() }}
-        onPointerDown={() => {
-          k++;
-          pega = true;
-        }}
-        onInput={(e) => {
-          poeIndo(+e.currentTarget.value);
-          if (!p.solta) p.muda(+e.currentTarget.value, `r${k}`);
-        }}
-        onChange={(e) => {
-          pega = false;
-          if (p.solta) p.muda(+e.currentTarget.value);
-        }}
-      />
-    </div>
-  );
-}
 /** O losango: vazio nao anda; cheio tem chave neste quadro. */
 function Chave(p: { m: Mesa; efeito: string | number; x: Param }) {
   const c = () => p.m.primeiro();
@@ -172,7 +82,7 @@ function Um(p: { m: Mesa; efeito: Efeito; x: Param; nome?: string; de?: number; 
                   fallback={
                     <Show when={t().t === 'ponto'}>
                       <div class="vd-ponto">
-                        <span class="vd-rotulo">{nome()}</span>
+                        <span class="regua-nome">{nome()}</span>
                         {chave()}
                         <For each={[0, 1] as const}>
                           {(i) => (
@@ -208,7 +118,7 @@ function Um(p: { m: Mesa; efeito: Efeito; x: Param; nome?: string; de?: number; 
                 >
                   {(o) => (
                     <label class="vd-escolhe">
-                      <span class="vd-rotulo">{nome()}</span>
+                      <span class="regua-nome">{nome()}</span>
                       <select value={String(p.x.valor)} onChange={(e) => poe(+e.currentTarget.value)}>
                         <For each={p.opcoes ?? o().opcoes}>{(n, i) => <option value={i()}>{nomeAjuste(n)}</option>}</For>
                       </select>
@@ -222,7 +132,7 @@ function Um(p: { m: Mesa; efeito: Efeito; x: Param; nome?: string; de?: number; 
           }
         >
           <label class="vd-liga">
-            <span class="vd-rotulo">{nome()}</span>
+            <span class="regua-nome">{nome()}</span>
             <input type="checkbox" checked={!!p.x.valor} onChange={(e) => poe(e.currentTarget.checked)} />
           </label>
         </Show>
@@ -532,7 +442,7 @@ function Texto(p: { m: Mesa; P: PP; foco: () => number }) {
           }
         />
         <label class="vd-escolhe">
-          <span class="vd-rotulo">Letra</span>
+          <span class="regua-nome">Letra</span>
           <select
             value={String(v('font') ?? '')}
             onChange={(e) => {
@@ -557,7 +467,7 @@ function Texto(p: { m: Mesa; P: PP; foco: () => number }) {
         </label>
         <Show when={estilos().length > 1}>
           <label class="vd-escolhe">
-            <span class="vd-rotulo">Peso</span>
+            <span class="regua-nome">Peso</span>
             <select value={String(v('font_style'))} onChange={(e) => m.ajusta(T, 'font_style', e.currentTarget.value)}>
               <For each={estilos()}>{(s) => <option value={s}>{s}</option>}</For>
             </select>
@@ -757,11 +667,11 @@ function Velocidade(p: { m: Mesa }) {
         muda={(v) => poe({ vel: Math.max(0.05, Math.min(100, v)) })}
       />
       <label class="vd-liga">
-        <span class="vd-rotulo">De trás para a frente</span>
+        <span class="regua-nome">De trás para a frente</span>
         <input type="checkbox" checked={i().volta} onChange={(e) => poe({ volta: e.currentTarget.checked })} />
       </label>
       <label class="vd-liga">
-        <span class="vd-rotulo">Manter o tom da voz</span>
+        <span class="regua-nome">Manter o tom da voz</span>
         <input type="checkbox" checked={i().tom} onChange={(e) => poe({ tom: e.currentTarget.checked })} />
       </label>
       <Show when={m.primeiro()?.tipo === 'video' && i().vel < 1}>
@@ -916,7 +826,7 @@ function Outros(p: { m: Mesa }) {
           .slice(0, 3)
           .map((n: number) => n.toString(16).padStart(2, '0'))
           .join('')}`
-      : '#ffffff';
+      : tinta('white');
   const estilo = (o: Record<string, unknown>) => void m.manda('captions.setStyle', { track: m.e()!.legendas[0].id, ...o });
   return (
     <>
@@ -942,7 +852,7 @@ function Outros(p: { m: Mesa }) {
                   muda={(s) => void m.manda('sequence.setTransition', { transition: t().id, frames: Math.max(1, Math.round(s * m.fps())) })}
                 />
                 <label class="vd-escolhe">
-                  <span class="vd-rotulo">Tipo</span>
+                  <span class="regua-nome">Tipo</span>
                   <select
                     value={t().efeito}
                     onChange={(e) => void m.manda('sequence.setTransition', { transition: t().id, effect: e.currentTarget.value })}
@@ -986,7 +896,7 @@ function Outros(p: { m: Mesa }) {
                 <Regua nome="Tamanho" valor={+(est('size') ?? 48)} de={16} ate={160} padrao={48} solta muda={(n) => estilo({ size: n })} />
                 <Cor nome="Cor" valor={hex(est('color'))} muda={(c) => c && estilo({ color: c })} />
                 <label class="vd-liga">
-                  <span class="vd-rotulo">Tarja</span>
+                  <span class="regua-nome">Tarja</span>
                   <input type="checkbox" checked={!!est('background')} onChange={(e) => estilo({ background: e.currentTarget.checked })} />
                 </label>
                 <Regua

@@ -16,6 +16,7 @@ import {
   type Gosto,
   type Linha,
   type Modo,
+  type Opcao,
   type Rotina,
   type Situacao,
   type Tema,
@@ -24,7 +25,8 @@ import {
 import { PRONTOS } from '../../tema/nucleo.js';
 
 export type Vida = '' | 'trabalha' | 'espera' | 'fala' | 'dorme';
-export type Tela = 'projeto' | 'ajustes' | 'contas' | 'tema' | 'gatos' | 'rotinas' | 'trazer' | 'maquinas' | 'atalhos' | 'memoria';
+export type Tela =
+  'projeto' | 'ajustes' | 'contas' | 'tema' | 'gatos' | 'rotinas' | 'trazer' | 'maquinas' | 'atalhos' | 'memoria' | 'conectores';
 type Vivo = { vida: Vida; pedaco: string; permissoes: Evento[]; perguntas: Evento[]; longe: boolean; desde: number };
 const NOVO: Vivo = { vida: '', pedaco: '', permissoes: [], perguntas: [], longe: false, desde: 0 };
 /** O que a pessoa escreveu e ainda nao mandou, por conversa. Conversa que ainda nao nasceu usa o projeto. */
@@ -75,6 +77,10 @@ export const [loja, muda] = createStore({
   avisos: [] as Cartao[],
   rotinas: [] as Rotina[],
   rascunhos: le<Record<string, Rascunho>>('concat.rascunhos', {}),
+  /** O que a pessoa mandou enquanto o agente trabalhava, na ordem. Vai sozinho quando ele termina. */
+  filas: le<Record<string, Rascunho[]>>('concat.filas', {}),
+  /** Comandos e modelos que cada agente disse que tem. */
+  sabe: le<Record<string, { comandos: Opcao[]; modelos: Opcao[] }>>('concat.sabe', {}),
   /** Conversas que responderam enquanto a pessoa estava em outro lugar. */
   novas: le<string[]>('concat.novas', []),
   /** Com que modo e com que agente nasce a proxima conversa. */
@@ -302,6 +308,38 @@ export const diz = async (id: string, texto: string, anexos: Anexo[] = []) => {
     return false;
   }
 };
+/** Agente que termina a vez antes de ouvir outra coisa: para falar com ele agora, e preciso parar. */
+const OUVE_NO_MEIO: Agente[] = ['claude'];
+export const mudaFila = (id: string, f: (v: Rascunho[]) => Rascunho[]) => {
+  const v = f(loja.filas[id] ?? []);
+  muda('filas', id, v.length ? v : undefined!);
+  grava('concat.filas', loja.filas);
+};
+/** Quem mandou parar quer falar antes: o que esperava continua na fila. */
+const paradas = new Set<string>();
+export const para = (id: string) => {
+  paradas.add(id);
+  void tenta(nucleo.parar(id));
+};
+const proximaDaFila = async (id: string) => {
+  const m = loja.filas[id]?.[0];
+  if (!m || paradas.delete(id)) return;
+  mudaFila(id, (v) => v.slice(1));
+  if (!(await diz(id, m.texto, m.anexos))) mudaFila(id, (v) => [m, ...v]);
+};
+/** Passa na frente de todo mundo. */
+export const mandaAgora = async (id: string, i: number) => {
+  const m = loja.filas[id]?.[i];
+  if (!m) return;
+  const t = loja.estado.threads.find((x) => x.id === id),
+    ocupado = ['trabalha', 'fala', 'espera'].includes(vivo(id).vida);
+  if (ocupado && !OUVE_NO_MEIO.includes(t?.agente ?? 'claude')) {
+    mudaFila(id, (v) => [m, ...v.filter((_, j) => j !== i)]);
+    return void (await tenta(nucleo.parar(id)));
+  }
+  mudaFila(id, (v) => v.filter((_, j) => j !== i));
+  if (!(await diz(id, m.texto, m.anexos))) mudaFila(id, (v) => [m, ...v]);
+};
 export const deNovo = async (id: string) => {
   comVivo(id, (v) => {
     v.vida = 'trabalha';
@@ -373,6 +411,16 @@ export const liga = async () => {
         quadro ||= requestAnimationFrame(despeja);
         return;
       }
+      if (e.tipo === 'sabe') {
+        const a = loja.estado.threads.find((x) => x.id === t)?.agente;
+        if (!a) return;
+        const antes = loja.sabe[a];
+        muda('sabe', a, {
+          comandos: e.comandos?.length ? e.comandos : (antes?.comandos ?? []),
+          modelos: e.modelos?.length ? e.modelos : (antes?.modelos ?? []),
+        });
+        return grava('concat.sabe', loja.sabe);
+      }
       comVivo(t, (v) => {
         if (e.tipo === 'permissao') {
           v.permissoes = [...v.permissoes.filter((x) => x.id !== e.id), e];
@@ -400,6 +448,8 @@ export const liga = async () => {
           v.perguntas = [];
         }
       });
+      // So a janela principal cuida da fila: a do lado mostra, nao manda.
+      if (e.tipo === 'fim' && !e.erro && !location.hash) void proximaDaFila(t);
       if (e.tipo === 'fim' && (loja.thread !== t || loja.tela !== 'projeto' || !document.hasFocus()) && !loja.novas.includes(t)) {
         muda('novas', (x) => [...x, t]);
         grava('concat.novas', loja.novas);

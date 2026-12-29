@@ -8,8 +8,10 @@ import { escolheGato } from './Falas';
 type Rodada = { provas: Prova[]; saida: string; ms: number; codigo: number };
 const [rodadas, poeRodada] = createSignal<Record<string, Rodada>>({}),
   [sozinho, liga] = createSignal(false),
-  [filtro, filtra] = createSignal<'tudo' | 'falhou'>('tudo'),
   [rodando, poeRodando] = createSignal('');
+const DE_TESTE = /\.(test|spec)\.[mc]?[jt]sx?$|(^|\/)test_[^/]+\.py$|_test\.(go|py)$|(^|\/)tests\/[^/]+\.rs$/;
+/** O comando como a pessoa escreveria: o formato de saida e assunto do Concat. */
+export const semRelato = (c: string) => c.replace(/ --(json|reporter=json|test-reporter=tap)/, '');
 const PAPEL = 'Escreve e conserta testes, e testa telas no navegador';
 export const testaNaTela = async (pedido: string) => {
   const t = await conversaCom('Testes', PAPEL, escolheGato('teste qualidade'), pedido.slice(0, 50));
@@ -60,10 +62,16 @@ export default function Provas() {
   );
   const passou = createMemo(() => r()?.provas.filter((p) => p.passou).length ?? 0),
     falhou = createMemo(() => r()?.provas.filter((p) => !p.passou && !p.pulou) ?? []),
-    lista = createMemo(() => {
-      const v = filtro() === 'falhou' ? falhou() : (r()?.provas ?? []);
-      return [...v].sort((a, b) => Number(a.passou || a.pulou) - Number(b.passou || b.pulou));
-    });
+    lista = createMemo(() => [...(r()?.provas ?? [])].sort((a, b) => Number(a.passou || a.pulou) - Number(b.passou || b.pulou)));
+  /** O que existe para rodar, antes da primeira vez. */
+  const [arquivos] = createResource(
+    () => aqui(),
+    (p) =>
+      pj(p, 'todos', {})
+        .then((v) => v.filter((c) => DE_TESTE.test(c) && !/(^|\/)(node_modules|target|dist)\//.test(c)).slice(0, 200))
+        .catch(() => []),
+  );
+  const umSo = () => ['vitest', 'jest', 'playwright', 'pytest', 'node'].includes(jeito()?.id ?? '');
   const manda = async (v: Prova[]) => {
     try {
       const t = await conversaCom(
@@ -136,7 +144,7 @@ export default function Provas() {
           value={pedido()}
           onInput={(e) => escreve(e.currentTarget.value)}
           aria-label="O que testar na tela"
-          placeholder="O que testar na tela, como: comprar com cupom em localhost:3000"
+          placeholder="Comprar com cupom em localhost:3000"
         />
         <Botao type="submit" disabled={!pedido().trim()}>
           Testar no navegador
@@ -151,13 +159,40 @@ export default function Provas() {
         }
       >
         <div class="painel linhas">
+          <div class="linha">
+            <code class="cheio">{semRelato(jeito()!.comando)}</code>
+            <span class="fraco sub">{r() ? `${(r()!.ms / 1000).toFixed(1)} s` : 'Não rodou'}</span>
+          </div>
           <Interruptor ligado={sozinho()} texto="Rodar quando um arquivo mudar" muda={liga} />
         </div>
       </Show>
       <Show
         when={r()?.provas.length}
         fallback={
-          <Show when={r()}>
+          <Show
+            when={r()}
+            fallback={
+              <Show when={arquivos.latest?.length}>
+                <div class="provas-lista">
+                  <For each={arquivos.latest}>
+                    {(c) => (
+                      <div class="prova prova-arquivo">
+                        <button type="button" class="cheio" title={c} onClick={() => abreArquivo(c)}>
+                          {c.split('/').at(-1)}
+                          <span class="fraco sub">{c.split('/').slice(0, -1).join('/')}</span>
+                        </button>
+                        <Show when={umSo()}>
+                          <Botao compacto disabled={!!rodando()} onClick={() => void roda(c)}>
+                            Rodar
+                          </Botao>
+                        </Show>
+                      </div>
+                    )}
+                  </For>
+                </div>
+              </Show>
+            }
+          >
             <pre class="saida">{r()!.saida.slice(-20_000)}</pre>
           </Show>
         }
@@ -211,4 +246,3 @@ export default function Provas() {
     </section>
   );
 }
-void filtra;

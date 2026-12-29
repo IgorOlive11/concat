@@ -57,7 +57,11 @@ impl Filme {
                 .chain(q.audio_tracks.iter().map(|t| (TrackKind::Audio, t.id)))
                 .zip(&trilhas)
                 .map(|((k, id), (_, v))| {
-                    let parados = v.iter().filter(|p| !vai.contains_key(&p.id)).map(|p| (p.de, p.de + p.dura)).collect();
+                    let parados = v
+                        .iter()
+                        .filter(|p| !vai.contains_key(&p.id))
+                        .map(|p| (p.de, p.de + p.dura))
+                        .collect();
                     (k, Some(id), trava(id), parados)
                 })
                 .collect()

@@ -108,6 +108,19 @@ fn recado(e: impl std::fmt::Display) -> String {
     diz.iter().find(|(p, _)| b.contains(p)).map_or(t, |x| x.1.into())
 }
 
+/// Os nomes que o motor da sozinho, em portugues.
+fn nome_nosso(n: &str) -> String {
+    match n {
+        "Shape" => "Forma",
+        "Text" | "Title" => "Texto",
+        "Adjustment Layer" => "Ajuste",
+        "Color Matte" => "Cor",
+        "Black Video" => "Preto",
+        n => n,
+    }
+    .into()
+}
+
 impl Filme {
     fn vazio(arquivo: &Path, pasta: &Path) -> Filme {
         let mut s = f::Session::new(Arc::new(f::FsServices));
@@ -158,7 +171,9 @@ impl Filme {
     pub fn do_video(arquivo: &Path, pasta: &Path, midia: &str) -> R<Filme> {
         let mut x = Filme::novo(arquivo, pasta, 1920, 1080, 30.0)?;
         let r = x.faz("file.import", json!({ "paths": [midia] }))?;
-        let Some(m) = r["items"].get(0) else { return Err("Não consegui ler esse arquivo".into()) };
+        let Some(m) = r["items"].get(0) else {
+            return Err("Não consegui ler esse arquivo".into());
+        };
         x.faz("timeline.place", json!({ "item": m, "time": { "q": 0 }, "matchSequence": true }))?;
         x.limpo();
         Ok(x)
@@ -216,7 +231,11 @@ impl Filme {
                 Ok(x) => r.push(x),
                 Err(e) => {
                     self.s.revert_to(marca);
-                    ruim = Some(if i == 0 { e } else { format!("O passo {} ({c}) não deu certo: {e}", i + 1) });
+                    ruim = Some(if i == 0 {
+                        e
+                    } else {
+                        format!("O passo {} ({c}) não deu certo: {e}", i + 1)
+                    });
                     break;
                 }
             }
@@ -267,10 +286,12 @@ impl Filme {
     }
 
     pub fn religa(&mut self, midia: u64, arquivo: &str) -> R<()> {
-        self.manda("media.relink", json!({ "item": midia, "path": arquivo, "force": true })).map(|_| ())
+        self.manda("media.relink", json!({ "item": midia, "path": arquivo, "force": true }))
+            .map(|_| ())
     }
     pub fn legenda(&mut self, arquivo: &str) -> R<()> {
-        self.manda("captions.import", json!({ "path": arquivo, "name": "Legendas" })).map(|_| ())
+        self.manda("captions.import", json!({ "path": arquivo, "name": "Legendas" }))
+            .map(|_| ())
     }
 
     // ---- o que a tela mostra
@@ -373,7 +394,7 @@ impl Filme {
         chaves.sort_unstable();
         chaves.dedup();
         json!({
-            "id": i.id.0, "midia": i.item.0, "nome": texto.unwrap_or_else(|| i.name.clone()), "tipo": self.tipo(i, som),
+            "id": i.id.0, "midia": i.item.0, "nome": texto.unwrap_or_else(|| nome_nosso(&i.name)), "tipo": self.tipo(i, som),
             "de": taxa.frame_at(i.start), "dura": taxa.frames_between(i.start, i.start + i.duration),
             "ini": i.source_in.seconds(), "vel": i.speed, "volta": i.reverse, "liga": i.link, "grupo": i.group, "some": !i.enabled,
             "ganho": i.gain_db, "volume": if som { numero(i, "volume", "level") } else { None },
@@ -443,7 +464,14 @@ impl Filme {
             let t = self.s.sequence_rate().tick_of(quadro);
             self.s.set_playhead(t);
             if let Ok(g) = self.manda("graphics.list", json!({ "clip": id })) {
-                c["camadas"] = json!(g["layers"].as_array().into_iter().flatten().map(|l| json!({ "n": l["layer"], "fx": l["effectIndex"], "nome": l["name"], "quad": l["quad"] })).collect::<Vec<_>>());
+                c["camadas"] = json!(
+                    g["layers"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .map(|l| json!({ "n": l["layer"], "fx": l["effectIndex"], "nome": l["name"], "quad": l["quad"] }))
+                        .collect::<Vec<_>>()
+                );
             }
         }
         Ok(c)

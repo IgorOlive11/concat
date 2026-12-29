@@ -5,9 +5,10 @@ import { comandos } from '../comandos';
 import { aqui, falha, mexida } from '../loja';
 import { Botao, BotaoIcone, encosta, Icone, Itens, Menu, pergunta, type ItemMenu, type NomeIcone } from '../partes';
 import { ouve, pede } from '../ponte';
-import { teclaDesfaz } from './arquivo';
+import { teclaDesfaz } from './teclas';
+import { Abrindo } from './Abrindo';
 import { Barra } from './Barra';
-import { cores, deBase64, paraBase64 } from './cena';
+import { cores, deBase64, paraBase64 } from './midia';
 import { exporta, semFim } from './exporta';
 import { Grade, letra, nomeCelula, nomeFaixa, type Faixa, type Janela, type Objeto, type Ponto, type Vista } from './Grade';
 
@@ -220,7 +221,7 @@ export default function Planilha(p: { caminho: string }) {
   const fala = <T,>(faz: string, args: Record<string, unknown> = {}) =>
     pede<T>('planilha', { projeto, caminho: p.caminho, pedido: { faz, ...args } });
   const [estado, poeEstado] = createSignal<Estado | null>(null),
-    [falhou, poeFalhou] = createSignal(false),
+    [falhou, poeFalhou] = createSignal(''),
     [vista, poeVista] = createSignal<Vista | null>(null),
     [objetos, poeObjetos] = createSignal<Objeto[]>([]),
     [sel, poeSel] = createSignal<{ a: Ponto; b: Ponto }>({ a: { l: 0, c: 0 }, b: { l: 0, c: 0 } }),
@@ -309,14 +310,15 @@ export default function Planilha(p: { caminho: string }) {
     muda('comando', { comando, params, em });
   const abre = async (deNovo = false) => {
     try {
+      poeFalhou('');
       const e = await fala<Estado>('abrir', { deNovo });
       if (!viva) return;
       recebe(e);
       objetosDe = 0;
       await Promise.all([ve(), olha()]);
     } catch (e) {
-      poeFalhou(!estado());
-      falha(e);
+      if (estado()) falha(e);
+      else poeFalhou(String(e));
     }
   };
   void abre();
@@ -693,14 +695,7 @@ export default function Planilha(p: { caminho: string }) {
   const funcoes = () => (nomes ??= fala<string[]>('funcoes'));
 
   return (
-    <Show
-      when={estado()}
-      fallback={
-        <div class="espera" role="status">
-          {falhou() ? `Não consegui abrir ${p.caminho.split('/').at(-1)}` : 'Abrindo'}
-        </div>
-      }
-    >
+    <Show when={estado()} fallback={<Abrindo caminho={p.caminho} erro={falhou()} deNovo={() => void abre()} />}>
       <section class="editor-v planilha">
         <Barra
           d={d}

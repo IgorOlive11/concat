@@ -144,6 +144,7 @@ export function usaMesa(caminho: string) {
   // ---- abrir e acompanhar
   const abre = async (deNovo = false) => {
     try {
+      poeFalhou('');
       const n = await fala<Estado>('abrir', { deNovo });
       if (vivo) recebe(n);
     } catch (x) {
@@ -343,7 +344,10 @@ export function usaMesa(caminho: string) {
       ...(so || (vazio && m.tipo === 'video') ? [] : [{ comando: 'clip.fitToFrame', params: { clips: ['$0.clips.0'] } }]),
       ...(fila && lugar.q < fimDaPrincipal ? encosta([], emenda(['$0.clips.0'], lugar.q).ordem) : []),
     ]);
-    if (r?.[0]) escolhe([r[0].clips[0]]);
+    if (!r?.[0]) return;
+    escolhe([r[0].clips[0]]);
+    const novo = clipes().get(r[0].clips[0]);
+    if (novo) vai(novo.c.de);
   };
   const vagaDeSom = (q: number, dura: number) => {
     const i = e()!.audio.findIndex((t) => !t.trava && t.clipes.every((c) => c.de >= q + dura || c.de + c.dura <= q));
@@ -472,7 +476,7 @@ export function usaMesa(caminho: string) {
     corte,
     fala,
     e,
-    espera: () => (falhou() ? falhou() : 'Abrindo o vídeo'),
+    abre,
     falhou,
     fps,
     trilhas,

@@ -167,6 +167,7 @@ export default function Banco() {
       ...OPCOES,
       language: 'sql',
       value: textos()[b()!.id] ?? '',
+      placeholder: 'select * from …',
       minimap: { enabled: false },
       lineNumbers: 'off',
       folding: false,
@@ -283,7 +284,7 @@ export default function Banco() {
                         poe(`select * from ${n} limit 200`);
                       }}
                     >
-                      Ver
+                      Ver dados
                     </button>
                   </summary>
                   <For each={c}>
@@ -318,7 +319,14 @@ export default function Banco() {
               </Botao>
             </Show>
           </div>
-          <Show when={r()}>
+          <Show
+            when={r()}
+            fallback={
+              <Show when={!indo()}>
+                <p class="espera">{tabs.loading ? 'Lendo as tabelas' : 'Escolha uma tabela ou escreva uma consulta'}</p>
+              </Show>
+            }
+          >
             {(x) => (
               <>
                 <Show when={x().colunas.length} fallback={<div class="espera">{x().mudou ?? 0} linhas mudaram</div>}>

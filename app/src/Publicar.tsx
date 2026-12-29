@@ -1,9 +1,9 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
-import { abreFerramenta } from './abas';
 import { aqui, abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto } from './loja';
 import { noGithub, abreFora, pj, type Etapa } from './ponte';
 import { Botao, BotaoIcone, pergunta, quanto } from './partes';
 import { escolheGato } from './Falas';
+import { semRelato } from './Provas';
 
 type Estado = Record<string, { como: 'roda' | 'passou' | 'falhou'; ms?: number; saida: string }>;
 const [estados, poeEstado] = createSignal<Record<string, Estado>>({});
@@ -17,7 +17,7 @@ export default function Publicar() {
         const v: Etapa[] = [];
         if (j.build) v.push({ nome: 'Compilar', comando: 'npm run build' });
         const t = (await pj(p, 'provas', {}))[0];
-        if (t) v.push({ nome: 'Testar', comando: t.comando.replace(/ --(json|reporter=json|test-reporter=tap)/, '') });
+        if (t) v.push({ nome: 'Testar', comando: semRelato(t.comando) });
         if (j.deploy) v.push({ nome: 'Publicar', comando: 'npm run deploy' });
         return v;
       } catch {
@@ -145,11 +145,11 @@ export default function Publicar() {
                             ? 'Falhou'
                             : x()?.ms !== undefined
                               ? `${(x()!.ms! / 1000).toFixed(1)} s`
-                              : ''}
+                              : 'Não rodou'}
                       </span>
                     </button>
                     <Botao compacto disabled={rodando()} onClick={() => void roda(i(), true)}>
-                      Só esta
+                      Rodar
                     </Botao>
                   </Show>
                   <Show when={!edita() && aberta() === e.nome && x()?.saida}>
@@ -203,9 +203,6 @@ export default function Publicar() {
           </For>
         </div>
       </Show>
-      <button type="button" class="elo" onClick={() => abreFerramenta('versoes')}>
-        Versões
-      </button>
     </section>
   );
 }

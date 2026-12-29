@@ -36,22 +36,25 @@ export const FERRAMENTA: Record<Como, [string, NomeIcone]> = {
 };
 const TABELA: [RegExp, Como[]][] = [
   [/\.slides\.json$/i, ['slides', 'codigo']],
+  [/\.(pptx|potx|ppsx|ppt|pps)$/i, ['slides', 'outro']],
   [/\.video\.json$/i, ['video', 'codigo']],
   [/\.imagem\.json$/i, ['imagem', 'codigo']],
+  [/\.(psd|psb|pcraft|xcf|kra|ora|tiff?|tga|heic|dng|cr2|nef|arw)$/i, ['imagem', 'outro']],
   [/\.html?$/i, ['pagina', 'codigo']],
   [/\.(md|markdown)$/i, ['documento', 'codigo']],
-  [/\.docx$/i, ['documento']],
+  [/\.(docx|docm|dotx|doc|odt|rtf)$/i, ['documento', 'outro']],
   [/\.(csv|tsv)$/i, ['planilha', 'codigo']],
   [/\.(xlsx|xlsm|xltx|xls|xlsb|ods)$/i, ['planilha']],
-  [/\.svg$/i, ['foto', 'codigo']],
+  [/\.svg$/i, ['foto', 'imagem', 'codigo']],
   [/\.(png|jpe?g|webp|bmp)$/i, ['foto', 'imagem']],
-  [/\.(gif|avif|ico)$/i, ['foto']],
+  [/\.avif$/i, ['foto', 'imagem']],
+  [/\.(gif|ico)$/i, ['foto']],
   [/\.(mp4|webm|mov|m4v)$/i, ['tocar', 'video']],
   [/\.(mp3|wav|m4a|ogg|flac)$/i, ['som']],
-  [/\.pdf$/i, ['pdf']],
+  [/\.pdf$/i, ['pdf', 'outro']],
   [/\.(ttf|otf|woff2?)$/i, ['fonte']],
   [/\.(glb|gltf|obj|stl)$/i, ['modelo']],
-  [/\.(zip|rar|7z|gz|exe|dll|psd|ai|pptx?|doc|db|sqlite3?|wasm|bin|heic|blend|fbx)$/i, ['outro']],
+  [/\.(zip|rar|7z|gz|exe|dll|psd|ai|db|sqlite3?|wasm|bin|heic|blend|fbx)$/i, ['outro']],
 ];
 export const jeitos = (caminho: string): Como[] => TABELA.find(([r]) => r.test(caminho))?.[1] ?? ['codigo'];
 const tipo = (c: string) => c.match(/\.(slides|video|imagem)\.json$|\.\w+$/i)?.[0].toLowerCase() ?? '';

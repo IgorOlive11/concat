@@ -2,12 +2,12 @@
 //! aberto; o que venceu com ele fechado roda uma vez quando ele volta. Na VPS quem chama e o cron de la, com uma copia do
 //! projeto, e o Concat busca as conversas prontas quando abre.
 use crate::{App, R, dizer_a, id, nova_conversa};
+use chrono::{Datelike, Local, NaiveDateTime, NaiveTime, TimeZone};
 use concat_motor::{Modo, Pedido, caminho_de_la, ler_saida, pedido_solto};
 use concat_projeto::{
     copia::{Copia, envia, recebe},
     lugar::{aspas, remoto},
 };
-use chrono::{Datelike, Local, NaiveDateTime, NaiveTime, TimeZone};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::Path, sync::Mutex, time::Duration};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -132,9 +132,17 @@ fn roda(app: &AppHandle, r: &Rotina) -> Option<String> {
 /// O fuso daqui no jeito que qualquer `date` entende, mesmo numa VPS sem a lista de cidades.
 fn fuso(segundos: i32) -> String {
     let (h, m) = (segundos.abs() / 3600, segundos.abs() / 60 % 60);
-    let nome = format!("<{}{h:02}{}>", if segundos < 0 { "-" } else { "+" }, if m > 0 { format!("{m:02}") } else { String::new() });
+    let nome = format!(
+        "<{}{h:02}{}>",
+        if segundos < 0 { "-" } else { "+" },
+        if m > 0 { format!("{m:02}") } else { String::new() }
+    );
     // No POSIX o sinal e ao contrario: a oeste e positivo.
-    format!("{nome}{}{h}{}", if segundos < 0 { "" } else { "-" }, if m > 0 { format!(":{m:02}") } else { String::new() })
+    format!(
+        "{nome}{}{h}{}",
+        if segundos < 0 { "" } else { "-" },
+        if m > 0 { format!(":{m:02}") } else { String::new() }
+    )
 }
 /// O programa que o cron da VPS chama. O cron passa todo hora no minuto certo; quem confere hora e dia, no fuso da
 /// pessoa, e ele.
@@ -190,7 +198,9 @@ fn agenda_la(app: &AppHandle, r: &Rotina) -> R<Copia> {
         },
         &r.pedido,
     )?;
-    let c = crate::copia::origem(&s, &r.projeto)?.0.leva(&r.projeto, &format!("r{}", r.id), m, &[])?;
+    let c = crate::copia::origem(&s, &r.projeto)?
+        .0
+        .leva(&r.projeto, &format!("r{}", r.id), m, &[])?;
     let desvio = Local::now().offset().local_minus_utc();
     let arquivo = format!(".concat/rotinas/{}/roda", r.id);
     envia(m, &format!("~/{arquivo}"), roteiro(r, &comando, desvio).as_bytes())?;
@@ -226,7 +236,14 @@ fn colhe(app: &AppHandle) {
     let v = app.state::<Rotinas>().0.lock().unwrap().clone();
     for r in v {
         let (Some(m), Some(molde)) = (&r.maquina, &r.copia) else { continue };
-        let Ok(l) = remoto(m, &format!("cd \"$HOME/.concat/rotinas/{}/feitas\" 2>/dev/null && pwd && ls -1 | grep '[.]pronta$' | sort; true", r.id), b"") else {
+        let Ok(l) = remoto(
+            m,
+            &format!(
+                "cd \"$HOME/.concat/rotinas/{}/feitas\" 2>/dev/null && pwd && ls -1 | grep '[.]pronta$' | sort; true",
+                r.id
+            ),
+            b"",
+        ) else {
             continue;
         };
         let l = l.texto();
@@ -236,7 +253,9 @@ fn colhe(app: &AppHandle) {
             if !n.chars().all(|c| c.is_ascii_alphanumeric()) {
                 continue;
             }
-            let Ok(saida) = recebe(m, &format!("{pasta}/{n}.pronta")) else { continue };
+            let Ok(saida) = recebe(m, &format!("{pasta}/{n}.pronta")) else {
+                continue;
+            };
             let erro = recebe(m, &format!("{pasta}/{n}.erro")).unwrap_or_default();
             if chega(app, &r, n, molde, &String::from_utf8_lossy(&saida), &String::from_utf8_lossy(&erro)).is_ok() {
                 let _ = remoto(m, &format!("rm -f \"$HOME/.concat/rotinas/{}/feitas/{n}\".*", r.id), b"");
@@ -281,7 +300,11 @@ fn chega(app: &AppHandle, r: &Rotina, n: &str, molde: &Copia, saida: &str, erro:
         crate::chegou(app, n, 0, e);
     }
     if !acabou {
-        let m = erro.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("Parou antes de terminar");
+        let m = erro
+            .lines()
+            .rev()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("Parou antes de terminar");
         crate::conta(app, n, serde_json::json!({ "de": "aviso", "texto": m, "erro": true }));
     }
     let _ = app.emit("estado", ());
@@ -295,9 +318,23 @@ fn chega(app: &AppHandle, r: &Rotina, n: &str, molde: &Copia, saida: &str, erro:
 /// Roda agora, sem esperar a hora.
 #[tauri::command(async)]
 pub fn rotina_ja(app: AppHandle, s: State<Rotinas>, id: String) -> R<Option<String>> {
-    let r = s.0.lock().unwrap().iter().find(|r| r.id == id).cloned().ok_or("Esse agendado nao existe mais")?;
+    let r =
+        s.0.lock()
+            .unwrap()
+            .iter()
+            .find(|r| r.id == id)
+            .cloned()
+            .ok_or("Esse agendado nao existe mais")?;
     if let Some(m) = &r.maquina {
-        remoto(m, &format!("nohup setsid \"$HOME/.concat/rotinas/{}/roda\" ja >/dev/null 2>&1 </dev/null & true", r.id), b"")?.certa()?;
+        remoto(
+            m,
+            &format!(
+                "nohup setsid \"$HOME/.concat/rotinas/{}/roda\" ja >/dev/null 2>&1 </dev/null & true",
+                r.id
+            ),
+            b"",
+        )?
+        .certa()?;
         return Ok(None);
     }
     let t = roda(&app, &r);
@@ -397,7 +434,8 @@ mod testes {
         assert_eq!(dia(&r), "28 10:00");
         r.hora = "25:00".into();
         assert!(proxima(&r, agora).is_none());
-    }    #[test]
+    }
+    #[test]
     fn o_fuso_vai_no_jeito_da_vps() {
         assert_eq!(fuso(-3 * 3600), "<-03>3");
         assert_eq!(fuso(0), "<+00>-0");

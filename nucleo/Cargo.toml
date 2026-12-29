@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 exclude = ["gridcraft"]
-members = ["filme", "motor", "planilha", "projeto", "spec", "tarefas"]
+members = ["documento", "filme", "imagem", "motor", "pdf", "planilha", "projeto", "slides", "spec", "tarefas"]
 
 [workspace.package]
 version = "0.1.0"
@@ -18,6 +18,19 @@ chrono = { version = "0.4", default-features = false, features = ["std", "clock"
 [patch."https://github.com/storytold/gridcraft"]
 gridcraft-core = { path = "gridcraft/core" }
 gridcraft-numfmt = { path = "gridcraft/numfmt" }
+
+# Os motores contam com os consertos que o craft-libs fez nestas pecas de desenho e de PDF.
+[patch.crates-io]
+hayro = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+krilla = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+vello_common = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
+vello_cpu = { git = "https://github.com/storytold/craft-libs", rev = "cdc0c31a0585ae0f2d9fe5b9409499134720c44f" }
 
 # O motor de video em modo de teste sem otimizar leva segundos por quadro.
 [profile.dev.package."*"]

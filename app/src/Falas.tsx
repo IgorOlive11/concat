@@ -2,7 +2,8 @@
 import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { GATOS, pontos } from '../../tema/nucleo.js';
 import { abre, abreArquivo, abreFerramenta, fechaAba } from './abas';
-import { abreThread, loja, lugar, oficios, recarrega, responde, respondePergunta, tenta } from './loja';
+import { comoAbre, FERRAMENTA, nomeVisivel } from './abrir';
+import { abreThread, falha, loja, lugar, oficios, recarrega, responde, respondePergunta, tenta } from './loja';
 import { MudouDeLugar } from './Levar';
 import { Marcado } from './Marcado';
 import { nucleo, type Evento, type Linha, type Thread } from './ponte';
@@ -215,6 +216,26 @@ export function Anexos(p: { v: Linha['anexos']; tira?: (i: number) => void }) {
     </div>
   );
 }
+/** A hora e o copiar: aparecem com o mouse ou o foco na fala. */
+function Copia(p: { l: Linha }) {
+  const [foi, poeFoi] = createSignal(false);
+  return (
+    <span class="fala-pe">
+      <time>{dita(p.l.quando)}</time>
+      <Show when={p.l.texto}>
+        <BotaoIcone
+          n={foi() ? 'certo' : 'frente'}
+          nome="Copiar"
+          onClick={async () => {
+            await navigator.clipboard.writeText(p.l.texto!).catch(falha);
+            poeFoi(true);
+            setTimeout(() => poeFoi(false), 1500);
+          }}
+        />
+      </Show>
+    </span>
+  );
+}
 export function Fala(p: { l: Linha; thread: string; deNovo?: () => void }) {
   return (
     <Switch>
@@ -236,14 +257,24 @@ export function Fala(p: { l: Linha; thread: string; deNovo?: () => void }) {
           <Show when={p.l.texto}>
             <p>{p.l.texto}</p>
           </Show>
-          <time>{dita(p.l.quando)}</time>
+          <Copia l={p.l} />
         </div>
       </Match>
       <Match when={p.l.de === 'agente'}>
         <div class="fala dele">
           <Marcado t={p.l.texto ?? ''} />
-          <time>{dita(p.l.quando)}</time>
+          <Copia l={p.l} />
         </div>
+      </Match>
+      <Match when={p.l.de === 'arquivo'}>
+        <button type="button" class="arquivo-feito" onClick={() => abreArquivo(p.l.texto!)}>
+          <Icone n={FERRAMENTA[comoAbre({ caminho: p.l.texto! })][1]} t={20} />
+          <span class="cheio">
+            <strong>{nomeVisivel(p.l.texto!.split('/').at(-1)!)}</strong>
+            <span class="fraco sub">{FERRAMENTA[comoAbre({ caminho: p.l.texto! })][0]}</span>
+          </span>
+          <span class="elo sub">Abrir</span>
+        </button>
       </Match>
       <Match when={p.l.de === 'resposta'}>
         <div class="passo">

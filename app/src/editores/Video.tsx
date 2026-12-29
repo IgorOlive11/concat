@@ -5,7 +5,8 @@ import { vaga } from '../abrir';
 import { falha, muda } from '../loja';
 import { Botao, BotaoIcone, Escolha, Icone } from '../partes';
 import { mostraNaPasta, ondeSalvar } from '../ponte';
-import { deBase64 } from './cena';
+import { Abrindo } from './Abrindo';
+import { deBase64 } from './midia';
 import { exporta, semFim } from './exporta';
 import { Acervo, type Aba } from './video/Acervo';
 import { Ajuste } from './video/Ajuste';
@@ -201,14 +202,7 @@ export default function Video(p: { caminho: string }) {
   const algo = () => m.escolhidos().length > 0 || !!m.troca() || !!m.falaSel();
   onCleanup(() => muda('aviso', ''));
   return (
-    <Show
-      when={m.e()}
-      fallback={
-        <div class="espera" role="status">
-          {m.espera()}
-        </div>
-      }
-    >
+    <Show when={m.e()} fallback={<Abrindo caminho={p.caminho} erro={m.falhou()} deNovo={() => void m.abre()} />}>
       <section class="editor-v vd" classList={{ estreito: estreito() }} ref={(x) => (caixa = x)}>
         <Show when={vaga()}>
           {(onde) => (

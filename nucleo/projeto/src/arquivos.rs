@@ -192,6 +192,9 @@ pub fn bytes(l: &Lugar, c: &str) -> R<Vec<u8>> {
     }
 }
 
+pub fn existe(l: &Lugar, c: &str) -> bool {
+    pedaco(l, c, 0, 1).is_ok()
+}
 /// Um pedaco do arquivo e o tamanho dele inteiro. Video e som tocam sem carregar tudo na memoria.
 pub fn pedaco(l: &Lugar, c: &str, de: u64, quanto: u64) -> R<(Vec<u8>, u64)> {
     match l {

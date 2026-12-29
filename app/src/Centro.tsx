@@ -15,12 +15,15 @@ const Codigo = lazy(() => import('./codigo/Codigo')),
   Provas = lazy(() => import('./Provas')),
   Navegador = lazy(() => import('./Navegador')),
   Banco = lazy(() => import('./Banco')),
+  Comparar = lazy(() => import('./Comparar')),
   Publicar = lazy(() => import('./Publicar'));
 const Planilha = lazy(() => import('./editores/Planilha')),
   Documento = lazy(() => import('./editores/Documento')),
+  Papel = lazy(() => import('./editores/Papel')),
   Slides = lazy(() => import('./editores/Slides')),
   Imagem = lazy(() => import('./editores/Imagem')),
   Video = lazy(() => import('./editores/Video')),
+  Pdf = lazy(() => import('./editores/Pdf')),
   Ver = lazy(() => import('./editores/Ver'));
 
 /** Troca a ferramenta do arquivo aberto. O que ainda nao foi gravado e gravado antes, para as duas verem o mesmo. */
@@ -34,7 +37,8 @@ export default function Centro(p: { aba: Aba }) {
   const t = createMemo(() => (p.aba.tipo === 'arquivo' ? comoAbre(p.aba) : p.aba.tipo)),
     c = createMemo(() => p.aba.caminho ?? ''),
     v = createMemo(() => (p.aba.tipo === 'arquivo' ? jeitos(c()) : [])),
-    e = (n: string) => t() === n && c();
+    // O editor que troca de arquivo sozinho (foto que vira PSD) nao pode remontar no meio do trabalho.
+    e = (n: string) => t() === n && (p.aba.nasceu ?? c());
   return (
     <>
       <Show when={p.aba.tipo === 'arquivo' && v().length > 1}>
@@ -85,6 +89,9 @@ export default function Centro(p: { aba: Aba }) {
           <Match when={t() === 'banco'}>
             <Banco />
           </Match>
+          <Match when={t() === 'comparar'}>
+            <Comparar id={p.aba.de!} />
+          </Match>
           <Match when={t() === 'publicar'}>
             <Publicar />
           </Match>
@@ -92,18 +99,21 @@ export default function Centro(p: { aba: Aba }) {
             {(x) => <Planilha caminho={x} />}
           </Match>
           <Match when={e('documento')} keyed>
-            {(x) => <Documento caminho={x} />}
+            {(x) => (/\.(md|markdown)$/i.test(x) ? <Documento caminho={x} /> : <Papel caminho={c()} />)}
           </Match>
           <Match when={e('slides')} keyed>
-            {(x) => <Slides caminho={x} />}
+            {(_) => <Slides caminho={c()} />}
           </Match>
           <Match when={e('imagem')} keyed>
-            {(x) => <Imagem caminho={x} />}
+            {(_) => <Imagem caminho={c()} />}
           </Match>
           <Match when={e('video')} keyed>
             {(x) => <Video caminho={x} />}
           </Match>
-          <Match when={['pagina', 'foto', 'tocar', 'som', 'pdf', 'fonte', 'modelo', 'outro'].includes(t()) && c()} keyed>
+          <Match when={e('pdf')} keyed>
+            {(_) => <Pdf caminho={c()} />}
+          </Match>
+          <Match when={['pagina', 'foto', 'tocar', 'som', 'fonte', 'modelo', 'outro'].includes(t()) && c()} keyed>
             {(x) => <Ver caminho={x} como={t() as Como} />}
           </Match>
         </Switch>

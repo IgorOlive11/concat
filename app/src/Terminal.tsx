@@ -89,7 +89,7 @@ export const abreTerminal = async (
       id,
       projeto: p || null,
       maquina: o.maquina ?? null,
-      interpretador: o.interpretador ?? gosto().interpretador ?? null,
+      interpretador: o.interpretador ?? (await preferido()),
       entrar: o.entrar ?? null,
       comando: o.comando ?? null,
       colunas: x.cols,
@@ -106,6 +106,14 @@ const fecha = (id: string) => {
   void pede('terminal_fechar', { id }).catch(() => {});
   a?.x.dispose();
   poe((v) => v.filter((t) => t.id !== id));
+};
+
+/** O que a pessoa usou por ultimo, se ainda existe nesta maquina. */
+const preferido = async () => {
+  const quer = gosto().interpretador;
+  if (!quer) return null;
+  const v = await pede<[string, string][]>('interpretadores').catch(() => []);
+  return v.some(([, c]) => c === quer) ? quer : null;
 };
 
 export default function Terminais(p: { fecha: () => void }) {
@@ -174,7 +182,6 @@ export default function Terminais(p: { fecha: () => void }) {
           <Menu
             nome="Novo terminal"
             n="mais"
-            paraCima
             itens={(quais() ?? []).map(([n, c]) => ({
               nome: n,
               faz: () => {
@@ -185,7 +192,14 @@ export default function Terminais(p: { fecha: () => void }) {
           />
         </Show>
         <span class="folga" />
-        <BotaoIcone n="grande" nome={grande() ? 'Diminuir' : 'Aumentar'} onClick={() => cresce(!grande())} />
+        <BotaoIcone
+          n="grande"
+          nome={grande() ? 'Diminuir' : 'Aumentar'}
+          onClick={() => {
+            cresce(!grande());
+            este()?.x.focus();
+          }}
+        />
         <BotaoIcone n="fecha" nome="Esconder terminal" onClick={p.fecha} />
       </div>
       <div class="terminal-alvo" ref={alvo} />

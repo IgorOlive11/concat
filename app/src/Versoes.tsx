@@ -2,7 +2,7 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
 import { abre, abreArquivo, abreFerramenta } from './abas';
 import { falha, loja, mexida, recarregaGit, tenta } from './loja';
-import { noGithub, abreFora, pj, type Mudanca, type Versao } from './ponte';
+import { noGithub, abreFora, paginaDePedido, pj, type Mudanca, type Versao } from './ponte';
 import { Botao, BotaoIcone, Icone, Menu, pergunta, quanto } from './partes';
 
 const TIPO: Record<string, string> = {
@@ -163,6 +163,8 @@ export default function Versoes() {
       if (depois) await sincroniza();
     }
   };
+  /** Bitbucket e GitLab: o pedido se abre na pagina deles, ja com a branch escolhida. */
+  const pagina = () => paginaDePedido(g()?.origem, g()?.branch ?? '');
   const sincroniza = () => faz('sincronizar', () => pj(loja.projeto, 'sincronizar', {}));
   const descarta = async (v: Mudanca[]) => {
     if (
@@ -334,6 +336,21 @@ export default function Versoes() {
                   </Show>
                 </button>
               </Show>
+              <Show when={(g()!.remotos?.length ?? 0) > 1}>
+                <Menu
+                  nome="Para onde enviar"
+                  classe="ramo"
+                  itens={g()!.remotos.map((r) => ({
+                    nome: `${r.nome}: ${r.url.replace(/^\w+:\/\/|^git@|\.git$/g, '')}`,
+                    certo: r.nome === g()!.remoto,
+                    faz: () => void faz('para', () => pj(loja.projeto, 'enviarPara', { remoto: r.nome })),
+                  }))}
+                >
+                  <Icone n="envia" />
+                  <span class="cheio">{g()!.remoto}</span>
+                  <Icone n="baixo" t={13} />
+                </Menu>
+              </Show>
               <Menu
                 nome="Mais ações do Git"
                 itens={[
@@ -492,8 +509,8 @@ export default function Versoes() {
             <Show
               when={meu()}
               fallback={
-                <Show when={noGithub(g()!.origem) && !['main', 'master'].includes(g()!.branch) && !g()!.solta}>
-                  <button type="button" class="pr-branch" onClick={() => abreFerramenta('pedidos')}>
+                <Show when={(noGithub(g()!.origem) || pagina()) && !['main', 'master'].includes(g()!.branch) && !g()!.solta}>
+                  <button type="button" class="pr-branch" onClick={() => (pagina() ? void abreFora(pagina()!) : abreFerramenta('pedidos'))}>
                     <Icone n="pedido" />
                     Abrir pull request desta branch
                   </button>

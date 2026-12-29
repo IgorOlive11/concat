@@ -1,4 +1,9 @@
-use crate::{Agente, Evento, Pedido, Protocolo, Remoto, acp::Acp, claude, codex::Codex};
+use crate::{
+    Agente, Anexo, Evento, Modo, Pedido, Protocolo, Remoto, Uso,
+    acp::Acp,
+    claude,
+    codex::{self, Codex},
+};
 use concat_projeto::lugar::{aspas, remoto, sem_janela, ssh};
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
@@ -358,15 +363,23 @@ fn abrir_la(p: Pedido, r: Remoto, ao_evento: AoEvento) -> Result<Sessao, String>
 }
 
 impl Sessao {
-    pub fn dizer(&self, t: &str) -> Result<(), String> {
+    pub fn dizer(&self, t: &str, anexos: &[Anexo]) -> Result<(), String> {
         let mut d = self.dentro.lock().unwrap();
-        let l = d.protocolo.dizer(t);
+        let l = d.protocolo.dizer(t, anexos);
         d.mandar(l)
     }
-    pub fn responder(&self, id: &str, sim: bool) -> Result<(), String> {
+    pub fn responder(&self, id: &str, sim: bool, sempre: bool) -> Result<(), String> {
         let mut d = self.dentro.lock().unwrap();
-        let l = d.protocolo.responder(id, sim);
+        let l = d.protocolo.responder(id, sim, sempre);
         d.mandar(l)
+    }
+    /// Falso: este agente so troca de modo abrindo de novo.
+    pub fn mudar_modo(&self, m: Modo) -> Result<bool, String> {
+        let mut d = self.dentro.lock().unwrap();
+        match d.protocolo.mudar_modo(m) {
+            Some(l) => d.mandar(l).map(|()| true),
+            None => Ok(false),
+        }
     }
     pub fn parar(&self) -> Result<(), String> {
         let mut d = self.dentro.lock().unwrap();
@@ -377,6 +390,74 @@ impl Sessao {
     pub fn lidas(&self) -> usize {
         self.lidas.load(Relaxed)
     }
+}
+/// Pergunta ao proprio agente quanto do plano ja foi usado. Nao gasta mensagem nem le o token.
+pub fn uso(agente: Agente, conta: Option<PathBuf>) -> Result<Uso, String> {
+    let (args, var): (&[&str], _) = match agente {
+        Agente::Claude => (
+            &[
+                "-p",
+                "--input-format",
+                "stream-json",
+                "--output-format",
+                "stream-json",
+                "--verbose",
+                "--strict-mcp-config",
+                "--no-session-persistence",
+            ],
+            "CLAUDE_CONFIG_DIR",
+        ),
+        Agente::Codex => (&["app-server"], "CODEX_HOME"),
+        _ => return Err("Este agente nao conta o uso".into()),
+    };
+    let mut c = Command::new(achar(agente).ok_or("Agente nao instalado")?);
+    for v in CHAVES {
+        c.env_remove(v);
+    }
+    c.args(args).current_dir(std::env::temp_dir());
+    if let Some(d) = conta {
+        c.env(var, d);
+    }
+    sem_janela(&mut c);
+    let mut f = com_canos(&mut c)?;
+    let mut entra = f.stdin.take().ok_or("sem entrada")?;
+    let sai = f.stdout.take().ok_or("sem saida")?;
+    let linhas = if agente == Agente::Claude {
+        vec![
+            serde_json::json!({ "type": "control_request", "request_id": "inicio", "request": { "subtype": "initialize" } }),
+            claude::pede_uso("uso-0"),
+        ]
+    } else {
+        vec![
+            serde_json::json!({ "id": 0, "method": "initialize", "params": { "clientInfo": { "name": "concat", "title": "Concat", "version": env!("CARGO_PKG_VERSION") } } }),
+            serde_json::json!({ "method": "initialized" }),
+            serde_json::json!({ "id": 1, "method": "account/rateLimits/read" }),
+        ]
+    };
+    for l in linhas {
+        writeln!(entra, "{l}").map_err(|e| e.to_string())?;
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        for l in BufReader::new(sai).lines().map_while(Result::ok) {
+            let Ok(v) = serde_json::from_str::<Value>(&l) else { continue };
+            let r = if v["response"]["request_id"] == "uso-0" {
+                Some(claude::uso_de(&v["response"]["response"]))
+            } else if v["id"] == 1 {
+                Some(codex::uso_de(&v["result"]))
+            } else {
+                None
+            };
+            if let Some(u) = r {
+                let _ = tx.send(u);
+                return;
+            }
+        }
+    });
+    let r = rx.recv_timeout(std::time::Duration::from_secs(25));
+    let _ = f.kill();
+    let _ = f.wait();
+    r.map_err(|_| "O agente nao respondeu".into())
 }
 impl Drop for Sessao {
     fn drop(&mut self) {

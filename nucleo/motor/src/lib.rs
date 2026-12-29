@@ -4,7 +4,7 @@ pub mod acp;
 pub mod claude;
 pub mod codex;
 mod sessao;
-pub use sessao::{Sessao, abrir, achar, encerrar_remota};
+pub use sessao::{Sessao, abrir, achar, encerrar_remota, uso};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -42,6 +42,42 @@ impl Agente {
             Agente::Opencode => "OpenCode",
         }
     }
+}
+
+/// Quanto o agente decide sozinho nesta conversa.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Modo {
+    /// Pergunta antes de mudar arquivo ou rodar comando.
+    #[default]
+    Perguntar,
+    /// Muda arquivos do projeto; comando continua perguntando.
+    Edicoes,
+    /// So le e escreve um plano.
+    Planejar,
+    /// Faz o trabalho e so pergunta o que for arriscado.
+    Automatico,
+}
+
+/// Arquivo que a pessoa juntou a mensagem. `dados` em base64 so para imagem que o agente ve direto.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Anexo {
+    pub caminho: String,
+    pub tipo: String,
+    pub dados: Option<String>,
+}
+
+/// Uma janela de limite do plano: a de 5 horas, a da semana.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Janela {
+    pub nome: String,
+    pub usado: u8,
+    pub volta: Option<i64>,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub struct Uso {
+    pub plano: Option<String>,
+    pub janelas: Vec<Janela>,
 }
 
 /// O que o agente quer mudar num arquivo, para a pessoa ver antes de aceitar.
@@ -89,6 +125,8 @@ pub enum Evento {
         alvo: String,
         motivo: String,
         mudancas: Vec<Mudanca>,
+        /// Da para liberar o mesmo pedido ate o fim da conversa.
+        sempre: bool,
     },
     /// A conta chegou ao limite. `volta` em segundos desde 1970.
     Limite {
@@ -99,6 +137,14 @@ pub enum Evento {
         usado: u8,
         volta: Option<i64>,
     },
+    /// Todas as janelas do plano, lidas do proprio agente.
+    Janelas(Uso),
+    /// O modo que vale agora. Pode ser outro que o pedido, se a conta nao tiver aquele.
+    Modo {
+        modo: Modo,
+    },
+    /// A conta entrou, mas nao tem plano que sirva para este agente.
+    SemPlano,
     Fim {
         erro: Option<String>,
     },
@@ -114,8 +160,13 @@ pub trait Protocolo: Send {
     /// Linhas a mandar assim que o programa abre.
     fn inicio(&mut self) -> Vec<Value>;
     fn ler(&mut self, linha: &Value) -> Passo;
-    fn dizer(&mut self, texto: &str) -> Vec<Value>;
-    fn responder(&mut self, id: &str, sim: bool) -> Vec<Value>;
+    fn dizer(&mut self, texto: &str, anexos: &[Anexo]) -> Vec<Value>;
+    /// `sempre`: vale para pedidos iguais ate o fim da conversa.
+    fn responder(&mut self, id: &str, sim: bool, sempre: bool) -> Vec<Value>;
+    /// Troca o modo sem fechar a conversa. `None`: este agente so troca abrindo de novo.
+    fn mudar_modo(&mut self, _: Modo) -> Option<Vec<Value>> {
+        None
+    }
     fn parar(&mut self) -> Vec<Value>;
     /// Ao religar uma conversa que ficou rodando na VPS: uma linha que ja tinhamos mandado. Tira da espera o que ja foi respondido.
     fn lembrar(&mut self, linha: &Value);
@@ -147,9 +198,11 @@ pub struct Pedido {
     pub retomar: Option<String>,
     /// Papel do agente, somado as instrucoes dele.
     pub papel: Option<String>,
-    /// Muda arquivos do projeto sem perguntar. Comandos continuam perguntando.
     #[serde(default)]
-    pub solto: bool,
+    pub modo: Modo,
+    /// Pasta de fora do projeto que o agente pode ler: os anexos da conversa.
+    #[serde(default)]
+    pub anexos: Option<String>,
     /// Ferramentas do Concat: um servidor MCP por entrada e saida.
     #[serde(default)]
     pub ferramentas: Option<Ferramentas>,

@@ -1,11 +1,11 @@
 // Editor de imagem por camadas. A foto original nunca muda: editar cria um .imagem.json ao lado dela.
-import { createResource, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { abreArquivo } from '../abas';
-import { falha, loja, projeto as proj } from '../loja';
-import { Botao, BotaoIcone, Icone } from '../partes';
-import { mostraNaPasta, pj } from '../ponte';
+import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { falha, loja } from '../loja';
+import { BotaoIcone, Icone, Itens } from '../partes';
+import { tipoMime } from '../abrir';
+import { pj } from '../ponte';
 import { Barra } from './Barra';
-import { arrumaItem, carrega, cores, endereco, novoId, type Cena, type Item } from './cena';
+import { arrumaItem, carrega, cores, novoId, type Cena, type Item } from './cena';
 import { teclaDesfaz, usaDocumento } from './arquivo';
 import { exporta, fotoDe, pdfDeCenas, semFim } from './exporta';
 import { Cor, Grupo, Lateral, novoItem, Numero } from './Lateral';
@@ -54,73 +54,51 @@ export function Escolhe(p: {
       falha(e);
     }
   };
+  // O que ja esta no projeto vem primeiro; procurar no computador e a segunda opcao.
+  const [aqui, poeAqui] = createSignal<string[] | null>(null);
+  let botao!: HTMLSpanElement;
+  const tipos = () => p.aceita.split(',').map((t) => t.replace('/*', '/'));
+  const abre = async () => {
+    const v = await pj(p.projeto, 'todos', {}).catch(() => [] as string[]);
+    const serve = v.filter((c) => tipos().some((t) => tipoMime(c).startsWith(t))).slice(0, 40);
+    if (serve.length) poeAqui(serve);
+    else campo.click();
+  };
   return (
-    <>
-      <BotaoIcone n={p.n} nome={p.nome} onClick={() => campo.click()} />
+    <span ref={botao}>
+      <BotaoIcone n={p.n} nome={p.nome} aria-haspopup="menu" aria-expanded={!!aqui()} onClick={() => void abre()} />
       <input type="file" hidden multiple accept={p.aceita} ref={campo} onChange={() => void veio()} />
-    </>
+      <Show when={aqui()}>
+        {(v) => (
+          <Itens
+            em={() => botao.getBoundingClientRect()}
+            fecha={() => poeAqui(null)}
+            itens={[
+              { nome: 'Do computador', icone: 'pasta', faz: () => campo.click() },
+              { nome: 'Do projeto', titulo: true, faz: () => {} },
+              ...v().map((c) => ({ nome: c, faz: () => p.escolheu([c]) })),
+            ]}
+          />
+        )}
+      </Show>
+    </span>
   );
 }
 
-function Foto(p: { caminho: string }) {
-  const projeto = loja.projeto;
-  const [src] = createResource(() => endereco(projeto, p.caminho));
-  const [tam, mede] = createSignal('');
-  const edita = async () => {
-    try {
-      const i = await carrega(projeto, p.caminho);
-      const c = p.caminho.replace(/\.\w+$/, '.imagem.json');
-      const ja = await pj(projeto, 'ler', { caminho: c }).catch(() => null);
-      if (!ja)
-        await pj(projeto, 'gravar', {
-          caminho: c,
-          antes: null,
-          texto: escreveJson({
-            tipo: 'concat/imagem',
-            w: i.naturalWidth,
-            h: i.naturalHeight,
-            fundo: '',
-            itens: [
-              { id: novoId(), tipo: 'imagem', nome: pequena(p.caminho), src: p.caminho, x: 0, y: 0, w: i.naturalWidth, h: i.naturalHeight },
-            ],
-          } satisfies Arte),
-        });
-      abreArquivo(c);
-    } catch (e) {
-      falha(e);
-    }
+/** Uma foto vira a primeira camada da arte. A foto em si nunca muda. */
+const daFoto = async (projeto: string, foto: string): Promise<Arte> => {
+  const i = await carrega(projeto, foto),
+    [w, h] = [i.naturalWidth, i.naturalHeight];
+  return {
+    tipo: 'concat/imagem',
+    w,
+    h,
+    fundo: '',
+    itens: [arrumaItem({ id: novoId(), tipo: 'imagem', nome: pequena(foto), src: foto, x: 0, y: 0, w, h })],
   };
-  return (
-    <section class="editor-v">
-      <div class="barra-ed">
-        <span class="mono cheio">{p.caminho}</span>
-        <span class="fraco num">{tam()}</span>
-        <span class="folga" />
-        <Show when={!proj()?.maquina}>
-          <Botao compacto onClick={() => void mostraNaPasta(`${proj()!.pasta}/${p.caminho}`)}>
-            Mostrar na pasta
-          </Botao>
-        </Show>
-        <Botao compacto principal onClick={() => void edita()}>
-          Editar
-        </Botao>
-      </div>
-      <div class="ver-foto">
-        <Show when={src()}>
-          {(u) => (
-            <img
-              src={u()}
-              alt={pequena(p.caminho)}
-              onLoad={(e) => mede(`${e.currentTarget.naturalWidth} × ${e.currentTarget.naturalHeight}`)}
-            />
-          )}
-        </Show>
-      </div>
-    </section>
-  );
-}
-function Arte(p: { caminho: string }) {
-  const d = usaDocumento<Arte>(p.caminho, abre, escreveJson);
+};
+function Arte(p: { caminho: string; foto?: string }) {
+  const d = usaDocumento<Arte>(p.caminho, abre, escreveJson, p.foto ? () => daFoto(loja.projeto, p.foto!) : undefined);
   const [sel, escolhe] = createSignal<string[]>([]);
   const muda = (f: (v: Item[]) => Item[], junta?: string) =>
     d.muda((x) => {
@@ -171,11 +149,11 @@ function Arte(p: { caminho: string }) {
           <Barra
             d={d}
             exporta={[
-              { nome: 'PNG', faz: () => void exporta(`${nome}.png`, () => fotoDe(x(), d.projeto, 'png')) },
-              { nome: 'PNG em dobro', faz: () => void exporta(`${nome}@2x.png`, () => fotoDe(x(), d.projeto, 'png', 2)) },
-              { nome: 'JPG', faz: () => void exporta(`${nome}.jpg`, () => fotoDe(x(), d.projeto, 'jpeg')) },
-              { nome: 'WebP', faz: () => void exporta(`${nome}.webp`, () => fotoDe(x(), d.projeto, 'webp')) },
-              { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, () => pdfDeCenas([x()], d.projeto)) },
+              { nome: 'PNG', faz: () => void exporta(`${nome}.png`, () => fotoDe(x(), d.projeto, 'png'), p.caminho) },
+              { nome: 'PNG em dobro', faz: () => void exporta(`${nome}@2x.png`, () => fotoDe(x(), d.projeto, 'png', 2), p.caminho) },
+              { nome: 'JPG', faz: () => void exporta(`${nome}.jpg`, () => fotoDe(x(), d.projeto, 'jpeg'), p.caminho) },
+              { nome: 'WebP', faz: () => void exporta(`${nome}.webp`, () => fotoDe(x(), d.projeto, 'webp'), p.caminho) },
+              { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, () => pdfDeCenas([x()], d.projeto), p.caminho) },
             ]}
           >
             <BotaoIcone n="texto" nome="Título" onClick={() => poe(novoItem('titulo', x()))} />
@@ -286,9 +264,6 @@ function Arte(p: { caminho: string }) {
   );
 }
 export default function Imagem(p: { caminho: string }) {
-  return (
-    <Show when={/\.json$/i.test(p.caminho)} fallback={<Foto caminho={p.caminho} />}>
-      <Arte caminho={p.caminho} />
-    </Show>
-  );
+  const foto = /\.json$/i.test(p.caminho) ? undefined : p.caminho;
+  return <Arte caminho={foto ? foto.replace(/\.\w+$/, '.imagem.json') : p.caminho} foto={foto} />;
 }

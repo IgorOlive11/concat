@@ -2,8 +2,7 @@
 import { createStore, produce } from 'solid-js/store';
 import { loja, muda } from './loja';
 
-export type TipoAba =
-  'arquivo' | 'mudanca' | 'versoes' | 'pedidos' | 'specs' | 'provas' | 'navegador' | 'banco' | 'publicar' | 'atende' | 'painel' | 'busca';
+export type TipoAba = 'arquivo' | 'mudanca' | 'versoes' | 'pedidos' | 'provas' | 'navegador' | 'banco' | 'publicar' | 'busca';
 export type Aba = {
   id: string;
   tipo: TipoAba;
@@ -13,8 +12,13 @@ export type Aba = {
   de?: string | null;
   linha?: number;
   permissao?: string;
+  /** Com que ferramenta o arquivo esta aberto. */
+  como?: string;
+  /** Oficio que abriu esta aba sozinho, para mostrar o gato dele. */
+  quem?: string;
 };
-type Mesa = { abertas: Aba[]; atual: string };
+const NOMES_DE = { versoes: 1, pedidos: 1, provas: 1, navegador: 1, banco: 1, publicar: 1, busca: 1 };
+type Mesa = { abertas: Aba[]; atual: string; aoLado?: string };
 const CHAVE = 'concat.abas',
   le = <T>(k: string, p: T): T => {
     try {
@@ -32,7 +36,14 @@ export const lembra = (k: string, v: unknown) => {
 };
 export const lembrado = le;
 
-const [mesas, mudaMesas] = createStore<Record<string, Mesa>>(le(CHAVE, {}));
+const [mesas, mudaMesas] = createStore<Record<string, Mesa>>(
+  Object.fromEntries(
+    Object.entries(le<Record<string, Mesa>>(CHAVE, {})).map(([p, m]) => [
+      p,
+      { ...m, abertas: m.abertas.filter((a) => a.tipo === 'arquivo' || a.tipo in NOMES_DE) },
+    ]),
+  ),
+);
 /** Arquivos com mudanca que ainda nao foi gravada. */
 export const [sujos, marcaSujo] = createStore<Record<string, boolean>>({});
 const guarda = () =>
@@ -60,21 +71,48 @@ export const abre = (a: Omit<Aba, 'id'> & { id?: string }) => {
   muda('tela', 'projeto');
   guarda();
 };
-export const abreArquivo = (caminho: string, linha?: number) => abre({ tipo: 'arquivo', nome: caminho.split('/').at(-1)!, caminho, linha });
+export const abreArquivo = (caminho: string, linha?: number) =>
+  abre({
+    tipo: 'arquivo',
+    nome: caminho
+      .split('/')
+      .at(-1)!
+      .replace(/\.(slides|video|imagem)\.json$/i, ''),
+    caminho,
+    linha,
+  });
 export const NOMES: Partial<Record<TipoAba, string>> = {
   versoes: 'Versões',
   pedidos: 'Pull requests',
-  specs: 'Especificações',
   provas: 'Testes',
   navegador: 'Navegador',
   banco: 'Banco',
   publicar: 'Publicação',
-  atende: 'Atendimento',
-  painel: 'Painel',
   busca: 'Busca',
 };
-export const abreFerramenta = (tipo: TipoAba) => abre({ tipo, nome: NOMES[tipo] ?? tipo });
+export const abreFerramenta = (tipo: TipoAba, quem?: string) => abre({ tipo, nome: NOMES[tipo] ?? tipo, quem });
+/** A segunda aba, quando a pessoa pos duas lado a lado. */
+export const abaAoLado = () => {
+  const m = mesas[loja.projeto];
+  return m && m.aoLado !== m.atual ? m.abertas.find((a) => a.id === m.aoLado) : undefined;
+};
+export const poeAoLado = (id: string) => {
+  mudaMesas(
+    loja.projeto,
+    produce((m) => {
+      m.aoLado = id;
+      if (m.atual === id) m.atual = m.abertas.find((a) => a.id !== id)?.id ?? id;
+    }),
+  );
+  guarda();
+};
+export const mudaAba = (id: string, m: Partial<Aba>) => {
+  mudaMesas(loja.projeto, 'abertas', (a) => a.id === id, m);
+  guarda();
+};
 export const vaiPara = (id: string) => {
+  // Trocar para a aba que esta ao lado troca as duas de lugar, em vez de mostrar a mesma duas vezes.
+  if (mesas[loja.projeto]?.aoLado === id) mudaMesas(loja.projeto, 'aoLado', mesas[loja.projeto].atual);
   mudaMesas(loja.projeto, 'atual', id);
   muda('tela', 'projeto');
   guarda();
@@ -92,7 +130,9 @@ export const fechaAba = (id: string) => {
       const i = x.abertas.findIndex((a) => a.id === id);
       if (i < 0) return;
       x.abertas.splice(i, 1);
+      if (x.aoLado === id) x.aoLado = undefined;
       if (x.atual === id) x.atual = (x.abertas[i] ?? x.abertas[i - 1])?.id ?? '';
+      if (x.aoLado === x.atual) x.aoLado = undefined;
     }),
   );
   guarda();

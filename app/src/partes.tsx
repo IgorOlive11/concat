@@ -25,7 +25,11 @@ export const tempoRestante = (s?: number | null) => {
 export const todosGatos = () => [...GATOS, ...((gosto().gatos ?? []) as unknown as typeof GATOS)];
 export function Gato(p: { gato: number; vida?: Vida; lado: number }) {
   const src = createMemo(() =>
-    gato(todosGatos()[p.gato] ?? GATOS[0], tema().gatos === 'Cinza' ? tema().modo : '', calmo && p.vida !== 'dorme' ? '' : (p.vida ?? '')),
+    gato(
+      todosGatos()[p.gato] ?? GATOS[0],
+      tema().gatos === 'Cinza' ? tema().modo : '',
+      calmo && p.vida !== 'dorme' ? '' : p.vida || 'parado',
+    ),
   );
   return <img class="gato" src={src()} alt="" width={p.lado} height={Math.round((p.lado * 78) / 76)} />;
 }
@@ -66,6 +70,7 @@ const TRACOS = {
   olho: 'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6',
   roda: 'M8 5l11 7-11 7z',
   para: 'M7 7h10v10H7z',
+  pausa: 'M9 5v14M15 5v14',
   mao: 'M8 12V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11 6a1.5 1.5 0 0 1 3 0v8a6 6 0 0 1-6 6c-3 0-4.500-1.500-6-4.500L4 13a1.500 1.500 0 0 1 2.500-1.500z',
   externo: 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',
   gato: 'M5 20V6l4 4h6l4-4v14zM9 14h.01M15 14h.01',
@@ -91,6 +96,10 @@ const TRACOS = {
   linha: 'M4 12h16',
   elo: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
   codigo: 'M8 7l-5 5 5 5M16 7l5 5-5 5',
+  alfinete: 'M9 4h6l-1 6 3 3v2H7v-2l3-3zM12 15v5',
+  caixa: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
+  desce: 'M12 5v14M6 13l6 6 6-6',
+  relogio: 'M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16M12 8v4l3 2',
   soma: 'M18 5H6l6 7-6 7h12',
 } as const;
 export type NomeIcone = keyof typeof TRACOS;
@@ -122,65 +131,116 @@ export function BotaoIcone(p: { n: NomeIcone; nome: string } & JSX.ButtonHTMLAtt
   );
 }
 /** Menu que abre num botao. Fecha ao escolher, ao clicar fora e no Esc. */
-export type ItemMenu = { nome: string; faz: () => void; quente?: boolean; desligado?: boolean } | false | undefined | null | '';
-export function Menu(p: { nome: string; itens: ItemMenu[]; n?: NomeIcone; children?: JSX.Element; classe?: string; paraCima?: boolean }) {
-  const [aberto, abre] = createSignal(false);
+export type ItemMenu =
+  | { nome: string; faz: () => void; quente?: boolean; desligado?: boolean; icone?: NomeIcone; certo?: boolean; titulo?: boolean }
+  | false
+  | undefined
+  | null
+  | '';
+/** Encosta uma caixa solta num ponto da tela, do lado em que ela cabe. */
+export const encosta = (e: HTMLElement, r: { left: number; right: number; top: number; bottom: number }, direita = false) => {
+  const k = e.getBoundingClientRect(),
+    x = direita ? r.right - k.width : r.left,
+    embaixo = r.bottom + 4 + k.height <= innerHeight - 8;
+  e.style.left = `${Math.max(8, Math.min(x, innerWidth - k.width - 8))}px`;
+  e.style.top = `${embaixo ? r.bottom + 4 : Math.max(8, r.top - 4 - k.height)}px`;
+};
+/** A lista de um menu, solta por cima de tudo. `em`: o ponto ou o botao de onde ela sai. */
+export function Itens(p: {
+  em: () => { left: number; right: number; top: number; bottom: number };
+  itens: ItemMenu[];
+  fecha: (volta?: boolean) => void;
+  direita?: boolean;
+}) {
   let caixa!: HTMLDivElement;
-  const fora = (e: Event) => {
-    if (!caixa.contains(e.target as Node)) abre(false);
-  };
-  createEffect(() => {
-    if (!aberto()) return;
-    document.addEventListener('pointerdown', fora);
-    caixa.querySelector<HTMLElement>('[role=menuitem]')?.focus();
-    onCleanup(() => document.removeEventListener('pointerdown', fora));
+  onMount(() => {
+    caixa.showPopover();
+    encosta(caixa, p.em(), p.direita);
+    caixa.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true });
+    const fora = (e: Event) => {
+      if (!caixa.contains(e.target as Node)) p.fecha();
+    };
+    // Espera o clique que abriu terminar, para ele nao fechar a propria lista.
+    const t = setTimeout(() => document.addEventListener('pointerdown', fora, true));
+    window.addEventListener('blur', fora);
+    onCleanup(() => {
+      clearTimeout(t);
+      document.removeEventListener('pointerdown', fora, true);
+      window.removeEventListener('blur', fora);
+    });
   });
   const anda = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      abre(false);
-      caixa.querySelector<HTMLElement>('button')?.focus();
+    if (e.key === 'Escape' || e.key === 'Tab') {
+      e.preventDefault();
       e.stopPropagation();
+      p.fecha(true);
     }
     const d = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     if (!d) return;
     e.preventDefault();
-    const v = [...caixa.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')];
+    const v = [...caixa.querySelectorAll<HTMLElement>('button:not(:disabled)')];
     v[(v.indexOf(document.activeElement as HTMLElement) + d + v.length) % v.length]?.focus();
   };
   return (
-    <div class="menu-wrap" ref={caixa} onKeyDown={(e) => aberto() && anda(e)}>
+    <div class="menu-flut" popover="manual" role="menu" ref={caixa} onKeyDown={anda}>
+      <For each={p.itens.filter(Boolean) as Exclude<ItemMenu, false | undefined | null | ''>[]}>
+        {(i) => (
+          <Show when={!i.titulo} fallback={<p class="fraco sub">{i.nome}</p>}>
+            <button
+              type="button"
+              role={i.certo === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={i.certo}
+              classList={{ quente: i.quente }}
+              disabled={i.desligado}
+              onClick={() => {
+                p.fecha();
+                i.faz();
+              }}
+            >
+              <Show when={i.icone}>
+                <Icone n={i.icone!} />
+              </Show>
+              <span class="cheio">{i.nome}</span>
+              <Show when={i.certo}>
+                <Icone n="certo" />
+              </Show>
+            </button>
+          </Show>
+        )}
+      </For>
+    </div>
+  );
+}
+export function Menu(p: { nome: string; itens: ItemMenu[]; n?: NomeIcone; children?: JSX.Element; classe?: string; desligado?: boolean }) {
+  const [aberto, abre] = createSignal(false);
+  let botao!: HTMLButtonElement;
+  return (
+    <>
       <button
+        ref={botao}
         type="button"
         class={p.classe ?? 'icone-btn'}
         aria-label={p.nome}
         title={p.children ? undefined : p.nome}
         aria-haspopup="menu"
         aria-expanded={aberto()}
+        disabled={p.desligado}
         onClick={() => abre(!aberto())}
       >
         {p.children ?? <Icone n={p.n ?? 'mais3'} />}
       </button>
       <Show when={aberto()}>
-        <div class="menu-flut" classList={{ cima: p.paraCima }} role="menu">
-          <For each={p.itens.filter(Boolean) as Exclude<ItemMenu, false | undefined | null | ''>[]}>
-            {(i) => (
-              <button
-                type="button"
-                role="menuitem"
-                classList={{ quente: i.quente }}
-                disabled={i.desligado}
-                onClick={() => {
-                  abre(false);
-                  i.faz();
-                }}
-              >
-                {i.nome}
-              </button>
-            )}
-          </For>
-        </div>
+        <Itens
+          em={() => botao.getBoundingClientRect()}
+          itens={p.itens}
+          direita={botao.getBoundingClientRect().left > innerWidth / 2}
+          fecha={(volta) => {
+            abre(false);
+            if (volta) botao.focus();
+          }}
+        />
       </Show>
-    </div>
+    </>
   );
 }
 /** Pergunta curta no meio da tela, com campo ou so confirmacao. Devolve o texto, ou null. */
@@ -430,14 +490,6 @@ export function IconeAgente(p: { agente: Agente; tamanho?: number }) {
         </Match>
       </Switch>
     </span>
-  );
-}
-
-/** Texto do agente. Nunca vira HTML: so separa os blocos de codigo. */
-export function Texto(p: { t: string }) {
-  const blocos = createMemo(() => p.t.split(/```(?:[\w+-]*)\n?/));
-  return (
-    <For each={blocos()}>{(b, i) => <Show when={b.trim()}>{i() % 2 ? <pre>{b.replace(/\n$/, '')}</pre> : <p>{b.trim()}</p>}</Show>}</For>
   );
 }
 

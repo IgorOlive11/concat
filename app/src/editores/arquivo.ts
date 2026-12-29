@@ -9,8 +9,11 @@ import { pj } from '../ponte';
 const ESPERA = 500;
 const JUNTA = 900;
 
-/** `abre` transforma o texto do disco no documento; `fecha` faz o caminho de volta. */
-export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fecha: (doc: T) => string) {
+/**
+ * `abre` transforma o texto do disco no documento; `fecha` faz o caminho de volta.
+ * `novo`: como o documento comeca quando o arquivo ainda nao existe. Ele so nasce no disco na primeira mudanca.
+ */
+export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fecha: (doc: T) => string, inicio?: () => Promise<T>) {
   const projeto = loja.projeto;
   const chave = chaveSujo(caminho, projeto);
   const [doc, poe] = createSignal<T | null>(null);
@@ -26,7 +29,15 @@ export function usaDocumento<T>(caminho: string, abre: (texto: string) => T, fec
 
   const le = async () => {
     try {
-      const a = await pj(projeto, 'ler', { caminho });
+      const a = await pj(projeto, 'ler', { caminho }).catch(async (e) => {
+        if (!inicio) throw e;
+        if (doc() === null) {
+          const x = await inicio();
+          poe(() => x);
+        }
+        return null;
+      });
+      if (!a) return;
       if (a.versao === versao || a.texto === null) return;
       versao = a.versao;
       quebra = a.texto.includes('\r\n') ? '\r\n' : '\n';

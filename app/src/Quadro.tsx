@@ -1,7 +1,7 @@
-import { createEffect, createMemo, createSignal, For, onMount, Show } from 'solid-js';
-import { abreThread, diz, gosto, loja, mudaGosto, muda, recarrega, tenta } from './loja';
+import { createEffect, createMemo, createSignal, For, on, onMount, Show } from 'solid-js';
+import { abreThread, diz, gosto, loja, mudaGosto, muda, projetos, recarrega, tenta } from './loja';
 import { nucleo, pede, type Cartao, type Coluna } from './ponte';
-import { Botao, BotaoIcone, Gato, Menu, pergunta } from './partes';
+import { Botao, BotaoIcone, calmo, Gato, Menu, pergunta } from './partes';
 import { Caixinha } from './Captura';
 
 const dia = (c: Cartao) => {
@@ -46,7 +46,7 @@ function Editar(p: { c: Cartao; fecha: () => void }) {
     const t = o && (await tenta(nucleo.novaThread(projeto, o.id)));
     if (t) {
       await tenta(nucleo.mudarThread(t.id, { nome: c().titulo.slice(0, 60) }));
-      await tenta(pede('quadro_mudar', { cartao: { ...c(), thread: t.id } }));
+      await tenta(pede('quadro_mudar', { cartao: { ...c(), thread: t.id, projeto } }));
       await recarrega();
       p.fecha();
       await abreThread(t.id);
@@ -71,6 +71,12 @@ function Editar(p: { c: Cartao; fecha: () => void }) {
           aria-label="Anotações"
           placeholder="Anotações"
         />
+        <Show when={projetos().length}>
+          <select value={c().projeto ?? ''} onChange={(e) => m({ projeto: e.currentTarget.value || null })} aria-label="Projeto">
+            <option value="">Sem projeto</option>
+            <For each={projetos()}>{(x) => <option value={x.id}>{x.nome}</option>}</For>
+          </select>
+        </Show>
         <div class="grade-campos">
           <label>
             Dia
@@ -98,11 +104,11 @@ function Editar(p: { c: Cartao; fecha: () => void }) {
             itens={[{ nome: 'Apagar tarefa', quente: true, faz: () => void tenta(pede('quadro_tirar', { cartao: c().id })).then(p.fecha) }]}
           />
           <span class="folga" />
-          <Show when={!c().thread && loja.estado.projetos.length}>
+          <Show when={!c().thread && projetos().length}>
             <Menu
               nome="Mandar para um agente"
               classe="comum"
-              itens={loja.estado.projetos.map((x) => ({ nome: x.nome, faz: () => void manda(x.id) }))}
+              itens={projetos().map((x) => ({ nome: x.nome, faz: () => void manda(x.id) }))}
             >
               {indo() ? 'Mandando' : 'Mandar para um agente'}
             </Menu>
@@ -164,9 +170,34 @@ export default function Quadro() {
     });
     if (a !== null) await mudaGosto({ atalho: a.trim() });
   };
+  const doProjeto = (c: Cartao) => loja.estado.projetos.find((p) => p.id === (c.projeto ?? t(c)?.projeto) && !p.geral)?.nome ?? '';
   const quando = createMemo(() => loja.quadro.cartoes.length);
+  // Quando uma tarefa muda de lugar, ela desliza de onde estava. Vale para a pessoa e para o agente.
+  let mesa!: HTMLElement;
+  const onde = new Map<string, { x: number; y: number }>();
+  const mede = () => {
+    const base = mesa.getBoundingClientRect(),
+      v = [...mesa.querySelectorAll<HTMLElement>('[data-cartao]')].map((e) => ({ e, r: e.getBoundingClientRect() }));
+    for (const { e, r } of v) {
+      const id = e.dataset.cartao!,
+        a = onde.get(id),
+        b = { x: r.left - base.left, y: r.top - base.top };
+      onde.set(id, b);
+      if (a && !calmo && Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > 2)
+        e.animate([{ transform: `translate(${a.x - b.x}px, ${a.y - b.y}px)` }, { transform: 'none' }], {
+          duration: 220,
+          easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)',
+        });
+    }
+  };
+  createEffect(
+    on(
+      () => loja.quadro.cartoes.map((c) => c.id + c.coluna + c.ordem).join(),
+      () => queueMicrotask(mede),
+    ),
+  );
   return (
-    <section class="quadro-tela" data-n={quando()}>
+    <section class="quadro-tela" data-n={quando()} ref={mesa}>
       <div class="cabecalho-tela">
         <h1>Quadro</h1>
         <div class="acoes">
@@ -254,7 +285,7 @@ export default function Quadro() {
                       onClick={() => abreEdita(c)}
                     >
                       <span>{c.titulo}</span>
-                      <Show when={dia(c) || c.estimativa || c.etiquetas.length}>
+                      <Show when={dia(c) || c.estimativa || c.etiquetas.length || doProjeto(c)}>
                         <span class="sub">
                           <Show when={dia(c)}>
                             {(d) => (
@@ -264,7 +295,9 @@ export default function Quadro() {
                             )}
                           </Show>
                           <span class="fraco">
-                            {c.estimativa ? tempo(c.estimativa) : ''} {c.etiquetas.map((x) => `#${x}`).join(' ')}
+                            {[doProjeto(c), c.estimativa ? tempo(c.estimativa) : '', ...c.etiquetas.map((x) => `#${x}`)]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </span>
                         </span>
                       </Show>

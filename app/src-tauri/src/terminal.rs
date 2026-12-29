@@ -32,6 +32,17 @@ fn tamanho(colunas: u16, linhas: u16) -> PtySize {
     }
 }
 
+/// O `wsl.exe` vem em todo Windows, mesmo sem nenhum Linux: sem um instalado, ele so oferece a instalacao.
+fn tem_linux() -> bool {
+    let Some(p) = achar("wsl") else { return false };
+    let mut c = std::process::Command::new(p);
+    c.args(["--list", "--quiet"]).stdin(std::process::Stdio::null());
+    concat_projeto::lugar::sem_janela(&mut c);
+    // A saida vem em UTF-16; basta saber se ha algum nome nela.
+    c.output()
+        .is_ok_and(|s| s.status.success() && s.stdout.iter().any(u8::is_ascii_alphanumeric))
+}
+
 /// Os interpretadores que existem nesta maquina, o melhor primeiro.
 #[tauri::command]
 pub fn interpretadores() -> Vec<(String, String)> {
@@ -48,6 +59,7 @@ pub fn interpretadores() -> Vec<(String, String)> {
     };
     let mut v: Vec<(String, String)> = lista
         .iter()
+        .filter(|(n, _)| *n != "WSL" || tem_linux())
         .filter_map(|(n, p)| achar(p).map(|c| (n.to_string(), c.to_string_lossy().into())))
         .collect();
     if let Ok(s) = std::env::var("SHELL") {

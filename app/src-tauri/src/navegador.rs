@@ -676,6 +676,32 @@ pub fn navegador_ir(app: AppHandle, projeto: String, url: String) -> R<()> {
     }
 }
 /// Mouse e teclado da pessoa, repassados. O clique tambem vira passo do teste.
+/// O que esta naquele ponto da pagina, para a pessoa mostrar ao agente do que ela fala.
+#[tauri::command(async)]
+pub fn navegador_apontar(app: AppHandle, projeto: String, x: f64, y: f64) -> R<Value> {
+    let a = app
+        .state::<Navegadores>()
+        .abas
+        .lock()
+        .unwrap()
+        .get(&projeto)
+        .cloned()
+        .ok_or("O navegador esta fechado")?;
+    a.roda(VER)?;
+    a.roda(&format!(
+        r#"(() => {{
+  const e = document.elementFromPoint({x}, {y}); if (!e) return null;
+  const c = window.__concat, dele = (e.innerText || e.getAttribute('aria-label') || e.getAttribute('alt') || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const onde = []; for (let n = e; n && n !== document.body && onde.length < 5; n = n.parentElement) {{
+    if (n.id) {{ onde.unshift('#' + n.id); break; }}
+    onde.unshift(n.localName + [...n.classList].slice(0, 2).map((k) => '.' + k).join(''));
+  }}
+  const copia = e.cloneNode(true); for (const i of [copia, ...copia.querySelectorAll('input,textarea')]) {{ i.removeAttribute?.('value'); }}
+  const s = getComputedStyle(e), r = e.getBoundingClientRect();
+  return {{ nome: (c.papel(e) || e.localName) + (dele ? ' “' + dele + '”' : ''), texto: ['Pagina: ' + location.origin + location.pathname, 'Elemento: ' + onde.join(' > '), 'Tamanho: ' + Math.round(r.width) + ' x ' + Math.round(r.height) + ', letra ' + s.fontSize + ', cor ' + s.color + ', fundo ' + s.backgroundColor, copia.outerHTML.slice(0, 900)].join('\n') }};
+}})()"#
+    ))
+}
 #[tauri::command(async)]
 pub fn navegador_mao(app: AppHandle, projeto: String, evento: Value) -> R<()> {
     let a = app

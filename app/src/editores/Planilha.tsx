@@ -1,6 +1,6 @@
 // Planilha de CSV, TSV e Excel, com contas. So desenha as celulas que cabem na tela.
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
-import { abre as abreAba, chaveSujo, marcaSujo } from '../abas';
+import { chaveSujo, marcaSujo } from '../abas';
 import { comandos } from '../comandos';
 import { fazCsv, leCsv, separador } from '../csv';
 import { falha, loja, mexida, tenta } from '../loja';
@@ -35,15 +35,25 @@ const contador = (folha: Folha) => {
     if (fazendo.has(k)) throw new ErroConta('#CICLO');
     fazendo.add(k);
     try {
-      const v = calcula(t.slice(1), (a, b) => {
-        const x = vale(a, b);
-        if (typeof x === 'string' && /^#[A-ZÇ/!0]+$/.test(x)) throw new ErroConta(x);
-        return x;
-      });
+      const v = calcula(
+        t.slice(1),
+        (a, b) => {
+          const x = vale(a, b);
+          if (typeof x === 'string' && /^#[A-ZÇ/!0]+$/.test(x)) throw new ErroConta(x);
+          return x;
+        },
+        [l, c],
+      );
       feitas.set(k, v);
       return v;
     } catch (e) {
       const erro = e instanceof ErroConta ? e.message : '#ERRO';
+      // Conta que o Concat nao sabe fazer mostra o que o Excel deixou calculado, em vez de estragar o numero.
+      const antes = folha.era?.[nomeCelula(l, c)];
+      if (antes?.conta === t && ['#NOME', '#ESCRITA', '#ERRO'].includes(erro)) {
+        feitas.set(k, antes.valor);
+        return antes.valor;
+      }
       feitas.set(k, erro);
       return erro;
     } finally {
@@ -52,6 +62,8 @@ const contador = (folha: Folha) => {
   };
   return vale;
 };
+/** Conta que responde um dia, numa celula sem formato: mostra o dia, e nao o numero dele. */
+const EM_DATA = /^=(HOJE|TODAY|AGORA|NOW|DATA|DATE|DATAM|EDATE|FIMM[EÊ]S|EOMONTH)\(/i;
 const REAL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 function Grade(p: {
@@ -102,8 +114,8 @@ function Grade(p: {
         ? `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`
         : como === 'real'
           ? REAL.format(v)
-          : conta && (como === 'data' || como === 'hora')
-            ? dataDe(v, como === 'hora')
+          : conta && (como === 'data' || como === 'hora' || (!como && EM_DATA.test(t)))
+            ? dataDe(v, como === 'hora' || /^=(AGORA|NOW)/i.test(t))
             : conta
               ? (+v.toFixed(6)).toLocaleString('pt-BR', { maximumFractionDigits: 6 })
               : t;
@@ -595,23 +607,27 @@ const paginaHtml = async (f: Folha) => {
     .map((l, i) => linha(l, i + 1, 'td'))
     .join('')}</tbody></table>`;
 };
-const saidas = (nome: string, folhas: () => Folha[], qual: () => number, excel: () => Promise<Uint8Array>) => [
-  { nome: 'Excel', faz: () => void exporta(`${nome}.xlsx`, excel) },
+const saidas = (nome: string, folhas: () => Folha[], qual: () => number, excel: () => Promise<Uint8Array>, de: string) => [
+  { nome: 'Excel', faz: () => void exporta(`${nome}.xlsx`, excel, de) },
   {
     nome: 'CSV',
     faz: () =>
-      void exporta(`${nome}.csv`, async () => {
-        const f = folhas()[qual()];
-        const v = contador(f);
-        return new TextEncoder().encode(
-          `\ufeff${fazCsv(
-            f.linhas.map((l, i) => l.map((t, c) => (t[0] === '=' ? mostra(v(i, c)) : t))),
-            ';',
-          )}`,
-        );
-      }),
+      void exporta(
+        `${nome}.csv`,
+        async () => {
+          const f = folhas()[qual()];
+          const v = contador(f);
+          return new TextEncoder().encode(
+            `\ufeff${fazCsv(
+              f.linhas.map((l, i) => l.map((t, c) => (t[0] === '=' ? mostra(v(i, c)) : t))),
+              ';',
+            )}`,
+          );
+        },
+        de,
+      ),
   },
-  { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, async () => fazPdf(await paginaHtml(folhas()[qual()]))) },
+  { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, async () => fazPdf(await paginaHtml(folhas()[qual()])), de) },
 ];
 
 function Csv(p: { caminho: string }) {
@@ -647,12 +663,6 @@ function Csv(p: { caminho: string }) {
         <section class="editor-v">
           <Barra
             d={d}
-            mais={[
-              {
-                nome: 'Abrir como texto',
-                faz: () => abreAba({ tipo: 'arquivo', nome: p.caminho.split('/').at(-1)!, caminho: p.caminho, lado: 'texto' }),
-              },
-            ]}
             exporta={saidas(
               nome,
               () => d.doc()!.folhas,
@@ -661,9 +671,10 @@ function Csv(p: { caminho: string }) {
                 const v = contador(f());
                 return novoLivro([{ nome, linhas: f().linhas }], (_, l, c) => v(l, c));
               },
+              p.caminho,
             )}
           >
-            <span class="mono fraco cheio">{p.caminho}</span>
+            <span class="fraco cheio">{f().linhas.length} linhas</span>
           </Barra>
           <Grade
             nome={p.caminho}
@@ -797,7 +808,7 @@ function Excel(p: { caminho: string }) {
     >
       {(f) => (
         <section class="editor-v">
-          <Barra d={d} exporta={saidas(semFim(p.caminho), folhas, qual, async () => bytes())}>
+          <Barra d={d} exporta={saidas(semFim(p.caminho), folhas, qual, async () => bytes(), p.caminho)}>
             <span class="mono fraco cheio">{p.caminho}</span>
             <Show when={sujo()}>
               <button type="button" class="comum compacto" onClick={manda}>

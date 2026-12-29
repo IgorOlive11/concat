@@ -1,9 +1,10 @@
-import { createEffect, createResource, createSignal, For, on, onMount, Show } from 'solid-js';
-import { abaAtual, abreArquivo, lembra, lembrado, renomeiaAbas } from '../abas';
+import { createEffect, createResource, createSignal, For, on, Show } from 'solid-js';
+import { abaAtual, abre, abreArquivo, lembra, lembrado, poeAoLado, renomeiaAbas } from '../abas';
 import { comandos } from '../comandos';
-import { falha, loja, mexida, projeto } from '../loja';
-import { mostraNaPasta, pj, type Entrada, type Mudanca } from '../ponte';
-import { BotaoIcone, Divisa, Icone, Menu, pergunta } from '../partes';
+import { falha, juntaNaMensagem, loja, mexida, projeto, tenta } from '../loja';
+import { abreNoSistema, mostraNaPasta, pj, type Entrada, type Mudanca } from '../ponte';
+import { comoAbre, FERRAMENTA, jeitos, lembraComo, nomeVisivel, tipoMime, type Como } from '../abrir';
+import { BotaoIcone, Icone, Itens, Menu, pergunta, type ItemMenu } from '../partes';
 
 const [abertas, abrePastas] = createSignal<Record<string, boolean>>(lembrado('concat.pastas', {}));
 const chave = (c: string) => `${loja.projeto}:${c}`,
@@ -70,6 +71,16 @@ const apaga = async (e: Entrada) => {
 const marca = (e: Entrada): Mudanca | undefined =>
   loja.git[loja.projeto]?.mudancas.find((m) => m.caminho === e.caminho || (e.pasta && m.caminho.startsWith(`${e.caminho}/`)));
 
+/** Nome comprido corta no meio: o comeco e o fim, que e onde os nomes parecidos mudam. */
+function Nome(p: { n: string }) {
+  const fim = () => (p.n.length > 22 ? p.n.slice(-11) : '');
+  return (
+    <span class="nome-corta">
+      <span class="cheio">{fim() ? p.n.slice(0, -11) : p.n}</span>
+      <span>{fim()}</span>
+    </span>
+  );
+}
 function Ramo(p: { dir: string; nivel: number; menu: (e: Entrada, x: number, y: number) => void }) {
   const [v] = createResource(
     () => [loja.projeto, p.dir, vez()] as const,
@@ -108,7 +119,11 @@ function Ramo(p: { dir: string; nivel: number; menu: (e: Entrada, x: number, y: 
             style={{ 'padding-left': `${12 + p.nivel * 13}px` }}
             classList={{ mudou: !!marca(e) }}
             draggable={!e.pasta}
-            onDragStart={(ev) => ev.dataTransfer?.setData('text/plain', e.caminho)}
+            title={e.caminho}
+            onDragStart={(ev) => {
+              ev.dataTransfer?.setData('text/plain', e.caminho);
+              ev.dataTransfer?.setData('text/x-concat', e.caminho);
+            }}
             onKeyDown={(ev) => teclas(ev, e)}
             onClick={() => (e.pasta ? alterna(e.caminho) : abreArquivo(e.caminho))}
             onContextMenu={(ev) => {
@@ -116,12 +131,12 @@ function Ramo(p: { dir: string; nivel: number; menu: (e: Entrada, x: number, y: 
               p.menu(e, ev.clientX, ev.clientY);
             }}
           >
-            <Show when={e.pasta} fallback={<span class="recuo" />}>
+            <Show when={e.pasta} fallback={<Icone n={FERRAMENTA[comoAbre({ caminho: e.caminho })][1]} />}>
               <span class="gira" classList={{ aberto: aberta(e.caminho) }}>
                 <Icone n="lado" t={12} />
               </span>
             </Show>
-            <span class="cheio">{e.nome}</span>
+            <Nome n={nomeVisivel(e.nome)} />
             <Show when={marca(e)}>{(m) => <span class="letra">{e.pasta ? '•' : m().tipo === '?' ? 'N' : m().tipo}</span>}</Show>
           </button>
           <Show when={e.pasta && aberta(e.caminho)}>
@@ -134,7 +149,6 @@ function Ramo(p: { dir: string; nivel: number; menu: (e: Entrada, x: number, y: 
 }
 export default function Arvore() {
   const [menu, abreMenu] = createSignal<{ e: Entrada; x: number; y: number } | null>(null);
-  let cx!: HTMLElement;
   createEffect(
     on(
       mexida,
@@ -157,31 +171,51 @@ export default function Arvore() {
       },
     ),
   );
-  onMount(() => {
-    const f = (e: Event) => {
-      if (!(e.target as HTMLElement).closest('.menu-solto')) abreMenu(null);
-    };
-    cx.ownerDocument.addEventListener('pointerdown', f);
-  });
-  const itens = (e: Entrada): [string, () => void, boolean?][] => {
-    const d = e.pasta ? e.caminho : e.caminho.split('/').slice(0, -1).join('/');
+  const abreCom = (e: Entrada, como: Como) => {
+    if (como === 'outro') return void tenta(abreNoSistema(`${projeto()!.pasta}/${e.caminho}`));
+    lembraComo(e.caminho, como);
+    abre({ tipo: 'arquivo', nome: nomeVisivel(e.nome), caminho: e.caminho, como });
+  };
+  const itens = (e: Entrada): ItemMenu[] => {
+    const d = e.pasta ? e.caminho : e.caminho.split('/').slice(0, -1).join('/'),
+      inteiro = `${projeto()!.pasta}/${e.caminho}`,
+      j = e.pasta ? [] : jeitos(e.caminho);
     return [
-      ['Novo arquivo', () => void cria(d, false)],
-      ['Nova pasta', () => void cria(d, true)],
-      ...MODELOS.map(([n, s, t]): [string, () => void] => [n, () => void cria(d, false, s, t)]),
-      ['Renomear ou mover', () => void renomeia(e)],
-      ['Copiar caminho', () => void navigator.clipboard.writeText(e.caminho)],
-      ...(projeto()?.maquina
+      ...(e.pasta
         ? []
-        : [['Mostrar na pasta', () => void mostraNaPasta(`${projeto()!.pasta}/${e.caminho}`)] as [string, () => void]]),
-      ['Mandar para a lixeira', () => void apaga(e), true],
+        : [
+            { nome: 'Abrir com', titulo: true, faz: () => {} },
+            ...j.map((c) => ({ nome: FERRAMENTA[c][0], icone: FERRAMENTA[c][1], faz: () => abreCom(e, c) })),
+            !projeto()?.maquina &&
+              !j.includes('outro') && { nome: 'Outro programa', icone: 'externo' as const, faz: () => abreCom(e, 'outro') },
+            {
+              nome: 'Abrir ao lado',
+              icone: 'tabela' as const,
+              faz: () => {
+                abreArquivo(e.caminho);
+                poeAoLado(abaAtual()!.id);
+              },
+            },
+            {
+              nome: 'Juntar à mensagem',
+              icone: 'conversa' as const,
+              faz: () => juntaNaMensagem({ nome: e.nome, caminho: inteiro, tipo: tipoMime(e.caminho) }),
+            },
+          ]),
+      e.pasta && { nome: 'Novo arquivo', icone: 'arquivo', faz: () => void cria(d, false) },
+      e.pasta && { nome: 'Nova pasta', icone: 'pasta', faz: () => void cria(d, true) },
+      ...(e.pasta ? MODELOS.map(([n, s, t]) => ({ nome: n, icone: 'mais' as const, faz: () => void cria(d, false, s, t) })) : []),
+      !!e.caminho && { nome: 'Renomear ou mover', icone: 'lapis', faz: () => void renomeia(e) },
+      !!e.caminho && { nome: 'Copiar caminho', icone: 'frente', faz: () => void navigator.clipboard.writeText(e.caminho) },
+      !projeto()?.maquina && { nome: 'Mostrar na pasta', icone: 'externo', faz: () => void mostraNaPasta(inteiro) },
+      !!e.caminho && { nome: 'Mandar para a lixeira', icone: 'lixo', quente: true, faz: () => void apaga(e) },
     ];
   };
   return (
-    <nav class="arvore" ref={cx} aria-label="Arquivos">
-      <Divisa nome="Largura dos arquivos" guarda="l-arvore" padrao={216} min={140} max={480} />
+    <nav class="arvore" aria-label="Arquivos">
       <div class="arvore-cab">
-        <span class="cheio">Arquivos</span>
+        <span class="cheio">{projeto()?.nome}</span>
+        <BotaoIcone n="busca" nome="Buscar no projeto" onClick={() => comandos.buscar?.()} />
         <Menu
           nome="Novo"
           n="mais"
@@ -191,7 +225,6 @@ export default function Arvore() {
             ...MODELOS.map(([nome, s, t]) => ({ nome, faz: () => void cria(aqui(), false, s, t) })),
           ]}
         />
-        <BotaoIcone n="recarrega" nome="Ler de novo" onClick={() => conta((n) => n + 1)} />
       </div>
       <div
         class="folhas"
@@ -205,30 +238,8 @@ export default function Arvore() {
       >
         <Ramo dir="" nivel={0} menu={(e, x, y) => abreMenu({ e, x, y })} />
       </div>
-      <Show when={menu()}>
-        {(m) => (
-          <div
-            class="menu-flut menu-solto"
-            role="menu"
-            style={{ left: `${Math.min(m().x, innerWidth - 230)}px`, top: `${Math.min(m().y, innerHeight - 440)}px` }}
-          >
-            <For each={itens(m().e).filter((x) => m().e.caminho || !/Renomear|lixeira|Copiar/.test(x[0]))}>
-              {([n, f, q]) => (
-                <button
-                  type="button"
-                  role="menuitem"
-                  classList={{ quente: q }}
-                  onClick={() => {
-                    abreMenu(null);
-                    f();
-                  }}
-                >
-                  {n}
-                </button>
-              )}
-            </For>
-          </div>
-        )}
+      <Show when={menu()} keyed>
+        {(m) => <Itens em={() => ({ left: m.x, right: m.x, top: m.y, bottom: m.y })} itens={itens(m.e)} fecha={() => abreMenu(null)} />}
       </Show>
     </nav>
   );

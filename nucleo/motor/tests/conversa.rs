@@ -37,7 +37,8 @@ fn conversa_com_permissao_do_comeco_ao_fim() {
             modelo: None,
             retomar: None,
             papel: None,
-            solto: false,
+            modo: Default::default(),
+            anexos: None,
             ferramentas: None,
             remoto: None,
         },
@@ -53,12 +54,12 @@ fn conversa_com_permissao_do_comeco_ao_fim() {
         },
         "usa a pasta da conta"
     );
-    s.dizer("roda os testes").unwrap();
+    s.dizer("roda os testes", &[]).unwrap();
     let Evento::Permissao { id, alvo, .. } = prox() else {
         panic!("esperava permissao")
     };
     assert_eq!(alvo, "npm test");
-    s.responder(&id, true).unwrap();
+    s.responder(&id, true, false).unwrap();
     assert_eq!(prox(), Evento::Fim { erro: None });
     assert_eq!(
         prox(),
@@ -67,6 +68,6 @@ fn conversa_com_permissao_do_comeco_ao_fim() {
             continua: false
         }
     );
-    assert!(s.dizer("oi").is_err());
+    assert!(s.dizer("oi", &[]).is_err());
     let _ = std::fs::remove_dir_all(d);
 }

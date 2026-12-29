@@ -3,7 +3,14 @@ import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { coluna, contaExcel, nomeCelula, numeroDe } from './formula';
 
 /** Texto como a pessoa digitou. Conta comeca com "=". `como` diz como mostrar o numero. */
-export type Folha = { nome: string; linhas: string[][]; como: Record<string, 'data' | 'hora' | 'pct' | 'real'>; larguras: number[] };
+export type Folha = {
+  nome: string;
+  linhas: string[][];
+  como: Record<string, 'data' | 'hora' | 'pct' | 'real'>;
+  larguras: number[];
+  /** O que o Excel tinha calculado em cada conta, para as que o Concat nao sabe fazer. */
+  era?: Record<string, { conta: string; valor: number | string }>;
+};
 export type Livro = { arquivos: Record<string, Uint8Array>; folhas: (Folha & { parte: string })[] };
 const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const xml = (b?: Uint8Array) => new DOMParser().parseFromString(b ? strFromU8(b) : '<x/>', 'application/xml');
@@ -66,6 +73,7 @@ export const abreLivro = (dados: Uint8Array): Livro => {
     const d = xml(arquivos[parte]);
     const linhas: string[][] = [];
     const como: Folha['como'] = {};
+    const era: NonNullable<Folha['era']> = {};
     for (const c of filhos(d, 'c')) {
       const m = c.getAttribute('r')?.match(/^([A-Z]+)(\d+)$/);
       if (!m) continue;
@@ -80,6 +88,7 @@ export const abreLivro = (dados: Uint8Array): Livro => {
       const texto = f?.textContent ? `=${f.textContent}` : x;
       lin[k] = j && !f?.textContent && (!t || t === 'n') && v !== '' && (j === 'data' || j === 'hora') ? dataDe(+v, j === 'hora') : texto;
       if (j) como[nomeCelula(l, k)] = j;
+      if (f?.textContent && v !== '') era[nomeCelula(l, k)] = { conta: texto, valor: !t || t === 'n' ? +v : x };
     }
     const larg = Math.max(1, ...Array.from(linhas, (x) => x?.length ?? 0));
     const larguras: number[] = [];
@@ -91,6 +100,7 @@ export const abreLivro = (dados: Uint8Array): Livro => {
         nome: s.getAttribute('name') ?? 'Folha',
         parte,
         como,
+        era,
         larguras,
         linhas: Array.from({ length: Math.max(1, linhas.length) }, (_, l) => Array.from({ length: larg }, (_, k) => linhas[l]?.[k] ?? '')),
       },

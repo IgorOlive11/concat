@@ -162,7 +162,7 @@ fn lista() -> Value {
         f(
             "propor_agentes",
             "Propoe agentes novos ou conversas novas. A pessoa ve cada proposta e aceita ou recusa; nada comeca antes disso. Um agente com o mesmo nome de um que existe ganha uma conversa nova.",
-            json!({ "agentes": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "object", "required": ["nome", "papel", "titulo", "pedido"], "properties": { "nome": t("O oficio. Ex.: Back-end, Testes, Documentacao"), "papel": t("O que ele faz, em uma frase"), "titulo": t("Nome curto da conversa. Ex.: Frete gratis nao aplica"), "pedido": t("A primeira mensagem para ele, completa e sem depender desta conversa"), "programa": { "type": "string", "enum": Agente::TODOS.map(|a| a.chave()) } } } } }),
+            json!({ "agentes": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "object", "required": ["nome", "papel", "titulo", "pedido"], "properties": { "nome": t("O oficio. Ex.: Back-end, Testes, Documentacao"), "papel": t("O que ele faz, em uma frase"), "titulo": t("Nome curto da conversa. Ex.: Frete gratis nao aplica"), "pedido": t("A primeira mensagem para ele, completa e sem depender desta conversa"), "programa": { "type": "string", "enum": Agente::TODOS.map(|a| a.chave()) }, "projeto": t("Nome do projeto onde ele trabalha. So o agente geral usa") } } } }),
             &["agentes"],
             false
         ),
@@ -173,7 +173,42 @@ fn lista() -> Value {
             &["conversa", "mensagem"],
             false
         ),
+        f(
+            "ver_projetos",
+            "Lista todos os projetos do Concat, com a pasta, a branch, quantas mudancas ainda nao foram salvas e as ultimas conversas.",
+            json!({}),
+            &[],
+            true
+        ),
         f("ver_tarefas", "Mostra o quadro de tarefas da pessoa.", json!({}), &[], true),
+        f(
+            "mover_tarefa",
+            "Passa uma tarefa para outra coluna do quadro. Para concluir, mova para a coluna do tipo feito.",
+            json!({ "tarefa": t("id da tarefa, de ver_tarefas"), "coluna": t("id ou nome da coluna") }),
+            &["tarefa", "coluna"],
+            false
+        ),
+        f(
+            "mudar_tarefa",
+            "Muda o texto, a nota, o prazo ou o projeto de uma tarefa. Mande so o que muda. Prazo vazio tira o prazo.",
+            json!({ "tarefa": t("id da tarefa"), "titulo": t("Texto novo"), "nota": t("Detalhes"), "prazo": t("AAAA-MM-DD"), "hora": t("HH:MM"), "projeto": t("Nome do projeto") }),
+            &["tarefa"],
+            false
+        ),
+        f(
+            "lembrar",
+            "Guarda algo que vale para toda conversa daqui para frente, em qualquer projeto. So quando a pessoa pedir.",
+            json!({ "texto": t("Uma frase") }),
+            &["texto"],
+            false
+        ),
+        f(
+            "agendar",
+            "Marca um trabalho para repetir numa hora. A pessoa confirma antes.",
+            json!({ "nome": t("Nome curto"), "pedido": t("O que fazer, completo e sem depender desta conversa"), "hora": t("HH:MM"), "dias": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 6 }, "description": "0 domingo a 6 sabado. Vazio: todo dia" }, "projeto": t("Nome do projeto. Vazio: este") }),
+            &["nome", "pedido", "hora"],
+            false
+        ),
         f(
             "anotar_tarefa",
             "Cria tarefas no quadro. Aceita prazo como se fala: 'Revisar contrato sexta 15h'.",
@@ -254,6 +289,23 @@ fn lista() -> Value {
     ])
 }
 
+/// O que vale para toda conversa. Mora na pasta do agente geral, onde a pessoa abre e edita.
+pub fn memoria(raiz: &Path) -> std::path::PathBuf {
+    raiz.join("geral").join("memoria.md")
+}
+/// Acha um projeto pelo id ou pelo nome, sem ligar para maiuscula.
+fn projeto_de(s: &App, n: &str) -> R<String> {
+    let n = n.trim();
+    s.estado
+        .lock()
+        .unwrap()
+        .projetos
+        .iter()
+        .find(|p| p.id == n || p.nome.to_lowercase() == n.to_lowercase())
+        .map(|p| p.id.clone())
+        .ok_or_else(|| format!("Nao achei o projeto {n}"))
+}
+
 /// Poe a pergunta na conversa e espera.
 pub fn pergunta(app: &AppHandle, thread: &str, texto: &str, opcoes: Vec<String>) -> R<String> {
     let id = crate::id();
@@ -288,6 +340,7 @@ pub fn responder_pergunta(app: AppHandle, p: State<Perguntas>, id: String, texto
 fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
     let s = app.state::<App>();
     let t = s.thread(thread)?;
+    let geral = s.estado.lock().unwrap().projetos.iter().any(|p| p.id == t.projeto && p.geral);
     let txt = |k: &str| p[k].as_str().unwrap_or("").trim().to_string();
     if let Some(faz) = nome.strip_prefix("navegador_") {
         let quem = s
@@ -356,6 +409,11 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
                         return Err(format!("Falta {k} numa proposta"));
                     }
                 }
+                if let Some(p) = a["projeto"].as_str().filter(|p| !p.trim().is_empty()) {
+                    if projeto_de(&s, p)? != t.projeto && !geral {
+                        return Err("So o agente geral propoe trabalho em outro projeto".into());
+                    }
+                }
                 conta(app, thread, json!({ "de": "proposta", "id": crate::id(), "proposta": a }));
             }
             Ok(json!(
@@ -365,10 +423,10 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
         "falar_com_agente" => {
             let c = txt("conversa");
             let alvo = s.thread(&c)?;
-            if alvo.projeto != t.projeto || c == thread {
+            if (alvo.projeto != t.projeto && !geral) || c == thread {
                 return Err("Essa conversa nao e deste projeto".into());
             }
-            dizer_a(app, &c, &txt("mensagem"))?;
+            dizer_a(app, &c, &txt("mensagem"), &[])?;
             conta(
                 app,
                 thread,
@@ -378,7 +436,114 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
         }
         "ver_tarefas" => serde_json::to_value(crate::quadro::quadro(app.state())).map_err(|e| e.to_string()),
         "anotar_tarefa" => {
-            crate::quadro::quadro_anotar(app.clone(), txt("texto"), None, None).map(|v| json!(format!("{} no quadro", v.len())))
+            let dono = (!geral).then(|| t.projeto.clone());
+            crate::quadro::muda(app, |q| {
+                let v = q.anotar(&txt("texto"), None, None);
+                if v.is_empty() {
+                    return Err("Escreva a tarefa".into());
+                }
+                for c in q.cartoes.iter_mut().filter(|c| v.iter().any(|x| x.id == c.id)) {
+                    c.projeto.clone_from(&dono);
+                }
+                Ok(json!(
+                    v.iter().map(|c| json!({ "id": c.id, "titulo": c.titulo })).collect::<Vec<_>>()
+                ))
+            })
+        }
+        "mover_tarefa" => crate::quadro::muda(app, |q| {
+            let quer = txt("coluna");
+            let col = q
+                .colunas
+                .iter()
+                .find(|c| c.id == quer || c.nome.to_lowercase() == quer.to_lowercase())
+                .cloned()
+                .ok_or("Essa coluna nao existe. Veja os nomes em ver_tarefas")?;
+            q.mover(&txt("tarefa"), &col.id, None)?;
+            Ok(json!(format!("Em {}.", col.nome)))
+        }),
+        "mudar_tarefa" => {
+            let dono = p["projeto"].as_str().map(|n| projeto_de(&s, n)).transpose()?;
+            let mut c = s
+                .quadro
+                .lock()
+                .unwrap()
+                .cartoes
+                .iter()
+                .find(|c| c.id == txt("tarefa"))
+                .cloned()
+                .ok_or("Essa tarefa nao existe mais")?;
+            if p["titulo"].is_string() {
+                c.titulo = txt("titulo");
+            }
+            if p["nota"].is_string() {
+                c.nota = txt("nota");
+            }
+            for (k, vazio) in [("prazo", txt("prazo").is_empty()), ("hora", txt("hora").is_empty())] {
+                if !p[k].is_string() {
+                    continue;
+                }
+                let v = if vazio { Value::Null } else { json!(txt(k)) };
+                let erro = |_| format!("Nao entendi {k}");
+                if k == "prazo" {
+                    c.prazo = serde_json::from_value(v).map_err(erro)?;
+                } else {
+                    c.hora = serde_json::from_value(v).map_err(erro)?;
+                }
+            }
+            if dono.is_some() {
+                c.projeto = dono;
+            }
+            crate::quadro::quadro_mudar(app.clone(), c).map(|()| json!("Mudada."))
+        }
+        "ver_projetos" => {
+            let v = s.estado.lock().unwrap().clone();
+            let mut r = vec![];
+            for x in v.projetos.iter().filter(|x| !x.geral) {
+                let g = concat_projeto::git::situacao(&x.lugar()).unwrap_or_default();
+                let mut c: Vec<_> = v.threads.iter().filter(|y| y.projeto == x.id && !y.arquivada).collect();
+                c.sort_by_key(|y| -y.mexida);
+                r.push(json!({ "nome": x.nome, "pasta": x.pasta, "maquina": x.maquina, "branch": g.branch, "sem_salvar": g.mudancas.len(), "para_enviar": g.na_frente, "conversas": c.iter().take(5).map(|y| json!({ "id": y.id, "titulo": y.nome, "mexida": y.mexida })).collect::<Vec<_>>() }));
+            }
+            Ok(json!(r))
+        }
+        "lembrar" => {
+            let x = txt("texto").replace('\n', " ");
+            if x.is_empty() {
+                return Err("Falta o texto".into());
+            }
+            let c = memoria(&s.raiz);
+            let mut m = std::fs::read_to_string(&c).unwrap_or_default();
+            if !m.is_empty() && !m.ends_with('\n') {
+                m.push('\n');
+            }
+            m.push_str(&format!("- {x}\n"));
+            std::fs::write(&c, m).map_err(|e| e.to_string())?;
+            Ok(json!("Guardado."))
+        }
+        "agendar" => {
+            let dono = match txt("projeto") {
+                n if n.is_empty() => t.projeto.clone(),
+                n => projeto_de(&s, &n)?,
+            };
+            let r: crate::rotinas::Rotina = serde_json::from_value(
+                json!({ "nome": txt("nome"), "projeto": dono, "pedido": txt("pedido"), "hora": txt("hora"), "dias": p["dias"].as_array().cloned().unwrap_or_default() }),
+            )
+            .map_err(|e| e.to_string())?;
+            let dias = if r.dias.is_empty() {
+                "todo dia".to_string()
+            } else {
+                r.dias
+                    .iter()
+                    .filter_map(|d| ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"].get(*d as usize))
+                    .copied()
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            let q = format!("Posso agendar “{}” para {dias}, às {}?", r.nome, r.hora);
+            if pergunta(app, thread, &q, vec!["Pode".into(), "Nao".into()])? != "Pode" {
+                return Err("A pessoa nao quis agendar".into());
+            }
+            crate::rotinas::guarda(app, r).map(|_| json!("Agendado."))
         }
         _ => Err("Nao conheco essa ferramenta".into()),
     }
@@ -403,9 +568,13 @@ pub fn decidir_proposta(app: AppHandle, s: State<App>, thread: String, id: Strin
             .ok()
             .filter(|a| concat_motor::achar(*a).is_some())
             .unwrap_or(t.agente);
+        let onde = match x("projeto") {
+            n if n.trim().is_empty() => t.projeto.clone(),
+            n => projeto_de(&s, &n)?,
+        };
         let n = nova_conversa(
             &s,
-            &t.projeto,
+            &onde,
             None,
             Some((&x("nome"), &x("papel"), gato, programa)),
             Some(&x("titulo")),
@@ -422,7 +591,7 @@ pub fn decidir_proposta(app: AppHandle, s: State<App>, thread: String, id: Strin
     );
     let _ = app.emit("estado", ());
     if let Some(n) = &nova {
-        dizer_a(&app, n, &x("pedido"))?;
+        dizer_a(&app, n, &x("pedido"), &[])?;
     }
     Ok(nova)
 }

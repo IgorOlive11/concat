@@ -36,6 +36,45 @@ test('faz as contas comuns, em portugues e em ingles', () => {
   ])
     assert.equal(c(t), v, t);
 });
+test('conta por criterio, procura, datas e texto', () => {
+  for (const [t, v] of [
+    ['CONT.SES(B2:B4;">3";C2:C4;"<2")', 1],
+    ['COUNTIFS(A2:A4,"b")', 1],
+    ['SOMASES(C2:C4;A2:A4;"<>a")', 5],
+    ['MÉDIASES(C2:C4;B2:B4;">1")', 1.75],
+    ['LIN()', 5],
+    ['COL()', 2],
+    ['LIN(B3)', 3],
+    ['MOD(ROW();2)', 1],
+    ['ÍNDICE(A2:C4;2;3)', 2],
+    ['CORRESP("b";A1:A4;0)', 3],
+    ['PROCX("b";A2:A4;C2:C4)', 2],
+    ['PROCX("z";A2:A4;C2:C4;"nada")', 'nada'],
+    ['DATA(2026;12;28)', 46384],
+    ['DIA("28/12/2026")', 28],
+    ['MÊS(FIMMÊS(DATA(2024;1;31);1))', 2],
+    ['DIA(DATAM(DATA(2024;1;31);1))', 29],
+    ['DATADIF("01/01/2026";"28/12/2026";"M")', 11],
+    ['DIATRABALHOTOTAL("21/12/2026";"28/12/2026")', 6],
+    ['TEXTO(1234,5;"#.##0,00")', '1.234,50'],
+    ['TEXTO(DATA(2026;12;28);"dd/mm/aaaa")', '28/12/2026'],
+    ['UNIRTEXTO(", ";VERDADEIRO;A2:A4)', 'a, b, c'],
+    ['SUBSTITUIR("a-b-c";"-";"+")', 'a+b+c'],
+    ['SOMARPRODUTO(B2:B3;C2:C3)', 23],
+    ['MAIOR(B2:B4;1)', 10],
+    ['ORDEM(4;B2:B4)', 2],
+    ['TETO(7;5)', 10],
+    ['SES(B2>99;"x";B2>1;"y")', 'y'],
+    ['ÉERROS(1/0)', true],
+    ['ÉERROS(1)', false],
+  ])
+    assert.equal(
+      calcula(t, (l, k) => T[l]?.[k] ?? null, [4, 1]),
+      v,
+      t,
+    );
+  assert.equal(c('HOJE()'), Math.floor((Date.now() - new Date().getTimezoneOffset() * 6e4 - Date.UTC(1899, 11, 30)) / 864e5));
+});
 test('erro tem nome', () => {
   for (const [t, e] of [
     ['1/0', '#DIV/0!'],

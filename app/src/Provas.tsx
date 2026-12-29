@@ -3,7 +3,7 @@ import { abreArquivo, abreFerramenta } from './abas';
 import { abreThread, conversaCom, diz, falha, loja, mexida } from './loja';
 import { pj, type Prova } from './ponte';
 import { Botao, Interruptor } from './partes';
-import { escolheGato } from './Conversa';
+import { escolheGato } from './Falas';
 
 type Rodada = { provas: Prova[]; saida: string; ms: number; codigo: number };
 const [rodadas, poeRodada] = createSignal<Record<string, Rodada>>({}),

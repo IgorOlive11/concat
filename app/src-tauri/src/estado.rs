@@ -1,5 +1,5 @@
 //! O que fica guardado: projetos, threads, contas e tema num arquivo, e uma conversa por arquivo.
-use concat_motor::Agente;
+use concat_motor::{Agente, Janela, Modo};
 use concat_projeto::Lugar;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -18,8 +18,22 @@ pub struct Projeto {
     /// Maquina da VPS, quando a pasta mora la.
     #[serde(default)]
     pub maquina: Option<String>,
+    /// O lugar do agente geral: nao e pasta de codigo, ve todos os projetos e o quadro.
+    #[serde(default)]
+    pub geral: bool,
 }
 impl Projeto {
+    pub fn novo(id: String, pasta: PathBuf, maquina: Option<String>, nome: Option<String>) -> Self {
+        Projeto {
+            id,
+            nome: nome
+                .or_else(|| pasta.file_name().map(|n| n.to_string_lossy().into()))
+                .unwrap_or_else(|| "Projeto".into()),
+            pasta,
+            maquina,
+            geral: false,
+        }
+    }
     pub fn lugar(&self) -> Lugar {
         match &self.maquina {
             Some(m) => Lugar::Ssh {
@@ -68,9 +82,21 @@ pub struct Thread {
     /// Ultimo arquivo em que mexeu, para a miniatura.
     #[serde(default)]
     pub arquivo: Option<String>,
-    /// Muda arquivos sem perguntar.
-    #[serde(default)]
+    /// Como as versoes antigas guardavam o modo. So e lido.
+    #[serde(default, skip_serializing)]
     pub solto: bool,
+    #[serde(default)]
+    pub modo: Modo,
+    /// A pessoa escolheu a conta nesta conversa: trocar a conta ativa nao mexe nela.
+    #[serde(default)]
+    pub fixa: bool,
+    #[serde(default)]
+    pub fixada: bool,
+    #[serde(default)]
+    pub arquivada: bool,
+    /// Ultima fala, em segundos desde 1970.
+    #[serde(default)]
+    pub mexida: i64,
     /// Conversa de onde esta veio.
     #[serde(default)]
     pub origem: Option<String>,
@@ -101,6 +127,16 @@ pub struct Conta {
     pub volta: Option<i64>,
     #[serde(default)]
     pub usado: Option<u8>,
+    #[serde(default)]
+    pub janelas: Vec<Janela>,
+    /// Entrou, mas o plano dela nao serve para este agente.
+    #[serde(default)]
+    pub sem_plano: bool,
+}
+impl Conta {
+    pub fn serve(&self, agora: i64) -> bool {
+        !self.sem_plano && self.volta.is_none_or(|v| v <= agora)
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -137,6 +173,8 @@ fn conta_padrao(agente: Agente) -> Conta {
         pasta: None,
         volta: None,
         usado: None,
+        janelas: vec![],
+        sem_plano: false,
     }
 }
 
@@ -168,9 +206,37 @@ impl Estado {
             let _ = fs::rename(&p, raiz.join("estado-estragado.json"));
             Self::default()
         });
+        for t in &mut estado.threads {
+            if std::mem::take(&mut t.solto) {
+                t.modo = Modo::Edicoes;
+            }
+        }
         estado.garantir_padroes();
+        estado.garantir_geral(raiz);
         estado.garantir_oficios();
         estado
+    }
+    /// O agente geral trabalha numa pasta dele, dentro dos dados do Concat.
+    pub fn garantir_geral(&mut self, raiz: &Path) {
+        let pasta = raiz.join("geral");
+        let _ = fs::create_dir_all(&pasta);
+        if let Some(p) = self.projetos.iter_mut().find(|p| p.geral) {
+            p.pasta = pasta;
+            return;
+        }
+        self.projetos.push(Projeto {
+            geral: true,
+            ..Projeto::novo("geral".into(), pasta, None, Some("Geral".into()))
+        });
+    }
+    /// A mesma pasta nunca entra duas vezes.
+    pub fn junta_projeto(&mut self, p: Projeto) -> Projeto {
+        if let Some(x) = self.projetos.iter().find(|x| x.pasta == p.pasta && x.maquina == p.maquina) {
+            return x.clone();
+        }
+        self.projetos.push(p.clone());
+        self.garantir_oficios();
+        p
     }
 
     /// Garante que todos os agentes suportados tenham uma conta padrao do sistema.
@@ -221,7 +287,7 @@ impl Estado {
                 self.oficios.push(Oficio {
                     id: format!("orq{}", p.id),
                     projeto: p.id.clone(),
-                    nome: "Orquestrador".into(),
+                    nome: if p.geral { "Agente geral" } else { "Orquestrador" }.into(),
                     agente: Agente::Claude,
                     papel: String::new(),
                     gato: 0,
@@ -238,29 +304,23 @@ impl Estado {
         fs::rename(novo, raiz.join("estado.json")).map_err(|e| e.to_string())
     }
 
-    /// A conta da thread; sem escolha, a conta ativa do provedor se livre, ou a primeira livre.
+    /// A conta que a pessoa fixou na conversa; sem isso, a ativa do provedor, ou a primeira livre se ela acabou.
     pub fn conta(&self, t: &Thread, agora: i64) -> Option<&Conta> {
+        let ativa = || self.ativas.get(&t.agente).and_then(|id| self.contas.iter().find(|c| c.id == *id));
         self.contas
             .iter()
-            .find(|c| Some(&c.id) == t.conta.as_ref())
-            .or_else(|| {
-                self.ativas
-                    .get(&t.agente)
-                    .and_then(|id| self.contas.iter().find(|c| c.id == *id && c.volta.is_none_or(|v| v <= agora)))
-            })
+            .find(|c| t.fixa && Some(&c.id) == t.conta.as_ref() && c.agente == t.agente)
+            .or_else(|| ativa().filter(|c| !self.trocar || c.serve(agora)))
             .or_else(|| self.livre(t.agente, "", agora))
+            .or_else(ativa)
             .or_else(|| self.contas.iter().find(|c| c.agente == t.agente))
     }
 
     pub fn livre(&self, a: Agente, menos: &str, agora: i64) -> Option<&Conta> {
         self.contas
             .iter()
-            .find(|c| c.agente == a && c.id != menos && c.conectada && c.volta.is_none_or(|v| v <= agora))
-            .or_else(|| {
-                self.contas
-                    .iter()
-                    .find(|c| c.agente == a && c.id != menos && c.volta.is_none_or(|v| v <= agora))
-            })
+            .find(|c| c.agente == a && c.id != menos && c.conectada && c.serve(agora))
+            .or_else(|| self.contas.iter().find(|c| c.agente == a && c.id != menos && c.serve(agora)))
     }
 }
 
@@ -367,11 +427,46 @@ mod testes {
             pasta: None,
             volta: None,
             usado: None,
+            janelas: vec![],
+            sem_plano: false,
         });
         e.contas[0].volta = Some(100);
         assert_eq!(e.livre(Agente::Claude, "", 50).unwrap().id, "b");
         assert_eq!(e.livre(Agente::Claude, "", 101).unwrap().id, "b");
         assert!(e.livre(Agente::Codex, "codex", 0).is_none());
+    }
+    #[test]
+    fn conta_ativa_vale_para_conversa_que_nao_fixou() {
+        let mut e = Estado::default();
+        e.contas.push(Conta {
+            id: "b".into(),
+            conectada: true,
+            ..conta_padrao(Agente::Claude)
+        });
+        e.ativas.insert(Agente::Claude, "b".into());
+        let mut t = Thread {
+            conta: Some("claude".into()),
+            ..Default::default()
+        };
+        assert_eq!(e.conta(&t, 0).unwrap().id, "b");
+        t.fixa = true;
+        assert_eq!(e.conta(&t, 0).unwrap().id, "claude");
+        t.fixa = false;
+        e.contas.iter_mut().find(|c| c.id == "b").unwrap().sem_plano = true;
+        assert_ne!(e.conta(&t, 0).unwrap().id, "b", "conta sem plano nao e usada");
+    }
+    #[test]
+    fn modo_antigo_e_lido_e_o_geral_nasce_uma_vez() {
+        let d = pasta("modo");
+        fs::write(
+            d.join("estado.json"),
+            r#"{"projetos":[],"contas":[],"threads":[{"id":"t","projeto":"p","agente":"claude","nome":"n","solto":true}]}"#,
+        )
+        .unwrap();
+        let e = Estado::ler(&d);
+        assert_eq!(e.threads[0].modo, Modo::Edicoes);
+        e.guardar(&d).unwrap();
+        assert_eq!(Estado::ler(&d).projetos.iter().filter(|p| p.geral).count(), 1);
     }
     #[test]
     fn sessao_vai_junto() {

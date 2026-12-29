@@ -48,7 +48,8 @@ fn fecha_o_concat_e_o_agente_continua() {
                 modelo: None,
                 retomar: None,
                 papel: None,
-                solto: false,
+                modo: Default::default(),
+                anexos: None,
                 ferramentas: None,
                 remoto: Some(remoto(lidas)),
             },
@@ -62,7 +63,7 @@ fn fecha_o_concat_e_o_agente_continua() {
     let prox = |rx: &mpsc::Receiver<Evento>| rx.recv_timeout(Duration::from_secs(6)).unwrap();
 
     let (s, rx) = liga(0);
-    s.dizer("vai").unwrap();
+    s.dizer("vai", &[]).unwrap();
     assert_eq!(prox(&rx), Evento::Pronto { sessao: "s1".into() });
     assert!(matches!(prox(&rx), Evento::Permissao { alvo, .. } if alvo == "primeiro"));
     let lidas = s.lidas();
@@ -75,7 +76,7 @@ fn fecha_o_concat_e_o_agente_continua() {
         panic!("esperava a permissao de antes")
     };
     assert_eq!(alvo, "primeiro");
-    s.responder(&id, true).unwrap();
+    s.responder(&id, true, false).unwrap();
     assert!(matches!(prox(&rx), Evento::Mensagem { texto, .. } if texto == "um"));
     assert!(matches!(prox(&rx), Evento::Permissao { alvo, .. } if alvo == "segundo"));
     let lidas = s.lidas();
@@ -85,7 +86,7 @@ fn fecha_o_concat_e_o_agente_continua() {
     let (s, rx) = liga(lidas);
     let Evento::Permissao { id, alvo, .. } = prox(&rx) else { panic!() };
     assert_eq!(alvo, "segundo");
-    s.responder(&id, true).unwrap();
+    s.responder(&id, true, false).unwrap();
     assert_eq!(prox(&rx), Evento::Fim { erro: None });
     assert_eq!(
         prox(&rx),

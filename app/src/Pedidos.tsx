@@ -2,7 +2,8 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { falha, loja, projeto, recarregaGit, tenta } from './loja';
 import { abreFora, pj, type ChecagemGh, type LinhaGh, type PedidoGh } from './ponte';
-import { Botao, BotaoIcone, Escolha, Icone, Menu, pergunta, quanto, Texto } from './partes';
+import { Botao, BotaoIcone, Escolha, Icone, Menu, pergunta, quanto } from './partes';
+import { Marcado } from './Marcado';
 import { abreTerminal } from './Terminal';
 
 const quando = (s: string) => quanto(+new Date(s) / 1000);
@@ -275,7 +276,7 @@ function Um(p: { n: number; mudou: () => void }) {
             <div class="pr-falas">
               <Show when={x().body}>
                 <div class="pr-fala">
-                  <Texto t={x().body!} />
+                  <Marcado t={x().body!} />
                 </div>
               </Show>
               <For each={falas()}>
@@ -288,7 +289,7 @@ function Um(p: { n: number; mudou: () => void }) {
                       </span>
                     </p>
                     <Show when={f.t}>
-                      <Texto t={f.t} />
+                      <Marcado t={f.t} />
                     </Show>
                     <Show when={f.s.includes(':')}>
                       <button
@@ -366,7 +367,7 @@ function Um(p: { n: number; mudou: () => void }) {
                                 {(c) => (
                                   <div class="dif-fala">
                                     <b>{c.user.login}</b>
-                                    <Texto t={c.body} />
+                                    <Marcado t={c.body} />
                                   </div>
                                 )}
                               </For>
@@ -503,7 +504,6 @@ function Um(p: { n: number; mudou: () => void }) {
                 </Show>
                 <Menu
                   nome="Outros jeitos de juntar"
-                  paraCima
                   itens={[
                     {
                       nome: 'Manter todas as versões (merge)',

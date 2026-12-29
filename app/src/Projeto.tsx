@@ -1,15 +1,26 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import { abreProjeto, abreThread, loja, oficioDe, oficios, orquestrador, projeto, recarrega, tenta, threads, vivo } from './loja';
+import { abreProjeto, abreTela, loja, muda, novaConversa, projeto, projetos, recarrega, tenta } from './loja';
 import { AGENTES, INSTALAR_AGENTE, NOME_AGENTE, nucleo, type Agente } from './ponte';
-import { Botao, Dialogos, estadoTexto, Gato, IconeAgente, Menu, pergunta } from './partes';
-import { escolheGato } from './Conversa';
-import { Miniatura } from './Miniatura';
+import { Botao, Gato, IconeAgente, pergunta } from './partes';
+import { escolheGato } from './Falas';
 import { abreVps } from './Vps';
-void Dialogos;
 
 export const abrePasta = async () => {
   const p = await tenta(nucleo.escolherPasta());
   if (typeof p !== 'string') return;
+  // Copia de trabalho do Orca ou outra pasta com o mesmo nome: diz antes, para a pessoa nao trabalhar no lugar errado.
+  const nome = p.split(/[\\/]/).at(-1)!,
+    igual = projetos().find((x) => x.nome.toLowerCase() === nome.toLowerCase() && x.pasta.toLowerCase() !== p.toLowerCase()),
+    copia = /[\\/]orca[\\/]workspaces[\\/]/i.test(p);
+  if (
+    (igual || copia) &&
+    (await pergunta({
+      titulo: copia ? 'Esta é uma cópia de trabalho do Orca' : `Já existe outro ${nome}`,
+      texto: igual ? `Aberto agora: ${igual.pasta}\nEsta pasta: ${p}` : p,
+      sim: 'Abrir mesmo assim',
+    })) === null
+  )
+    return;
   const n = await tenta(nucleo.abrirProjeto(p));
   if (n) {
     await recarrega();
@@ -26,15 +37,18 @@ export function Novo(p: { fecha?: () => void }) {
     e.preventDefault();
     const t = await tenta(nucleo.novoOficio({ projeto: loja.projeto, agente: agente(), nome: nome(), papel: papel(), gato: g() }));
     if (t) {
+      // O agente novo nasce com uma conversa vazia, que a primeira fala preenche.
       await recarrega();
-      await abreThread(t.id);
+      await tenta(nucleo.tirarThread(t.id));
+      await recarrega();
+      await novaConversa(t.oficio);
       p.fecha?.();
     }
   };
   return (
     <form class="novo" onSubmit={cria}>
       <button type="button" class="proposta-gato" aria-label="Trocar gato" title="Trocar gato" onClick={() => poeMeu((g() + 1) % 16)}>
-        <Gato gato={g()} lado={88} />
+        <Gato gato={g()} lado={56} />
       </button>
       <div class="campos">
         <input
@@ -91,78 +105,32 @@ export function SemProjeto() {
             Escolher pasta
           </Botao>
           <Botao onClick={abreVps}>Abrir na VPS</Botao>
+          <button type="button" class="elo" onClick={() => abreTela('trazer')}>
+            Trazer do Orca
+          </button>
         </div>
       </div>
     </section>
   );
 }
 
-export default function Projeto() {
-  const [novo, abreNovo] = createSignal(false),
-    minhas = createMemo(() =>
-      threads()
-        .filter((t) => t.oficio !== orquestrador()?.id)
-        .sort((a, b) => Number(vivo(b.id).vida === 'espera') - Number(vivo(a.id).vida === 'espera')),
-    );
-  const tira = async () => {
-    if (
-      (await pergunta({
-        titulo: `Tirar ${projeto()!.nome} do Concat?`,
-        texto: 'As conversas somem. A pasta fica como está.',
-        sim: 'Tirar',
-      })) === null
-    )
-      return;
-    await tenta(nucleo.tirarProjeto(loja.projeto));
-    await recarrega();
-    abreProjeto(loja.estado.projetos[0]?.id ?? '');
-  };
-  const renomeia = async () => {
-    const n = await pergunta({ titulo: 'Nome do projeto', campo: 'Nome', valor: projeto()!.nome, sim: 'Salvar' });
-    if (n) {
-      await tenta(nucleo.renomearProjeto(loja.projeto, n));
-      await recarrega();
-    }
-  };
-  return (
-    <section class="projeto inicio">
-      <div class="cabecalho-tela">
-        <h1>{projeto()!.nome}</h1>
-        <Menu
-          nome="Ações do projeto"
-          itens={[
-            { nome: 'Renomear', faz: () => void renomeia() },
-            { nome: 'Tirar do Concat', quente: true, faz: () => void tira() },
-          ]}
-        />
-      </div>
-      <div class="agentes">
-        <For each={minhas()}>
-          {(t) => (
-            <button type="button" class="cartao" onClick={() => void abreThread(t.id)}>
-              <Miniatura t={t} grande />
-              <span class="cartao-gato">
-                <Gato gato={oficioDe(t)?.gato ?? 0} vida={vivo(t.id).vida} lado={40} />
-              </span>
-              <strong>{oficioDe(t)?.nome}</strong>
-              <span class="duas">{t.nome}</span>
-              <span class="sub" classList={{ quente: vivo(t.id).vida === 'espera', fraco: vivo(t.id).vida !== 'espera' }}>
-                {estadoTexto(vivo(t.id).vida) || 'Parada'}
-              </span>
-            </button>
-          )}
-        </For>
-      </div>
-      <Show
-        when={novo() || (!oficios().length && !minhas().length)}
-        fallback={
-          <Botao principal onClick={() => abreNovo(true)}>
-            Novo agente
-          </Botao>
-        }
-      >
-        <Novo fecha={oficios().length ? () => abreNovo(false) : undefined} />
-      </Show>
-    </section>
-  );
-}
+export const tiraProjeto = async () => {
+  const p = projeto()!;
+  if (
+    (await pergunta({ titulo: `Tirar ${p.nome} do Concat?`, texto: 'As conversas somem. A pasta fica como está.', sim: 'Tirar' })) === null
+  )
+    return;
+  await tenta(nucleo.tirarProjeto(p.id));
+  await recarrega();
+  abreProjeto(projetos()[0]?.id ?? loja.estado.projetos[0]?.id ?? '');
+};
+export const renomeiaProjeto = async () => {
+  const n = await pergunta({ titulo: 'Nome do projeto', campo: 'Nome', valor: projeto()!.nome, sim: 'Salvar' });
+  if (n) await tenta(nucleo.renomearProjeto(loja.projeto, n)).then(recarrega);
+};
+export const trazConversas = async () => {
+  const n = await tenta(nucleo.trazerDoClaude(loja.projeto));
+  if (n === undefined) return;
+  await recarrega();
+  muda('aviso', n ? (n === 1 ? 'Uma conversa veio junto' : `${n} conversas vieram junto`) : 'Nenhuma conversa nova para trazer');
+};

@@ -3,7 +3,7 @@ import { abreFerramenta } from './abas';
 import { abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto } from './loja';
 import { noGithub, abreFora, pj, type Etapa } from './ponte';
 import { Botao, BotaoIcone, pergunta, quanto } from './partes';
-import { escolheGato } from './Conversa';
+import { escolheGato } from './Falas';
 
 type Estado = Record<string, { como: 'roda' | 'passou' | 'falhou'; ms?: number; saida: string }>;
 const [estados, poeEstado] = createSignal<Record<string, Estado>>({});

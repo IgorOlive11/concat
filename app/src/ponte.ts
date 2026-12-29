@@ -19,7 +19,7 @@ export const INSTALAR_AGENTE: Record<Agente, string> = {
   opencode: 'Instale o OpenCode nesta máquina para conectar contas.',
 };
 
-export type Projeto = { id: string; nome: string; pasta: string; maquina?: string | null };
+export type Projeto = { id: string; nome: string; pasta: string; maquina?: string | null; geral?: boolean };
 export type Oficio = { id: string; projeto: string; nome: string; agente: Agente; papel: string; gato: number; orquestra: boolean };
 export type Thread = {
   id: string;
@@ -30,9 +30,29 @@ export type Thread = {
   conta: string | null;
   modelo?: string | null;
   arquivo?: string | null;
-  solto?: boolean;
+  modo: Modo;
   origem?: string | null;
+  /** A conta foi escolhida nesta conversa. */
+  fixa?: boolean;
+  fixada?: boolean;
+  arquivada?: boolean;
+  mexida?: number;
 };
+export type Modo = 'perguntar' | 'edicoes' | 'planejar' | 'automatico';
+/** Arquivo que vai junto com a mensagem. Sem `caminho`, e um trecho de texto. */
+export type Anexo = { nome: string; caminho?: string; tipo?: string; miniatura?: string; texto?: string };
+export type Rotina = {
+  id: string;
+  nome: string;
+  projeto: string;
+  pedido: string;
+  hora: string;
+  dias: number[];
+  parada: boolean;
+  proxima?: number | null;
+  thread?: string | null;
+};
+export type Janela = { nome: string; usado: number; volta: number | null };
 export type Conta = {
   id: string;
   agente: Agente;
@@ -44,6 +64,8 @@ export type Conta = {
   conectada: boolean;
   volta: number | null;
   usado: number | null;
+  janelas?: Janela[];
+  sem_plano?: boolean;
 };
 export type Tema = {
   name: string;
@@ -81,7 +103,7 @@ export type Estado = {
   tem: Record<Agente, boolean>;
 };
 
-export type Proposta = { nome: string; papel: string; titulo: string; pedido: string; programa?: Agente };
+export type Proposta = { nome: string; papel: string; titulo: string; pedido: string; programa?: Agente; projeto?: string };
 export type Linha = {
   de: 'voce' | 'agente' | 'acao' | 'aviso' | 'troca' | 'limite' | 'resposta' | 'escolha' | 'proposta' | 'propostaFim' | 'mandou';
   id?: string;
@@ -91,6 +113,10 @@ export type Linha = {
   volta?: number | null;
   proposta?: Proposta;
   conversa?: string | null;
+  quando?: number | null;
+  anexos?: Anexo[];
+  /** O trabalho parou por causa disto: da para tentar de novo. */
+  erro?: boolean;
 };
 export type MudancaAgente = { arquivo: string; trocas: [string, string][]; inteiro: string | null; remendo: string | null };
 export type Evento = {
@@ -120,6 +146,7 @@ export type Evento = {
   mudancas?: MudancaAgente[];
   opcoes?: string[];
   continua?: boolean;
+  sempre?: boolean;
 };
 
 export type Entrada = { nome: string; caminho: string; pasta: boolean };
@@ -135,7 +162,10 @@ export type Situacao = {
   atras: number;
   mudancas: Mudanca[];
   noMeio: string | null;
+  /** Nome do lugar para onde a branch vai, e o endereco dele. */
+  remoto: string | null;
   origem: string | null;
+  remotos: { nome: string; url: string }[];
 };
 export type Versao = { id: string; pais: string[]; autor: string; quando: number; titulo: string; corpo: string; marcas: string[] };
 export type Ramo = { nome: string; atual: boolean; remoto: boolean; quando: number; titulo: string };
@@ -176,6 +206,7 @@ export type Cartao = {
   etiquetas: string[];
   nota: string;
   thread: string | null;
+  projeto?: string | null;
   avisar: number | null;
 };
 export type Rapido = {
@@ -227,6 +258,7 @@ type Pedidos = {
   buscarRemoto: [{}, null];
   puxar: [{}, null];
   enviar: [{}, null];
+  enviarPara: [{ remoto: string }, null];
   sincronizar: [{}, null];
   guardar: [{ nome: string }, null];
   guardados: [{}, string[]];
@@ -347,6 +379,18 @@ export const noGithub = (origem?: string | null): string | null => {
   );
   return m ? `https://github.com/${m[1]}` : null;
 };
+/** A pagina de abrir um pedido nos lugares que nao sao o GitHub. So o endereco; quem entra e a pessoa. */
+export const paginaDePedido = (origem: string | null | undefined, ramo: string): string | null => {
+  const m = origem?.match(/^(?:https?:\/\/|git@|ssh:\/\/(?:git@)?)([\w.-]+)(?::\d+)?[/:]([\w./~-]+?)(?:\.git)?\/?$/);
+  if (!m) return null;
+  const [, casa, c] = m,
+    r = encodeURIComponent(ramo);
+  if (casa === 'bitbucket.org') return `https://${casa}/${c}/pull-requests/new?source=${r}`;
+  if (casa.includes('gitlab')) return `https://${casa}/${c}/-/merge_requests/new?merge_request%5Bsource_branch%5D=${r}`;
+  return null;
+};
+/** Abre com o programa que o sistema usa para aquele tipo de arquivo. O nucleo recusa o que e programa. */
+export const abreNoSistema = (caminho: string) => pede<void>('abrir_no_sistema', { caminho });
 /** Um cano por onde o nucleo manda bytes: terminal e quadros do navegador. */
 export const cano = (f: (b: ArrayBuffer) => void): unknown => {
   if (!noTauri) return f;
@@ -373,11 +417,21 @@ export const nucleo = {
   mudarOficio: (oficio: Oficio) => pede<void>('mudar_oficio', { oficio }),
   tirarOficio: (oficio: string) => pede<void>('tirar_oficio', { oficio }),
   novaThread: (projeto: string, oficio: string) => pede<Thread>('nova_thread', { projeto, oficio }),
-  mudarThread: (thread: string, m: { nome?: string; solto?: boolean; modelo?: string }) =>
-    pede<void>('mudar_thread', { thread, nome: null, solto: null, modelo: null, ...m }),
+  mudarThread: (thread: string, muda: { nome?: string; modo?: Modo; modelo?: string; fixada?: boolean; arquivada?: boolean }) =>
+    pede<void>('mudar_thread', { thread, muda }),
   tirarThread: (thread: string) => pede<void>('tirar_thread', { thread }),
-  dizer: (thread: string, texto: string) => pede<void>('dizer', { thread, texto }),
-  responder: (thread: string, id: string, sim: boolean, texto: string) => pede<void>('responder', { thread, id, sim, texto }),
+  dizer: (thread: string, texto: string, anexos: Anexo[] = []) => pede<void>('dizer', { thread, texto, anexos }),
+  tentarDeNovo: (thread: string) => pede<void>('tentar_de_novo', { thread }),
+  juntar: (thread: string, nome: string, dados: string) => pede<string>('juntar', { thread, nome, dados }),
+  responder: (thread: string, id: string, sim: boolean, texto: string, sempre = false) =>
+    pede<void>('responder', { thread, id, sim, sempre, texto }),
+  ditar: () => pede<void>('ditar'),
+  rotinas: () => pede<Rotina[]>('rotinas'),
+  guardarRotina: (rotina: Rotina) => pede<Rotina>('rotina_guardar', { rotina }),
+  tirarRotina: (id: string) => pede<void>('rotina_tirar', { id }),
+  orcaVer: () => pede<{ nome: string; pasta: string; conversas: number; tem: boolean }[]>('orca_ver'),
+  trazer: (pastas: string[], quantas: number) => pede<number>('trazer', { pastas, quantas }),
+  trazerDoClaude: (projeto: string) => pede<number>('trazer_do_claude', { projeto }),
   responderPergunta: (id: string, texto: string, pergunta: string) => pede<void>('responder_pergunta', { id, texto, pergunta }),
   decidirProposta: (thread: string, id: string, sim: boolean, gato: number) =>
     pede<string | null>('decidir_proposta', { thread, id, sim, gato }),

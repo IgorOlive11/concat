@@ -84,13 +84,16 @@ export const pintaFilme = (
   escala: number,
   quadros: (c: Clipe) => ReturnType<Quadros>,
   fora?: string,
+  /** Clipes que a pessoa esta editando com o video parado: aparecem prontos, sem a entrada nem a saida. */
+  prontos: string[] = [],
 ) => {
   c.setTransform(escala, 0, 0, escala, 0, 0);
   c.fillStyle = f.fundo || 'black';
   c.fillRect(0, 0, f.w, f.h);
   for (const r of [...f.trilhas].reverse())
     for (const x of r.clipes)
-      if (x.item && noAr(x, t) && x.item.id !== fora) pintaItem(c, nesteInstante(x, t - x.de, f.w, f.h), projeto, () => quadros(x));
+      if (x.item && noAr(x, t) && x.item.id !== fora)
+        pintaItem(c, prontos.includes(x.id) ? x.item : nesteInstante(x, t - x.de, f.w, f.h), projeto, () => quadros(x));
 };
 const fonteDe = (c: Clipe) => c.som ?? (c.item?.tipo === 'video' ? c.item.src : undefined);
 const misturaSom = async (f: Filme, projeto: string) => {

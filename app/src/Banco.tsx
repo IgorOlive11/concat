@@ -1,9 +1,10 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
+import { createStore } from 'solid-js/store';
 import { abreArquivo } from './abas';
 import { abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto, projeto, tenta } from './loja';
 import { pede, pj, type Banco as B, type Resposta } from './ponte';
 import { Botao, Escolha, Icone, Menu, pergunta } from './partes';
-import { escolheGato } from './Conversa';
+import { escolheGato } from './Falas';
 import { monaco, OPCOES } from './codigo/monaco';
 import { comoCsv, Tabela } from './Tabela';
 
@@ -11,12 +12,17 @@ const meus = () => gosto().bancos?.[loja.projeto] ?? [],
   guarda = (v: B[]) => mudaGosto({ bancos: { ...gosto().bancos, [loja.projeto]: v } });
 const [textos, poeTexto] = createSignal<Record<string, string>>({}),
   [respostas, poeResposta] = createSignal<Record<string, Resposta>>({});
+/** O que a pessoa ja escreveu no formulario continua la se ela trocar de aba. A senha nao: some junto. */
+const [meio, poeMeio] = createStore<Record<string, Partial<B>>>({});
 function Ligar(p: { b?: B; fecha?: () => void }) {
-  const [tipo, poeTipo] = createSignal<'sqlite' | 'postgres'>(p.b?.tipo ?? 'postgres'),
-    [nome, poeNome] = createSignal(p.b?.nome ?? ''),
-    [onde, poeOnde] = createSignal(p.b?.onde ?? ''),
+  const ch = `${loja.projeto}:${p.b?.id ?? 'novo'}`,
+    campo = <K extends keyof B>(k: K, padrao: B[K]) =>
+      [() => (meio[ch]?.[k] as B[K]) ?? p.b?.[k] ?? padrao, (v: B[K]) => poeMeio(ch, (x) => ({ ...x, [k]: v }))] as const;
+  const [tipo, poeTipo] = campo('tipo', 'postgres'),
+    [nome, poeNome] = campo('nome', ''),
+    [onde, poeOnde] = campo('onde', ''),
     [senha, poeSenha] = createSignal(''),
-    [escreve, deixa] = createSignal(p.b?.escreve ?? false),
+    [escreve, deixa] = campo('escreve', false),
     [indo, vai] = createSignal(false);
   const [arqs] = createResource(() =>
     pj(loja.projeto, 'todos', {})
@@ -46,6 +52,7 @@ function Ligar(p: { b?: B; fecha?: () => void }) {
       if (tipo() === 'postgres' && s) await pede('banco_senha', { id: b.id, senha: s });
       await pede('banco_tabelas', { projeto: loja.projeto, banco: b });
       await guarda([...meus().filter((x) => x.id !== b.id), b]);
+      poeMeio(ch, undefined!);
       p.fecha?.();
     } catch (x) {
       falha(x);
@@ -53,7 +60,7 @@ function Ligar(p: { b?: B; fecha?: () => void }) {
     vai(false);
   };
   return (
-    <form class="spec-nova" onSubmit={liga}>
+    <form class="banco-novo" onSubmit={liga}>
       <h1>Ligar um banco</h1>
       <Escolha
         nome="Tipo"
@@ -70,15 +77,22 @@ function Ligar(p: { b?: B; fecha?: () => void }) {
         <input value={nome()} onInput={(e) => poeNome(e.currentTarget.value)} aria-label="Nome" placeholder="Nome, como Homologação" />
         <input
           value={onde()}
-          list="bancos"
           onInput={(e) => poeOnde(e.currentTarget.value)}
           aria-label="Onde fica"
           placeholder={tipo() === 'sqlite' ? 'dados/app.db' : 'pessoa@maquina:5432/base'}
           spellcheck={false}
         />
-        <datalist id="bancos">
-          <For each={tipo() === 'sqlite' ? arqs() : []}>{(a) => <option value={a} />}</For>
-        </datalist>
+        <Show when={tipo() === 'sqlite' && arqs()?.length}>
+          <div class="opcoes">
+            <For each={arqs()!.slice(0, 6)}>
+              {(a) => (
+                <button type="button" aria-pressed={onde() === a} onClick={() => poeOnde(a)}>
+                  <span class="mono cheio">{a}</span>
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         <Show when={tipo() === 'postgres'}>
           <input
             type="password"

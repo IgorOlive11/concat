@@ -2,7 +2,7 @@ import { createEffect, createResource, createSignal, For, on, Show } from 'solid
 import { abaAtual, abre, abreArquivo, lembra, lembrado, poeAoLado, renomeiaAbas } from '../abas';
 import { comandos } from '../comandos';
 import { falha, juntaNaMensagem, loja, mexida, projeto, tenta } from '../loja';
-import { abreNoSistema, mostraNaPasta, pj, type Entrada, type Mudanca } from '../ponte';
+import { abreNoSistema, mostraNaPasta, pede, pj, type Entrada, type Mudanca } from '../ponte';
 import { FERRAMENTA, jeitos, lembraComo, nomeVisivel, tipoMime, type Como } from '../abrir';
 import { BotaoIcone, Icone, Itens, Menu, pergunta, type ItemMenu } from '../partes';
 
@@ -16,7 +16,7 @@ const alterna = (c: string, v = !aberta(c)) => {
 const [vez, conta] = createSignal(0);
 const MODELOS: [string, string, string][] = [
   ['Novo documento', 'documento.md', ''],
-  ['Nova planilha', 'planilha.csv', ''],
+  ['Nova planilha', 'planilha.xlsx', ''],
   ['Nova apresentação', 'apresentacao.slides.json', ''],
   ['Nova imagem', 'arte.imagem.json', ''],
   ['Novo vídeo', 'corte.video.json', ''],
@@ -33,7 +33,8 @@ const cria = async (dir: string, pasta: boolean, sugestao = '', texto = '') => {
   if (!n) return;
   const c = dir ? `${dir}/${n}` : n;
   try {
-    await pj(loja.projeto, 'criar', { caminho: c, pasta });
+    if (!pasta && /\.xlsx$/i.test(c)) await pede('planilha', { projeto: loja.projeto, caminho: c, pedido: { faz: 'nova' } });
+    else await pj(loja.projeto, 'criar', { caminho: c, pasta });
     if (texto) await pj(loja.projeto, 'gravar', { caminho: c, texto, antes: null });
     if (dir) alterna(dir, true);
     conta((x) => x + 1);

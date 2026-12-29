@@ -46,6 +46,8 @@ export const tecla = (e: KeyboardEvent) => {
   if (!c || !comandos[c]) return;
   // No terminal, Ctrl+W e Ctrl+P sao do programa que roda la.
   if ((e.target as HTMLElement).closest?.('.xterm') && !e.shiftKey && !['terminal', 'proximaAba'].includes(c)) return;
+  // Onde se formata texto, Ctrl+B e negrito.
+  if (c === 'arvore' && (e.target as HTMLElement).closest?.('.editor-v')) return;
   e.preventDefault();
   e.stopPropagation();
   comandos[c]();

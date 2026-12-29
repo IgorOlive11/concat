@@ -42,7 +42,7 @@ const TABELA: [RegExp, Como[]][] = [
   [/\.(md|markdown)$/i, ['documento', 'codigo']],
   [/\.docx$/i, ['documento']],
   [/\.(csv|tsv)$/i, ['planilha', 'codigo']],
-  [/\.xlsx$/i, ['planilha']],
+  [/\.(xlsx|xlsm|xltx|xls|xlsb|ods)$/i, ['planilha']],
   [/\.svg$/i, ['foto', 'codigo']],
   [/\.(png|jpe?g|webp|bmp)$/i, ['foto', 'imagem']],
   [/\.(gif|avif|ico)$/i, ['foto']],
@@ -51,7 +51,7 @@ const TABELA: [RegExp, Como[]][] = [
   [/\.pdf$/i, ['pdf']],
   [/\.(ttf|otf|woff2?)$/i, ['fonte']],
   [/\.(glb|gltf|obj|stl)$/i, ['modelo']],
-  [/\.(zip|rar|7z|gz|exe|dll|psd|ai|pptx?|xls|doc|db|sqlite3?|wasm|bin|heic|blend|fbx)$/i, ['outro']],
+  [/\.(zip|rar|7z|gz|exe|dll|psd|ai|pptx?|doc|db|sqlite3?|wasm|bin|heic|blend|fbx)$/i, ['outro']],
 ];
 export const jeitos = (caminho: string): Como[] => TABELA.find(([r]) => r.test(caminho))?.[1] ?? ['codigo'];
 const tipo = (c: string) => c.match(/\.(slides|video|imagem)\.json$|\.\w+$/i)?.[0].toLowerCase() ?? '';

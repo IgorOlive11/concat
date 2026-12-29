@@ -174,6 +174,27 @@ fn lista() -> Value {
             false
         ),
         f(
+            "planilha_ler",
+            "Le uma planilha do projeto (xlsx, csv, tsv, ods, xls): o que cada celula mostra e o conteudo, com as formulas.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "folha": t("Nome da folha. Vazio: a atual"), "faixa": t("Ex.: A1:F40. Vazio: tudo que tem conteudo") }),
+            &["arquivo"],
+            true
+        ),
+        f(
+            "planilha_comandos",
+            "Procura os comandos da planilha e o que cada um recebe: formato, grafico, filtro, tabela, tabela dinamica, condicional, validacao, congelar, linhas e colunas. Busque em ingles. Ex.: chart, conditional, pivot, sort.",
+            json!({ "busca": t("Uma ou duas palavras em ingles") }),
+            &["busca"],
+            true
+        ),
+        f(
+            "planilha_fazer",
+            "Muda uma planilha do projeto, em passos. Mantem formato, graficos e o resto do arquivo. A pessoa ve na hora e pode desfazer. Prefira isto a escrever o xlsx por programa. Ex.: { comando: 'range.setValues', params: { range: 'A1', values: [['Mes','Total'],['jan',10]] } }, { comando: 'cell.set', params: { cell: 'B4', input: '=SUM(B2:B3)' } }.",
+            json!({ "arquivo": t("Caminho dentro do projeto"), "passos": { "type": "array", "minItems": 1, "maxItems": 60, "items": { "type": "object", "required": ["comando"], "properties": { "comando": t("O id, de planilha_comandos"), "params": { "type": "object" } } } } }),
+            &["arquivo", "passos"],
+            false
+        ),
+        f(
             "ver_projetos",
             "Lista todos os projetos do Concat, com a pasta, a branch, quantas mudancas ainda nao foram salvas e as ultimas conversas.",
             json!({}),
@@ -371,6 +392,9 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
         let r = navegador::agente(app, &t.projeto, &quem, faz, p);
         // Um clique pode levar para outro site: la a licenca e pedida de novo na proxima abertura.
         return r;
+    }
+    if let Some(faz) = nome.strip_prefix("planilha_") {
+        return crate::planilha::agente(app, &t.projeto, t.modo, faz, p);
     }
     match nome {
         "perguntar" => {

@@ -470,6 +470,14 @@ export const nucleo = {
     const { open } = await import('@tauri-apps/plugin-dialog');
     return open({ directory: true });
   },
+  async escolherArquivos() {
+    if (!noTauri) return ['/exemplo/briefing.pdf'];
+    const { open } = await import('@tauri-apps/plugin-dialog');
+    return (await open({ multiple: true })) ?? [];
+  },
+  ondeNasce: () => pede<string>('onde_nasce'),
+  novoProjeto: (o: { nome: string; instrucoes: string; arquivos: string[]; dentro: string | null; maquina: string | null }) =>
+    pede<Projeto>('novo_projeto', o),
   abrirProjeto: (pasta: string, maquina: string | null = null) => pede<Projeto>('abrir_projeto', { pasta, maquina }),
   renomearProjeto: (projeto: string, nome: string) => pede<void>('renomear_projeto', { projeto, nome }),
   tirarProjeto: (projeto: string) => pede<void>('tirar_projeto', { projeto }),

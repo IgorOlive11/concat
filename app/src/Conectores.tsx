@@ -1,7 +1,7 @@
 // Os servicos que cada agente alcanca: Gmail, Notion, o banco da empresa. A lista e a senha ficam com o programa do agente.
 import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
 import { loja, rotuloCurtoConta, tenta } from './loja';
-import { Botao, Escolha, Icone, IconeAgente, Menu, pergunta } from './partes';
+import { Botao, BotaoIcone, Escolha, Icone, IconeAgente, Menu, pergunta } from './partes';
 import { NOME_AGENTE, nucleo, type Conector } from './ponte';
 
 /** Os enderecos oficiais de quem publica um. */
@@ -42,6 +42,7 @@ export default function Conectores() {
     // Servico da web quase sempre pede para entrar logo em seguida.
     if (lista.latest?.find((c) => c.nome === n)?.estado === 'entrar') await faz(n, () => nucleo.conectorEntrar(id, n));
   };
+  const [outro, poeOutro] = createSignal(false);
   const falta = () => CONHECIDOS.filter(([, o]) => !(lista.latest ?? []).some((c) => c.onde.replace(/\/$/, '') === o));
   return (
     <section class="contas-pagina">
@@ -49,9 +50,12 @@ export default function Conectores() {
         <div class="cabecalho-tela">
           <h1>Conectores</h1>
           <Show when={conta()}>
-            <Botao disabled={lista.loading} onClick={() => void refetch()}>
-              {lista.loading ? 'Conferindo' : 'Conferir'}
-            </Botao>
+            <BotaoIcone
+              n="recarrega"
+              nome={lista.loading ? 'Conferindo' : 'Conferir'}
+              disabled={lista.loading}
+              onClick={() => void refetch()}
+            />
           </Show>
         </div>
         <Show when={conta()} fallback={<p class="fraco">Entre numa conta do Claude ou do Codex para usar conectores.</p>}>
@@ -63,37 +67,6 @@ export default function Conectores() {
               opcoes={contas().map((c) => [c.id, `${NOME_AGENTE[c.agente]}, ${rotuloCurtoConta(c)}`] as const)}
               muda={escolhe}
             />
-          </Show>
-          <form
-            class="conector-novo"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (nome().trim() && onde().trim()) void poe(nome().trim(), onde().trim());
-            }}
-          >
-            <input value={nome()} onInput={(e) => poeNome(e.currentTarget.value)} aria-label="Nome" placeholder="Nome" spellcheck={false} />
-            <input
-              class="cheio"
-              value={onde()}
-              onInput={(e) => poeOnde(e.currentTarget.value)}
-              aria-label="Endereço ou comando"
-              placeholder="https://… ou npx …"
-              spellcheck={false}
-            />
-            <Botao type="submit" principal disabled={!nome().trim() || !onde().trim() || !!indo()}>
-              Conectar
-            </Botao>
-          </form>
-          <Show when={falta().length && !lista.loading}>
-            <div class="conector-prontos">
-              <For each={falta()}>
-                {([n, o]) => (
-                  <Botao compacto disabled={!!indo()} onClick={() => void poe(n, o)}>
-                    {n}
-                  </Botao>
-                )}
-              </For>
-            </div>
           </Show>
           <Show when={!lista.error} fallback={<p class="quente">{String(lista.error)}</p>}>
             <For
@@ -153,6 +126,59 @@ export default function Conectores() {
                 </div>
               )}
             </For>
+          </Show>
+          <h2 class="conector-mais">Conectar</h2>
+          <For each={falta()}>
+            {([n, o]) => (
+              <button type="button" class="conector" disabled={!!indo() || lista.loading} onClick={() => void poe(n, o)}>
+                <Icone n="elo" />
+                <span class="cheio">
+                  <strong>{n}</strong>
+                  <span class="fraco sub cheio">{o.replace(/^https:\/\//, '')}</span>
+                </span>
+                <Icone n="mais" t={16} />
+              </button>
+            )}
+          </For>
+          <Show
+            when={outro()}
+            fallback={
+              <button type="button" class="conector" onClick={() => poeOutro(true)}>
+                <Icone n="codigo" />
+                <span class="cheio">
+                  <strong>Outro</strong>
+                  <span class="fraco sub cheio">Endereço ou comando</span>
+                </span>
+                <Icone n="mais" t={16} />
+              </button>
+            }
+          >
+            <form
+              class="conector-novo"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (nome().trim() && onde().trim()) void poe(nome().trim(), onde().trim());
+              }}
+            >
+              <input
+                value={nome()}
+                onInput={(e) => poeNome(e.currentTarget.value)}
+                aria-label="Nome"
+                placeholder="Nome"
+                spellcheck={false}
+              />
+              <input
+                class="cheio"
+                value={onde()}
+                onInput={(e) => poeOnde(e.currentTarget.value)}
+                aria-label="Endereço ou comando"
+                placeholder="https://… ou npx …"
+                spellcheck={false}
+              />
+              <Botao type="submit" principal disabled={!nome().trim() || !onde().trim() || !!indo()}>
+                Conectar
+              </Botao>
+            </form>
           </Show>
         </Show>
       </div>

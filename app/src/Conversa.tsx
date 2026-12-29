@@ -111,10 +111,18 @@ function Especificacao(p: { linhas: Linha[] }) {
 }
 
 const NO_PROJETO = ['Explica este projeto', 'O que mudou por último?', 'Roda os testes e conserta o que falhar'];
+/** Pasta que acabou de nascer: o comeco da frase, para a pessoa terminar. */
+const DO_ZERO = ['Monta uma apresentação sobre ', 'Cria uma planilha para ', 'Faz um site para '];
 const SUGESTOES = ['O que faço primeiro?', 'Organiza as minhas tarefas de hoje', 'O que ficou parado nos projetos?'];
 function Vazia() {
   const todos = () => [orquestrador()!, ...oficios()].filter(Boolean),
-    o = () => todos().find((x) => x.id === loja.oficioNovo) ?? todos()[0];
+    o = () => todos().find((x) => x.id === loja.oficioNovo) ?? todos()[0],
+    [raiz] = createResource(
+      () => !noGeral() && aqui(),
+      (p) => pj(p, 'listar', { dir: '' }).catch(() => null),
+    ),
+    doZero = () => raiz()?.every((x) => /^(\.|AGENTS\.md$|CLAUDE\.md$)/.test(x.nome)),
+    ideias = () => (noGeral() ? SUGESTOES : raiz.loading ? [] : doZero() ? DO_ZERO : NO_PROJETO);
   return (
     <div class="vazia">
       <Gato gato={o()?.gato ?? 0} lado={104} />
@@ -131,7 +139,7 @@ function Vazia() {
       </Show>
       <Show when={noGeral() || !threads().length}>
         <div class="sugestoes">
-          <For each={noGeral() ? SUGESTOES : NO_PROJETO}>
+          <For each={ideias()}>
             {(s) => (
               <button
                 type="button"
@@ -140,7 +148,7 @@ function Vazia() {
                   pedeFoco();
                 }}
               >
-                {s}
+                {s.trim()}
               </button>
             )}
           </For>

@@ -374,37 +374,53 @@ export default function Quadro() {
             placeholder="Buscar"
           />
         </label>
-        <Show when={comTarefa().length}>
-          <select class="config-escolha" aria-label="Projeto" value={projeto()} onChange={(e) => poeProjeto(e.currentTarget.value)}>
-            <option value="">Todos os projetos</option>
-            <For each={comTarefa()}>{(p) => <option value={p.id}>{p.nome}</option>}</For>
-            <option value="-">Sem projeto</option>
-          </select>
-        </Show>
-        <select class="config-escolha" aria-label="Prazo" value={prazo()} onChange={(e) => poePrazo(e.currentTarget.value)}>
-          <option value="">Qualquer prazo</option>
-          <option value="atrasadas">Atrasadas{atrasadas() ? ` (${atrasadas()})` : ''}</option>
-          <option value="hoje">Até hoje</option>
-          <option value="semana">Até 7 dias</option>
-        </select>
+        <Menu
+          nome="Filtrar"
+          n="funil"
+          itens={[
+            { nome: 'Prazo', titulo: true, faz: () => {} },
+            ...(
+              [
+                ['', 'Qualquer prazo'],
+                ['atrasadas', `Atrasadas${atrasadas() ? ` (${atrasadas()})` : ''}`],
+                ['hoje', 'Até hoje'],
+                ['semana', 'Até 7 dias'],
+              ] as const
+            ).map(([v, nome]) => ({ nome, certo: prazo() === v, faz: () => void poePrazo(v) })),
+            ...(comTarefa().length
+              ? [
+                  { nome: 'Projeto', titulo: true, faz: () => {} },
+                  { nome: 'Todos os projetos', certo: !projeto(), faz: () => void poeProjeto('') },
+                  ...comTarefa().map((x) => ({ nome: x.nome, certo: projeto() === x.id, faz: () => void poeProjeto(x.id) })),
+                  { nome: 'Sem projeto', certo: projeto() === '-', faz: () => void poeProjeto('-') },
+                ]
+              : []),
+          ]}
+        />
         <Show when={filtrando()}>
           <button
             type="button"
-            class="elo sub"
+            class="filtro-em"
+            title="Limpar o filtro"
             onClick={() => {
               poeBusca('');
               poeProjeto('');
               poePrazo('');
             }}
           >
-            Limpar
+            <span class="cheio">
+              {[
+                { atrasadas: 'Atrasadas', hoje: 'Até hoje', semana: 'Até 7 dias' }[prazo()],
+                projeto() === '-' ? 'Sem projeto' : comTarefa().find((x) => x.id === projeto())?.nome,
+              ]
+                .filter(Boolean)
+                .join(', ') || 'Busca'}
+            </span>
+            <Icone n="fecha" t={13} />
           </button>
         </Show>
         <span class="folga" />
-        <Botao compacto title="Ler uma foto do caderno" onClick={() => foto.click()}>
-          <Icone n="imagem" t={16} />
-          Caderno
-        </Botao>
+        <BotaoIcone n="imagem" nome="Ler uma foto do caderno" onClick={() => foto.click()} />
         <Botao principal compacto onClick={() => abreAnota(true)}>
           Anotar
         </Botao>

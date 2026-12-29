@@ -427,11 +427,12 @@ export const urlDe = (c: string) => {
   return URL.createObjectURL(new Blob([b], { type: t }));
 };
 const mexeu = (c: string, git = false) => emite('arquivos', { projeto: 'p1', caminhos: [c], git });
+let telaFalsa = [1280, 800];
 const TELA_FALSA = async () => {
-  const c = new OffscreenCanvas(1280, 800),
+  const c = new OffscreenCanvas(telaFalsa[0], telaFalsa[1]),
     g = c.getContext('2d')!;
   g.fillStyle = 'white';
-  g.fillRect(0, 0, 1280, 800);
+  g.fillRect(0, 0, telaFalsa[0], telaFalsa[1]);
   g.fillStyle = 'black';
   g.font = '600 44px sans-serif';
   g.fillText('Finalizar compra', 90, 130);
@@ -1047,6 +1048,8 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
         ['PowerShell', 'pwsh'],
         ['Git Bash', 'bash'],
       ];
+    case 'onde_nasce':
+      return '/casa/Projetos';
     case 'maquinas':
       return ['deploy@entregas.exemplo', 'homologacao', 'casa'];
     case 'pastas_da_maquina':
@@ -1285,6 +1288,9 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
       }, 80);
       return true;
     }
+    case 'navegador_tamanho':
+      telaFalsa = [a.largura as number, a.altura as number];
+      return null;
     case 'navegador_passos':
       return [
         { faz: 'abrir', papel: '', nome: '', valor: 'http://localhost:3000/compra', diz: 'Abrindo a compra' },

@@ -1,27 +1,27 @@
-// Os botoes do editor na linha do nome do arquivo: estado, desfazer, exportar e a acao principal.
-import { Show, type JSX } from 'solid-js';
+// Os botoes do editor na linha do nome do arquivo: desfazer, exportar e o que ele puser. O resto vai para o menu do arquivo.
+import { onCleanup, Show, useContext, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { vaga } from '../abrir';
-import { BotaoIcone, Icone, Menu, type ItemMenu } from '../partes';
+import { Vaga } from '../abrir';
+import { BotaoIcone, Menu, type ItemMenu } from '../partes';
 import type { Base, Oficina } from './oficina';
 
-export function Cabeca<E extends Base>(p: { o: Oficina<E>; exporta: ItemMenu[]; children?: JSX.Element }) {
-  const e = () => p.o.e()!;
+export function Cabeca<E extends Base>(p: { o: Oficina<E>; exporta: ItemMenu[]; mais?: () => ItemMenu[]; children?: JSX.Element }) {
+  const e = () => p.o.e()!,
+    linha = useContext(Vaga);
+  linha.mais(() => p.mais?.() ?? []);
+  onCleanup(() => linha.mais(null));
   return (
-    <Show when={vaga()}>
+    <Show when={linha.onde()}>
       {(onde) => (
         <Portal mount={onde()}>
           <span class="abre-vaga">
             <span class="fraco num" role="status">
-              {p.o.ocupado() ? 'Trabalhando' : e().sujo ? 'Salvando' : e().desfaz ? 'Salvo' : ''}
+              {p.o.ocupado() ? 'Trabalhando' : ''}
             </span>
             <BotaoIcone n="desfaz" nome="Desfazer (Ctrl+Z)" disabled={!e().desfaz} onClick={p.o.desfaz} />
             <BotaoIcone n="refaz" nome="Refazer (Ctrl+Y)" disabled={!e().refaz} onClick={p.o.refaz} />
-            <Menu nome="Exportar" classe="comum compacto" itens={p.exporta}>
-              <Icone n="baixa" t={16} />
-              Exportar
-            </Menu>
             {p.children}
+            <Menu nome="Exportar" n="baixa" itens={p.exporta} />
           </span>
         </Portal>
       )}

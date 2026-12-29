@@ -1,7 +1,7 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
 import { contaAtiva, contaLimitada, loja, recarrega, rotuloConta, rotuloCurtoConta, sincronizarContas, tenta } from './loja';
 import { AGENTES, INSTALAR_AGENTE, NOME_AGENTE, nucleo, type Agente, type Conta } from './ponte';
-import { Botao, horaCurta, Icone, IconeAgente, Interruptor, Menu } from './partes';
+import { Botao, BotaoIcone, horaCurta, Icone, IconeAgente, Interruptor, Menu } from './partes';
 import { Janelas } from './UsoPopover';
 
 /** Cada janela do plano com a sua barra: a de 5 horas, a da semana. */
@@ -99,9 +99,12 @@ export default function Contas() {
           <div>
             <h1>Contas</h1>
           </div>
-          <Botao compacto disabled={loja.sincronizando} onClick={() => void sincronizarContas()}>
-            {loja.sincronizando ? 'Atualizando' : 'Atualizar'}
-          </Botao>
+          <BotaoIcone
+            n="recarrega"
+            nome={loja.sincronizando ? 'Atualizando' : 'Atualizar'}
+            disabled={loja.sincronizando}
+            onClick={() => void sincronizarContas()}
+          />
         </div>
 
         <div class="painel linhas">

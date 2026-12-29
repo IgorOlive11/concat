@@ -3,7 +3,7 @@ import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from 's
 import { abreArquivo, fechaAba, type Aba } from '../abas';
 import { aqui, falha, mexida, recarregaGit, responde, tenta, vivo } from '../loja';
 import { pj, type MudancaAgente } from '../ponte';
-import { Botao, Escolha } from '../partes';
+import { Botao, BotaoIcone } from '../partes';
 import { aplica, semCr } from './diferenca';
 import { citavel } from './citar';
 import { monaco, OPCOES } from './monaco';
@@ -154,16 +154,11 @@ export default function Mudanca(p: { aba: Aba }) {
         <div class="barra-ed">
           <span class="mono cheio">{p.aba.caminho}</span>
           <span class="folga" />
-          <Escolha
-            nome="Como mostrar"
-            opcoes={
-              [
-                ['lado', 'Lado a lado'],
-                ['junto', 'Junto'],
-              ] as const
-            }
-            valor={jeito()}
-            muda={poeJeito}
+          <BotaoIcone
+            n="encosta"
+            nome="Lado a lado"
+            aria-pressed={jeito() === 'lado'}
+            onClick={() => poeJeito(jeito() === 'lado' ? 'junto' : 'lado')}
           />
           <Show when={!p.aba.permissao && !emConflito()}>
             <Botao compacto onClick={() => abreArquivo(p.aba.caminho!)}>

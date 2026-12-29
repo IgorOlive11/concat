@@ -114,6 +114,8 @@ export default function Codigo(p: { caminho: string; linha?: number }) {
       ed!.setModel(g.modelo);
       poeIdioma(monaco.languages.getLanguages().find((l) => l.id === g.modelo.getLanguageId())?.aliases?.[0] ?? g.modelo.getLanguageId());
       if (g.vista) ed!.restoreViewState(g.vista);
+      // Pinta ja: sem isto passa um quadro vazio entre um arquivo e outro.
+      ed!.render(true);
       if (p.linha) {
         ed!.revealLineInCenter(p.linha);
         ed!.setPosition({ lineNumber: p.linha, column: 1 });

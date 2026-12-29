@@ -103,6 +103,16 @@ npm install
 npx tauri dev
 ```
 
+### Ver uma branch ao vivo, sem Rust
+
+Num clone só para isso, com Node e o [gh](https://cli.github.com) com a sua conta aberta:
+
+```sh
+node ferramentas/ao-vivo.mjs feat/nome-da-branch
+```
+
+Abre um Concat separado do instalado, com uma cópia dos seus projetos. A tela troca sozinha a cada envio.
+
 [Como ajudar](CONTRIBUTING.md) · [Regras](regras/README.md) · [Código de outros](TERCEIROS.md)
 
 ## Licença

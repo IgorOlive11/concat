@@ -8,6 +8,7 @@ mod estado;
 mod ferramentas;
 mod filme;
 mod janelas;
+mod nascer;
 mod navegador;
 mod oficina;
 mod planilha;
@@ -1520,6 +1521,8 @@ fn main() {
             sincronizar_contas,
             historico,
             abrir_projeto,
+            nascer::novo_projeto,
+            nascer::onde_nasce,
             renomear_projeto,
             tirar_projeto,
             janelas::widget,
@@ -1592,6 +1595,7 @@ fn main() {
             ferramentas::decidir_proposta,
             navegador::navegador_ver,
             navegador::navegador_largar,
+            navegador::navegador_tamanho,
             navegador::navegador_ir,
             navegador::navegador_mao,
             navegador::navegador_apontar,

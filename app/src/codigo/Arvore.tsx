@@ -3,7 +3,7 @@ import { abaAtual, abre, abreArquivo, lembra, lembrado, poeAoLado, renomeiaAbas 
 import { comandos } from '../comandos';
 import { aqui, falha, juntaNaMensagem, loja, lugar, mexida, projeto, tenta } from '../loja';
 import { abreNoSistema, mostraNaPasta, pede, pj, type Entrada, type Mudanca } from '../ponte';
-import { FERRAMENTA, jeitos, lembraComo, nomeVisivel, tipoMime, type Como } from '../abrir';
+import { FERRAMENTA, jeitos, nomeVisivel, tipoMime, type Como } from '../abrir';
 import { BotaoIcone, Icone, Itens, Menu, pergunta, type ItemMenu } from '../partes';
 
 const [abertas, abrePastas] = createSignal<Record<string, boolean>>(lembrado('concat.pastas', {}));
@@ -87,9 +87,11 @@ function Nome(p: { n: string }) {
 function Ramo(p: { dir: string; nivel: number; menu: (e: Entrada, x: number, y: number) => void }) {
   const [v] = createResource(
     () => [aqui(), p.dir, vez()] as const,
-    async ([pr, dir]) => {
+    async ([pr, dir], { value }: { value: Entrada[] | undefined }): Promise<Entrada[]> => {
       try {
-        return await pj(pr, 'listar', { dir });
+        // Quem continua igual fica com a mesma linha: refazer a lista a cada gravacao fazia a arvore piscar e fechar os ramos.
+        const antes = new Map((value ?? []).map((e) => [`${e.pasta}:${e.caminho}`, e]));
+        return (await pj(pr, 'listar', { dir })).map((e) => antes.get(`${e.pasta}:${e.caminho}`) ?? e);
       } catch (e) {
         if (!dir) falha(e);
         return [];
@@ -176,7 +178,6 @@ export default function Arvore() {
   );
   const abreCom = (e: Entrada, como: Como) => {
     if (como === 'outro') return void tenta(abreNoSistema(`${lugar().pasta}/${e.caminho}`));
-    lembraComo(e.caminho, como);
     abre({ tipo: 'arquivo', nome: nomeVisivel(e.nome), caminho: e.caminho, como });
   };
   const itens = (e: Entrada): ItemMenu[] => {

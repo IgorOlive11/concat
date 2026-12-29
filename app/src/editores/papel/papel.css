@@ -3,7 +3,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 24px;
+  padding: 24px 24px 84px;
   overflow: auto;
   cursor: text;
 }

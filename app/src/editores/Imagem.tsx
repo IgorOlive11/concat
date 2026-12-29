@@ -8,7 +8,9 @@ import { Camadas } from './imagem/Camadas';
 import { Folha } from './imagem/Folha';
 import { FERRAMENTAS, FORMAS, passo, PROPORCOES, todas, type Caixa, type Estado, type Opcoes } from './imagem/nomes';
 import { Painel, type Filtrando } from './imagem/Painel';
+import { Gaveta } from './Gaveta';
 import { Numero } from './Lateral';
+import { Pilula, Seta, Zoom } from './Pilula';
 import { usaOficina } from './oficina';
 import { Regua } from './regua';
 import { focaTeclado } from './Teclado';
@@ -95,128 +97,17 @@ export default function Imagem(p: { caminho: string }) {
             { nome: 'PDF', faz: () => void o.exporta('pdf') },
             { nome: 'PSD', faz: () => void o.exporta('psd') },
           ]}
-        />
-        <div class="barra-ed sl-barra" role="toolbar" aria-label="Opções da ferramenta">
-          <strong class="im-qual">{FERRAMENTAS.find((x) => x[0] === f())![1]}</strong>
-          <Show when={pinta()}>
-            <Regua nome="Tamanho" de={1} ate={500} valor={op().tamanho} muda={(t) => muda({ tamanho: Math.max(1, Math.round(t)) })} />
-            <Show when={f() !== 'remover'}>
-              <Regua nome="Dureza" un="%" de={0} ate={100} valor={op().dureza} muda={(dureza) => muda({ dureza })} />
-              <Regua nome="Opacidade" un="%" de={1} ate={100} valor={op().opacidade} muda={(opacidade) => muda({ opacidade })} />
-            </Show>
-            <Show when={ativa()?.hasMask && (f() === 'pincel' || f() === 'borracha')}>
-              <button type="button" class="comum compacto" aria-pressed={mascara()} onClick={() => poeMascara((m) => !m)}>
-                Na máscara
-              </button>
-            </Show>
-            <Show when={f() === 'carimbo'}>
-              <span class="fraco">{op().origem ? 'Alt e clique troca a origem' : 'Alt e clique escolhe de onde copiar'}</span>
-            </Show>
-          </Show>
-          <Show when={f() === 'area'}>
-            <Escolha
-              nome="Forma"
-              valor={op().area}
-              opcoes={[
-                ['rect', 'Retângulo'],
-                ['ellipse', 'Elipse'],
-              ]}
-              muda={(area) => muda({ area })}
-            />
-          </Show>
-          <Show when={['area', 'laco', 'varinha'].includes(f())}>
-            <Escolha
-              nome="Modo"
-              valor={op().modo}
-              opcoes={[
-                ['replace', 'Nova'],
-                ['add', 'Somar'],
-                ['subtract', 'Tirar'],
-                ['intersect', 'Cruzar'],
-              ]}
-              muda={(modo) => muda({ modo })}
-            />
-            <Show when={f() !== 'varinha'}>
-              <Regua nome="Suavizar" de={0} ate={100} valor={op().suave} muda={(suave) => muda({ suave })} />
-            </Show>
-            <Botao compacto onClick={() => void o.manda('select.subject')}>
-              Assunto
-            </Botao>
-            <Show when={e().selecao}>
-              <Menu
-                nome="Área"
-                classe="comum compacto"
-                itens={[
-                  { nome: 'Inverter', faz: () => void o.manda('select.inverse') },
-                  { nome: 'Aumentar', faz: () => void o.manda('select.modify.expand', { radius: 4 }) },
-                  { nome: 'Diminuir', faz: () => void o.manda('select.modify.contract', { radius: 4 }) },
-                  { nome: 'Suavizar a borda', faz: () => void o.manda('select.modify.feather', { radius: 6 }) },
-                  { nome: 'Copiar para outra camada', icone: 'frente', faz: () => void o.manda('layer.new.layerViaCopy') },
-                  { nome: 'Preencher pelo que está em volta', faz: () => void o.manda('edit.fill', { contents: 'contentAware' }) },
-                  { nome: 'Preencher com a cor', icone: 'balde', faz: () => void o.manda('edit.fill', { contents: 'foreground' }) },
-                  { nome: 'Virar máscara da camada', faz: () => void o.manda('layer.layerMask.revealSelection') },
-                  { nome: 'Cortar a imagem na área', icone: 'enquadra', faz: () => void o.manda('image.crop') },
-                  { nome: 'Tirar a seleção', icone: 'fecha', faz: () => void o.manda('select.deselect') },
-                ]}
-              >
-                Área
-              </Menu>
-            </Show>
-          </Show>
-          <Show when={f() === 'balde'}>
-            <Escolha
-              nome="Tipo"
-              valor={op().degrade}
-              opcoes={[
-                ['', 'Cor'],
-                ['linear', 'Degradê'],
-                ['radial', 'Degradê redondo'],
-              ]}
-              muda={(degrade) => muda({ degrade })}
-            />
-          </Show>
-          <Show when={f() === 'varinha' || (f() === 'balde' && !op().degrade)}>
-            <Regua nome="Tolerância" de={0} ate={255} valor={op().tolerancia} muda={(tolerancia) => muda({ tolerancia })} />
-            <button type="button" class="comum compacto" aria-pressed={op().junto} onClick={() => muda({ junto: !op().junto })}>
-              Só o que encosta
-            </button>
-          </Show>
-          <Show when={f() === 'forma'}>
-            <Escolha nome="Forma" valor={op().forma} opcoes={FORMAS} muda={(forma) => muda({ forma })} />
-          </Show>
-          <Show when={f() === 'cortar' && corte()}>
-            {(c) => (
-              <>
-                <Escolha
-                  nome="Proporção"
-                  valor={String(op().proporcao)}
-                  opcoes={PROPORCOES.map(([n, t]) => [String(n), t] as const)}
-                  muda={(n) => naProporcao(+n)}
-                />
-                <span class="num fraco">
-                  {Math.round(c()[2])} x {Math.round(c()[3])}
-                </span>
-                <Botao compacto principal onClick={() => void corta()}>
-                  Cortar
-                </Botao>
-                <Botao compacto onClick={() => muda({ ferramenta: 'mover' })}>
-                  Cancelar
-                </Botao>
-              </>
-            )}
-          </Show>
-          <span class="folga" />
-          <Menu
-            nome="Imagem"
-            itens={[
-              { nome: 'Mudar o tamanho', icone: 'inteira', faz: () => poeTamanho(true) },
-              { nome: 'Girar para a direita', icone: 'gira', faz: () => void o.manda('image.imageRotation.90cw') },
-              { nome: 'Girar para a esquerda', faz: () => void o.manda('image.imageRotation.90ccw') },
-              { nome: 'Espelhar', icone: 'troca', faz: () => void o.manda('image.imageRotation.flipCanvasHorizontal') },
-              { nome: 'Cortar as sobras', faz: () => void o.manda('image.trim') },
-            ]}
-          />
-        </div>
+          mais={() => [
+            { nome: 'Imagem', titulo: true, faz: () => {} },
+            { nome: 'Mudar o tamanho', icone: 'inteira', faz: () => poeTamanho(true) },
+            { nome: 'Girar para a direita', icone: 'gira', faz: () => void o.manda('image.imageRotation.90cw') },
+            { nome: 'Girar para a esquerda', faz: () => void o.manda('image.imageRotation.90ccw') },
+            { nome: 'Espelhar', icone: 'troca', faz: () => void o.manda('image.imageRotation.flipCanvasHorizontal') },
+            { nome: 'Cortar as sobras', faz: () => void o.manda('image.trim') },
+          ]}
+        >
+          <BotaoIcone n="ajustes" nome="Ajustes e camadas" aria-pressed={painel()} onClick={() => poePainel(!painel())} />
+        </Cabeca>
         <div class="sl-area">
           <div class="im-ferramentas" role="radiogroup" aria-label="Ferramentas">
             <For each={FERRAMENTAS}>
@@ -272,25 +163,126 @@ export default function Imagem(p: { caminho: string }) {
                 { nome: 'Apagar a camada', icone: 'lixo', quente: true, faz: () => void o.manda('layer.delete'), desligado: !ativa() },
               ]}
             />
-            <footer class="sl-pe">
-              <button type="button" class="num" title="Mudar o tamanho" onClick={() => poeTamanho(true)}>
-                {e().w} x {e().h}
-              </button>
-              <Show when={e().selecao}>
-                {(s) => (
-                  <span class="num fraco">
-                    área {s().caixa[2]} x {s().caixa[3]}
-                  </span>
+            <Pilula nome="Opções da ferramenta" caminho={p.caminho} curta={f() !== 'mover'}>
+              <Show when={pinta()}>
+                <Regua nome="Tamanho" de={1} ate={500} valor={op().tamanho} muda={(t) => muda({ tamanho: Math.max(1, Math.round(t)) })} />
+                <Show when={f() !== 'remover'}>
+                  <Gaveta nome="Dureza e opacidade" classe="pil" icone={<Icone n="ajustes" t={17} />}>
+                    {() => (
+                      <div class="pil-letra">
+                        <Regua nome="Dureza" un="%" de={0} ate={100} valor={op().dureza} muda={(dureza) => muda({ dureza })} />
+                        <Regua nome="Opacidade" un="%" de={1} ate={100} valor={op().opacidade} muda={(opacidade) => muda({ opacidade })} />
+                      </div>
+                    )}
+                  </Gaveta>
+                </Show>
+                <Show when={ativa()?.hasMask && (f() === 'pincel' || f() === 'borracha')}>
+                  <button type="button" class="pil" aria-pressed={mascara()} onClick={() => poeMascara((m) => !m)}>
+                    Na máscara
+                  </button>
+                </Show>
+                <Show when={f() === 'carimbo'}>
+                  <span class="fraco">{op().origem ? 'Alt e clique troca a origem' : 'Alt e clique escolhe de onde copiar'}</span>
+                </Show>
+              </Show>
+              <Show when={f() === 'area'}>
+                <Escolha
+                  nome="Forma"
+                  valor={op().area}
+                  opcoes={[
+                    ['rect', 'Retângulo'],
+                    ['ellipse', 'Elipse'],
+                  ]}
+                  muda={(area) => muda({ area })}
+                />
+              </Show>
+              <Show when={['area', 'laco', 'varinha'].includes(f())}>
+                <Escolha
+                  nome="Modo"
+                  valor={op().modo}
+                  opcoes={[
+                    ['replace', 'Nova'],
+                    ['add', 'Somar'],
+                    ['subtract', 'Tirar'],
+                    ['intersect', 'Cruzar'],
+                  ]}
+                  muda={(modo) => muda({ modo })}
+                />
+                <Show when={f() !== 'varinha'}>
+                  <Regua nome="Suavizar" de={0} ate={100} valor={op().suave} muda={(suave) => muda({ suave })} />
+                </Show>
+                <button type="button" class="pil" title="Escolher o assunto da foto" onClick={() => void o.manda('select.subject')}>
+                  Assunto
+                </button>
+                <Show when={e().selecao}>
+                  <Menu
+                    nome="Área"
+                    classe="pil"
+                    itens={[
+                      { nome: 'Inverter', faz: () => void o.manda('select.inverse') },
+                      { nome: 'Aumentar', faz: () => void o.manda('select.modify.expand', { radius: 4 }) },
+                      { nome: 'Diminuir', faz: () => void o.manda('select.modify.contract', { radius: 4 }) },
+                      { nome: 'Suavizar a borda', faz: () => void o.manda('select.modify.feather', { radius: 6 }) },
+                      { nome: 'Copiar para outra camada', icone: 'frente', faz: () => void o.manda('layer.new.layerViaCopy') },
+                      { nome: 'Preencher pelo que está em volta', faz: () => void o.manda('edit.fill', { contents: 'contentAware' }) },
+                      { nome: 'Preencher com a cor', icone: 'balde', faz: () => void o.manda('edit.fill', { contents: 'foreground' }) },
+                      { nome: 'Virar máscara da camada', faz: () => void o.manda('layer.layerMask.revealSelection') },
+                      { nome: 'Cortar a imagem na área', icone: 'enquadra', faz: () => void o.manda('image.crop') },
+                      { nome: 'Tirar a seleção', icone: 'fecha', faz: () => void o.manda('select.deselect') },
+                    ]}
+                  >
+                    Área
+                    <Seta />
+                  </Menu>
+                </Show>
+              </Show>
+              <Show when={f() === 'balde'}>
+                <Escolha
+                  nome="Tipo"
+                  valor={op().degrade}
+                  opcoes={[
+                    ['', 'Cor'],
+                    ['linear', 'Degradê'],
+                    ['radial', 'Degradê redondo'],
+                  ]}
+                  muda={(degrade) => muda({ degrade })}
+                />
+              </Show>
+              <Show when={f() === 'varinha' || (f() === 'balde' && !op().degrade)}>
+                <Regua nome="Tolerância" de={0} ate={255} valor={op().tolerancia} muda={(tolerancia) => muda({ tolerancia })} />
+                <button type="button" class="pil" aria-pressed={op().junto} onClick={() => muda({ junto: !op().junto })}>
+                  Só o que encosta
+                </button>
+              </Show>
+              <Show when={f() === 'forma'}>
+                <Escolha nome="Forma" valor={op().forma} opcoes={FORMAS} muda={(forma) => muda({ forma })} />
+              </Show>
+              <Show when={f() === 'cortar' && corte()}>
+                {(c) => (
+                  <>
+                    <Escolha
+                      nome="Proporção"
+                      valor={String(op().proporcao)}
+                      opcoes={PROPORCOES.map(([n, t]) => [String(n), t] as const)}
+                      muda={(n) => naProporcao(+n)}
+                    />
+                    <span class="num fraco">
+                      {Math.round(c()[2])} x {Math.round(c()[3])}
+                    </span>
+                    <Botao compacto principal onClick={() => void corta()}>
+                      Cortar
+                    </Botao>
+                    <BotaoIcone n="fecha" nome="Cancelar" onClick={() => muda({ ferramenta: 'mover' })} />
+                  </>
                 )}
               </Show>
-              <span class="folga" />
-              <BotaoIcone n="menos" nome="Afastar" onClick={() => poeZoom(Math.max(0.02, escala() / 1.25))} />
-              <button type="button" class="num" title="Caber na tela" onClick={() => poeZoom(null)}>
-                {Math.round(escala() * 100)}%
+            </Pilula>
+            <Show when={!menorQue(860)}>
+              <button type="button" class="canto num" title="Mudar o tamanho" onClick={() => poeTamanho(true)}>
+                {e().w} x {e().h}
               </button>
-              <BotaoIcone n="mais" nome="Aproximar" onClick={() => poeZoom(Math.min(32, escala() * 1.25))} />
-              <BotaoIcone n="ajustes" nome="Ajustes" aria-pressed={painel()} onClick={() => poePainel(!painel())} />
-            </footer>
+              <Zoom escala={escala()} fixo={zoom()} poe={poeZoom} cheio={1} caber="Caber na tela" />
+            </Show>
           </div>
           <Show when={painel()}>
             <aside class="sl-painel im-lado" aria-label="Ajustes">

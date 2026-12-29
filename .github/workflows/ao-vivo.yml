@@ -1,0 +1,49 @@
+# O programa do Concat ao vivo (ferramentas/ao-vivo.mjs): so o nucleo, com a tela vindo da pasta da pessoa. Nao e release.
+name: ao-vivo
+on:
+  push:
+    branches: ["feat/**", "fix/**"]
+    paths: ["app/src-tauri/**", "nucleo/**", ".github/workflows/ao-vivo.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: ao-vivo-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      AWS_LC_SYS_PREBUILT_NASM: 1
+      CARGO_PROFILE_DEV_DEBUG: 0
+      CARGO_PROFILE_DEV_OPT_LEVEL: 1
+      # Nome e identidade proprios: convive com o instalado sem dividir janela nem dados, e nao se atualiza por cima dele.
+      TAURI_CONFIG: '{"productName":"Concat ao vivo","identifier":"br.app.concat.aovivo","app":{"security":{"devCsp":null}}}'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: guardado
+        with:
+          path: &compilado |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            app/src-tauri/target/debug/build
+            app/src-tauri/target/debug/deps
+            app/src-tauri/target/debug/.fingerprint
+          key: ao-vivo-${{ hashFiles('app/src-tauri/Cargo.lock') }}
+          restore-keys: ao-vivo-
+      - run: mkdir app/dist -Force
+      # Prova no Windows de verdade que o vigia nao se acorda sozinho (bugs/README.md, 027).
+      - run: cargo test --locked -p concat vigia
+        working-directory: app/src-tauri
+      - run: cargo build --locked -p concat
+        working-directory: app/src-tauri
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.guardado.outputs.cache-hit != 'true'
+        with:
+          path: *compilado
+          key: ao-vivo-${{ hashFiles('app/src-tauri/Cargo.lock') }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: concat-ao-vivo, path: app/src-tauri/target/debug/concat.exe, retention-days: 7, if-no-files-found: error }

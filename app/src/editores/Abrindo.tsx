@@ -32,9 +32,13 @@ export function Abrindo(p: { caminho: string; erro?: string; deNovo: () => void 
         <div class="acoes">
           <Botao onClick={p.deNovo}>Tentar de novo</Botao>
           <Show when={!sumiu() && !lugar().maquina}>
-            <Botao onClick={() => void tenta(abreNoSistema(`${lugar().pasta}/${p.caminho}`))}>Abrir em outro programa</Botao>
+            <button type="button" class="leve" onClick={() => void tenta(abreNoSistema(`${lugar().pasta}/${p.caminho}`))}>
+              Abrir em outro programa
+            </button>
           </Show>
-          <Botao onClick={fecha}>Fechar</Botao>
+          <button type="button" class="leve" onClick={fecha}>
+            Fechar
+          </button>
         </div>
       </Show>
     </div>

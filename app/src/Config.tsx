@@ -28,7 +28,7 @@ const ASSUNTOS: [Tela, string, NomeIcone, string][] = [
   ['atalhos', 'Atalhos', 'codigo', 'teclado tecla comando'],
   ['trazer', 'Trazer do Orca', 'baixa', 'importar projeto conversa orca'],
 ];
-export const ehConfig = (t: Tela) => t !== 'projeto';
+export const ehConfig = (t: Tela) => t !== 'projeto' && t !== 'novo';
 
 export default function Config() {
   const [busca, poeBusca] = createSignal('');
@@ -331,7 +331,7 @@ function Maquina(p: { m: string }) {
     return 'Pronta';
   };
   return (
-    <div class="painel linhas maquina-c">
+    <div class="maquina-c">
       <div class="linha">
         <button type="button" class="maquina-nome" aria-expanded={aberta()} onClick={() => abre(!aberta())}>
           <Icone n={aberta() ? 'baixo' : 'lado'} t={15} />

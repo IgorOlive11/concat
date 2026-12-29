@@ -1,6 +1,6 @@
 // Documento do Word: folhas de verdade, com a mesma quebra de pagina que sai na impressora.
 import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
-import { Botao, BotaoIcone, Escolha, Icone, Interruptor, Menu, pergunta, type ItemMenu, palavras } from '../partes';
+import { Botao, BotaoIcone, Escolha, Icone, Interruptor, Menu, pergunta, type ItemMenu } from '../partes';
 import { Abrindo } from './Abrindo';
 import { usaLargura } from './medida';
 import { Cabeca } from './Cabeca';
@@ -9,6 +9,7 @@ import { Cor, Grupo, Numero } from './Lateral';
 import { usaOficina } from './oficina';
 import { Folhas } from './papel/Folhas';
 import { FOLHAS, MARGENS, nomeEstilo, REALCES, type Estado } from './papel/nomes';
+import { Acha, aoBuscar, Pilula, Seta, Zoom } from './Pilula';
 import { TamanhoTabela } from './TamanhoTabela';
 import { focaTeclado } from './Teclado';
 import './slides/slides.css';
@@ -26,9 +27,9 @@ export default function Papel(p: { caminho: string }) {
   const [fontes] = createResource(() => o.pergunta<string[]>('fontes'));
   const { mede, menorQue } = usaLargura(),
     estreito = createMemo(() => menorQue(900));
-  // Numa janela estreita os ajustes comecam fechados, mas a um clique.
+  // A folha vem primeiro: os ajustes so abrem quando a pessoa pede.
   const [quer, poePainel] = createSignal<boolean | null>(null),
-    painel = () => quer() ?? !menorQue(900);
+    painel = () => !!quer();
   const muda = (comando: string, params: Record<string, unknown> = {}) => void o.manda(comando, params).then(focaTeclado);
   const f = () => e().formato;
   const hex = (c: string | null) => (c && c !== 'auto' ? `#${c}` : undefined);
@@ -41,16 +42,8 @@ export default function Papel(p: { caminho: string }) {
     const url = await pergunta({ titulo: 'Link', campo: 'Endereço', valor: 'https://', sim: 'Pôr' });
     if (url && url !== 'https://') muda('insert.link', { url });
   };
-  const acha = async () => {
-    const text = await pergunta({ titulo: 'Localizar', campo: 'Texto', sim: 'Localizar' });
-    if (text) muda('edit.findNext', { text });
-  };
-  const troca = async () => {
-    const text = await pergunta({ titulo: 'Substituir em todo o documento', campo: 'Trocar isto', sim: 'Continuar' });
-    if (!text) return;
-    const por = await pergunta({ titulo: `Trocar “${text}”`, campo: 'Por isto', sim: 'Substituir' });
-    if (por !== null) muda('edit.replaceAll', { text, with: por });
-  };
+  const [busca, poeBusca] = createSignal<string | null>(null);
+  const anda = (d: 1 | -1) => busca() && void o.manda(d > 0 ? 'edit.findNext' : 'edit.findPrevious', { text: busca() });
   const alinha = () => String(e().paragrafo?.alinha ?? 'left').toLowerCase();
   const objeto = () => e().objeto;
   const menu = (): ItemMenu[] => [
@@ -83,6 +76,7 @@ export default function Papel(p: { caminho: string }) {
     const [a, b] = [Math.min(s.w, s.h), Math.max(s.w, s.h)];
     return FOLHAS.find((x) => Math.abs(x[2] - a) < 2 && Math.abs(x[3] - b) < 2)?.[0] ?? 'outro';
   };
+  aoBuscar(() => poeBusca(busca() ?? ''));
   return (
     <Show when={o.e()} fallback={<Abrindo caminho={p.caminho} erro={o.falhou()} deNovo={() => void o.abre()} />}>
       <section class="editor-v sl" classList={{ estreito: estreito() }} ref={mede}>
@@ -96,170 +90,21 @@ export default function Papel(p: { caminho: string }) {
             { nome: 'Markdown', faz: () => void o.exporta('md') },
             { nome: 'Só o texto', faz: () => void o.exporta('txt') },
           ]}
-        />
-        <div class="barra-ed sl-barra" classList={{ encolhe: menorQue(1180) }} role="toolbar" aria-label="Formato do texto">
-          <Escolha
-            nome="Estilo"
-            valor={f().style}
-            opcoes={[
-              ...e().estilos.map((x) => [x.id, nomeEstilo(x.nome)] as const),
-              ...(e().estilos.some((x) => x.id === f().style) ? [] : [[f().style, nomeEstilo(f().styleName)] as const]),
-            ]}
-            muda={(style) => muda('para.style', { style })}
-          />
-          <input
-            class="campo sl-fonte"
-            list="pp-fontes"
-            aria-label="Letra"
-            value={f().font ?? ''}
-            onChange={(ev) => ev.currentTarget.value.trim() && muda('format.font', { name: ev.currentTarget.value.trim() })}
-          />
-          <datalist id="pp-fontes">
-            <For each={fontes()}>{(n) => <option value={n} />}</For>
-          </datalist>
-          <input
-            class="campo sl-tam num"
-            list="pp-tamanhos"
-            aria-label="Tamanho da letra"
-            value={f().size ?? ''}
-            onChange={(ev) => {
-              const n = +ev.currentTarget.value.replace(',', '.');
-              if (n > 0) muda('format.size', { size: Math.min(n, 1638) });
-            }}
-          />
-          <datalist id="pp-tamanhos">
-            <For each={TAMANHOS}>{(n) => <option value={n} />}</For>
-          </datalist>
-          <button
-            type="button"
-            class="icone-btn sl-n"
-            aria-label="Negrito"
-            title="Negrito (Ctrl+B)"
-            aria-pressed={f().bold}
-            onClick={() => muda('format.bold')}
-          >
-            N
-          </button>
-          <button
-            type="button"
-            class="icone-btn sl-i"
-            aria-label="Itálico"
-            title="Itálico (Ctrl+I)"
-            aria-pressed={f().italic}
-            onClick={() => muda('format.italic')}
-          >
-            I
-          </button>
-          <button
-            type="button"
-            class="icone-btn sl-s"
-            aria-label="Sublinhado"
-            title="Sublinhado (Ctrl+U)"
-            aria-pressed={f().underline}
-            onClick={() => muda('format.underline')}
-          >
-            S
-          </button>
-          <Gaveta
-            nome="Cor da letra"
-            classe="icone-btn"
-            icone={
-              <span class="sl-cor" style={{ 'border-color': hex(f().color) ?? 'currentColor' }}>
-                A
-              </span>
-            }
-          >
-            {() => (
-              <Cor
-                nome="Letra"
-                vazia
-                valor={hex(f().color)}
-                muda={(c) => o.desliza('letra', [{ comando: 'format.color', params: { color: c ? c.slice(1).toUpperCase() : 'auto' } }])}
-              />
-            )}
-          </Gaveta>
-          <Menu
-            nome="Realce"
-            n="balde"
-            itens={[
-              ...REALCES.map(([color, nome]) => ({ nome, faz: () => muda('format.highlight', { color }) })),
-              { nome: 'Sem realce', faz: () => muda('format.highlight', { color: 'none' }) },
-            ]}
-          />
-          <span class="sl-risco" />
-          <Menu
-            nome="Alinhamento"
-            n="alinha"
-            itens={(
-              [
-                ['left', 'À esquerda', 'Ctrl+L'],
-                ['center', 'No centro', 'Ctrl+E'],
-                ['right', 'À direita', 'Ctrl+R'],
-                ['justify', 'Justificado', 'Ctrl+J'],
-              ] as const
-            ).map(([value, nome, atalho]) => ({ nome, atalho, certo: alinha() === value, faz: () => muda('para.align', { value }) }))}
-          />
-          <BotaoIcone n="lista" nome="Marcadores" onClick={() => muda('para.bullets')} />
-          <BotaoIcone n="numeros" nome="Numeração" onClick={() => muda('para.numbering')} />
-          <Menu
-            nome="Espaço entre linhas"
-            n="entrelinha"
-            itens={[
-              ...[1, 1.15, 1.5, 2].map((value) => ({
-                nome: value.toLocaleString('pt-BR'),
-                faz: () => muda('para.lineSpacing', { value }),
-              })),
-              { nome: 'Entre parágrafos', titulo: true, faz: () => {} },
-              { nome: 'Sem espaço', faz: () => muda('para.spacing', { before: 0, after: 0 }) },
-              { nome: 'Depois, 8 pt', faz: () => muda('para.spacing', { after: 8 }) },
-              { nome: 'Antes, 12 pt', faz: () => muda('para.spacing', { before: 12 }) },
-            ]}
-          />
-          <span class="sl-risco" />
-          <button type="button" class="comum compacto" title="Imagem" aria-label="Imagem" onClick={() => void imagem()}>
-            <Icone n="imagem" t={16} />
-            Imagem
-          </button>
-          <Gaveta
-            nome="Tabela"
-            icone={
-              <>
-                <Icone n="tabela" t={16} />
-                Tabela
-              </>
-            }
-          >
-            {(fecha) => <TamanhoTabela escolhe={(rows, cols) => (fecha(), muda('insert.table', { rows, cols }))} />}
-          </Gaveta>
-          <Menu
-            nome="Mais para pôr"
-            classe="comum compacto"
-            itens={[
-              { nome: 'Link', icone: 'elo', faz: () => void link() },
-              { nome: 'Quebra de página', atalho: 'Ctrl+Enter', faz: () => muda('text.pageBreak') },
-              { nome: 'Sumário', icone: 'lista', faz: () => muda('references.toc', { title: 'Sumário' }) },
-              { nome: 'Nota de rodapé', faz: () => muda('references.footnote') },
-              { nome: 'Cabeçalho', faz: () => muda('insert.editHeader', { page: e().agora }) },
-              { nome: 'Rodapé', faz: () => muda('insert.editFooter', { page: e().agora }) },
-              { nome: 'Número da página', icone: 'numero', faz: () => muda('insert.pageNumber', { position: 'bottom', align: 'right' }) },
-              { nome: 'Caixa de texto', faz: () => muda('insert.textBox', { text: '' }) },
-              { nome: 'Linha horizontal', icone: 'linha', faz: () => muda('insert.horizontalLine') },
-              { nome: 'Data de hoje', faz: () => muda('insert.dateTime', { format: 'dd/MM/yyyy', language: 'pt-BR' }) },
-            ]}
-          >
-            <Icone n="mais" t={16} />
-            Inserir
-          </Menu>
-          <Menu
-            nome="Localizar e substituir"
-            n="busca"
-            itens={[
-              { nome: 'Localizar', faz: () => void acha() },
-              { nome: 'Próximo', atalho: 'F3', faz: () => muda('edit.findNext') },
-              { nome: 'Substituir tudo', faz: () => void troca() },
-            ]}
-          />
-        </div>
+          mais={() => [
+            { nome: 'Documento', titulo: true, faz: () => {} },
+            { nome: 'Buscar e trocar', icone: 'busca', atalho: 'Ctrl+F', faz: () => poeBusca('') },
+            e().titulos.length > 1 && { nome: 'Títulos ao lado', icone: 'lista', certo: indice(), faz: () => poeIndice(!indice()) },
+            { nome: 'Marcar alterações', icone: 'lapis', certo: e().alteracoes, faz: () => muda('review.trackChanges') },
+            ...(e().alteracoes
+              ? ([
+                  { nome: 'Aceitar todas', icone: 'certo', faz: () => muda('review.acceptAll') },
+                  { nome: 'Recusar todas', icone: 'fecha', faz: () => muda('review.rejectAll') },
+                ] satisfies ItemMenu[])
+              : []),
+          ]}
+        >
+          <BotaoIcone n="ajustes" nome="Folha e margens" aria-pressed={painel()} onClick={() => poePainel(!painel())} />
+        </Cabeca>
         <Show when={e().cabecalho}>
           <div class="pp-cabecalho" role="status">
             <span>Cabeçalho e rodapé</span>
@@ -287,35 +132,199 @@ export default function Papel(p: { caminho: string }) {
           </Show>
           <div class="sl-miolo">
             <Folhas o={o} zoom={zoom()} poeZoom={poeZoom} poeEscala={poeEscala} menu={menu} />
-            <footer class="sl-pe">
-              <span class="num">
+            <Pilula nome="Formato do texto" caminho={p.caminho} curta={menorQue(640)}>
+              <Menu
+                nome="Estilo"
+                classe="pil"
+                itens={e().estilos.map((x) => ({
+                  nome: nomeEstilo(x.nome),
+                  certo: x.id === f().style,
+                  faz: () => muda('para.style', { style: x.id }),
+                }))}
+              >
+                <span class="pil-estilo cheio">{nomeEstilo(e().estilos.find((x) => x.id === f().style)?.nome ?? f().styleName)}</span>
+                <Seta />
+              </Menu>
+              <Gaveta
+                nome="Letra"
+                classe="pil"
+                icone={
+                  <>
+                    <span class="sl-cor" style={{ 'border-color': hex(f().color) ?? 'currentColor' }}>
+                      A
+                    </span>
+                    <Seta />
+                  </>
+                }
+              >
+                {() => (
+                  <div class="pil-letra">
+                    <div class="par-letra">
+                      <input
+                        class="campo sl-fonte"
+                        list="pp-fontes"
+                        aria-label="Letra"
+                        value={f().font ?? ''}
+                        onChange={(ev) => ev.currentTarget.value.trim() && muda('format.font', { name: ev.currentTarget.value.trim() })}
+                      />
+                      <datalist id="pp-fontes">
+                        <For each={fontes()}>{(n) => <option value={n} />}</For>
+                      </datalist>
+                      <input
+                        class="campo sl-tam num"
+                        list="pp-tamanhos"
+                        aria-label="Tamanho da letra"
+                        value={f().size ?? ''}
+                        onChange={(ev) => {
+                          const n = +ev.currentTarget.value.replace(',', '.');
+                          if (n > 0) muda('format.size', { size: Math.min(n, 1638) });
+                        }}
+                      />
+                      <datalist id="pp-tamanhos">
+                        <For each={TAMANHOS}>{(n) => <option value={n} />}</For>
+                      </datalist>
+                    </div>
+                    <Cor
+                      nome="Letra"
+                      vazia
+                      valor={hex(f().color)}
+                      muda={(c) =>
+                        o.desliza('letra', [{ comando: 'format.color', params: { color: c ? c.slice(1).toUpperCase() : 'auto' } }])
+                      }
+                    />
+                    <span class="amostras" role="group" aria-label="Realce">
+                      <span class="fraco sub pil-dito">Realce</span>
+                      <For each={REALCES}>
+                        {([color, nome, tinta]) => (
+                          <button
+                            type="button"
+                            class="amostra"
+                            aria-label={`Realce ${nome}`}
+                            title={nome}
+                            style={{ background: tinta }}
+                            onClick={() => muda('format.highlight', { color })}
+                          />
+                        )}
+                      </For>
+                      <BotaoIcone n="fecha" nome="Sem realce" onClick={() => muda('format.highlight', { color: 'none' })} />
+                    </span>
+                  </div>
+                )}
+              </Gaveta>
+              <Show when={!menorQue(560)}>
+                <button
+                  type="button"
+                  class="icone-btn sl-n"
+                  aria-label="Negrito"
+                  title="Negrito (Ctrl+B)"
+                  aria-pressed={f().bold}
+                  onClick={() => muda('format.bold')}
+                >
+                  N
+                </button>
+                <button
+                  type="button"
+                  class="icone-btn sl-i"
+                  aria-label="Itálico"
+                  title="Itálico (Ctrl+I)"
+                  aria-pressed={f().italic}
+                  onClick={() => muda('format.italic')}
+                >
+                  I
+                </button>
+                <button
+                  type="button"
+                  class="icone-btn sl-s"
+                  aria-label="Sublinhado"
+                  title="Sublinhado (Ctrl+U)"
+                  aria-pressed={f().underline}
+                  onClick={() => muda('format.underline')}
+                >
+                  S
+                </button>
+              </Show>
+              <span class="pil-risco" />
+              <Menu
+                nome="Parágrafo"
+                classe="pil"
+                itens={[
+                  { nome: 'Marcadores', icone: 'lista', faz: () => muda('para.bullets') },
+                  { nome: 'Numeração', icone: 'numeros', faz: () => muda('para.numbering') },
+                  { nome: 'Alinhar', titulo: true, faz: () => {} },
+                  ...(
+                    [
+                      ['left', 'À esquerda', 'Ctrl+L', 'alinha'],
+                      ['center', 'No centro', 'Ctrl+E', 'alinhaMeio'],
+                      ['right', 'À direita', 'Ctrl+R', 'alinhaFim'],
+                      ['justify', 'Justificado', 'Ctrl+J', 'alinhaTudo'],
+                    ] as const
+                  ).map(([value, nome, atalho, icone]) => ({
+                    nome,
+                    atalho,
+                    icone,
+                    certo: alinha() === value,
+                    faz: () => muda('para.align', { value }),
+                  })),
+                  { nome: 'Entre linhas', titulo: true, faz: () => {} },
+                  ...[1, 1.15, 1.5, 2].map((value) => ({
+                    nome: value.toLocaleString('pt-BR'),
+                    faz: () => muda('para.lineSpacing', { value }),
+                  })),
+                  { nome: 'Entre parágrafos', titulo: true, faz: () => {} },
+                  { nome: 'Sem espaço', faz: () => muda('para.spacing', { before: 0, after: 0 }) },
+                  { nome: 'Depois, 8 pt', faz: () => muda('para.spacing', { after: 8 }) },
+                  { nome: 'Antes, 12 pt', faz: () => muda('para.spacing', { before: 12 }) },
+                ]}
+              >
+                <Icone n="lista" t={17} />
+                <Seta />
+              </Menu>
+              <Gaveta nome="Tabela" classe="pil" icone={<Icone n="tabela" t={17} />}>
+                {(fecha) => <TamanhoTabela escolhe={(rows, cols) => (fecha(), muda('insert.table', { rows, cols }))} />}
+              </Gaveta>
+              <Menu
+                nome="Inserir"
+                classe="pil"
+                itens={[
+                  { nome: 'Imagem', icone: 'imagem', faz: () => void imagem() },
+                  { nome: 'Link', icone: 'elo', faz: () => void link() },
+                  { nome: 'Quebra de página', atalho: 'Ctrl+Enter', faz: () => muda('text.pageBreak') },
+                  { nome: 'Sumário', icone: 'lista', faz: () => muda('references.toc', { title: 'Sumário' }) },
+                  { nome: 'Nota de rodapé', faz: () => muda('references.footnote') },
+                  { nome: 'Cabeçalho', faz: () => muda('insert.editHeader', { page: e().agora }) },
+                  { nome: 'Rodapé', faz: () => muda('insert.editFooter', { page: e().agora }) },
+                  {
+                    nome: 'Número da página',
+                    icone: 'numero',
+                    faz: () => muda('insert.pageNumber', { position: 'bottom', align: 'right' }),
+                  },
+                  { nome: 'Caixa de texto', faz: () => muda('insert.textBox', { text: '' }) },
+                  { nome: 'Linha horizontal', icone: 'linha', faz: () => muda('insert.horizontalLine') },
+                  { nome: 'Data de hoje', faz: () => muda('insert.dateTime', { format: 'dd/MM/yyyy', language: 'pt-BR' }) },
+                ]}
+              >
+                <Icone n="mais" t={17} />
+                <Seta />
+              </Menu>
+            </Pilula>
+            <Show when={busca() !== null}>
+              <Acha
+                texto={busca()!}
+                poe={poeBusca}
+                anda={anda}
+                volta
+                fecha={() => (poeBusca(null), focaTeclado())}
+                troca={(por) => muda('edit.replaceAll', { text: busca(), with: por })}
+              />
+            </Show>
+            <Show when={!menorQue(860)}>
+              <span class="canto num">
                 Página {e().agora + 1} de {e().paginas.length}
               </span>
-              <span class="num fraco">{palavras(e().palavras)}</span>
-              <Show when={e().titulos.length > 1 && !estreito()}>
-                <button type="button" aria-pressed={indice()} onClick={() => poeIndice(!indice())}>
-                  Títulos
-                </button>
-              </Show>
-              <button type="button" aria-pressed={e().alteracoes} onClick={() => muda('review.trackChanges')}>
-                Marcar alterações
-              </button>
-              <Show when={e().alteracoes}>
-                <button type="button" onClick={() => muda('review.acceptAll')}>
-                  Aceitar todas
-                </button>
-                <button type="button" onClick={() => muda('review.rejectAll')}>
-                  Recusar todas
-                </button>
-              </Show>
-              <span class="folga" />
-              <BotaoIcone n="menos" nome="Afastar" onClick={() => poeZoom(Math.max(0.2, escala() / 1.2))} />
-              <button type="button" class="num" title="Caber na largura" onClick={() => poeZoom(null)}>
-                {Math.round(escala() * 75)}%
-              </button>
-              <BotaoIcone n="mais" nome="Aproximar" onClick={() => poeZoom(Math.min(5, escala() * 1.2))} />
-              <BotaoIcone n="ajustes" nome="Ajustes" aria-pressed={painel()} onClick={() => poePainel(!painel())} />
-            </footer>
+            </Show>
+            <Show when={!menorQue(700)}>
+              <Zoom escala={escala()} fixo={zoom()} poe={poeZoom} cheio={4 / 3} caber="Caber na largura" />
+            </Show>
           </div>
           <Show when={painel() || objeto() || e().tabela}>
             <aside class="sl-painel" aria-label="Ajustes">

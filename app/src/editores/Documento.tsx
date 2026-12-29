@@ -12,10 +12,11 @@ import { createEffect, createSignal, on, onCleanup, Show } from 'solid-js';
 import { abre as abreAba, chaveSujo, marcaSujo } from '../abas';
 import { comandos } from '../comandos';
 import { aqui, falha, mexida, muda } from '../loja';
-import { Botao, BotaoIcone, Menu, pergunta, type NomeIcone, palavras } from '../partes';
+import { Botao, BotaoIcone, Menu, pergunta, Icone, palavras } from '../partes';
 import { abreFora, fazPdf, pj } from '../ponte';
 import { Abrindo } from './Abrindo';
 import { Barra } from './Barra';
+import { Seta } from './Pilula';
 import { deBase64, endereco, guardaMidia, paraBase64 } from './midia';
 import type { Foto, No } from './docx';
 import { escapaHtml, exporta, fontesCss, semFim } from './exporta';
@@ -302,9 +303,6 @@ export default function Documento(p: { caminho: string }) {
             : ta('blockquote')
               ? 'Citação'
               : 'Texto';
-  const Liga = (q: { n: NomeIcone; nome: string; on: boolean; faz: () => void }) => (
-    <BotaoIcone n={q.n} nome={q.nome} aria-pressed={q.on} onClick={q.faz} />
-  );
   const Letra = (q: { t: string; nome: string; on: boolean; faz: () => void; classe: string }) => (
     <button type="button" class={`icone-btn ${q.classe}`} aria-label={q.nome} title={q.nome} aria-pressed={q.on} onClick={q.faz}>
       {q.t}
@@ -344,11 +342,12 @@ export default function Documento(p: { caminho: string }) {
           { nome: 'Word', faz: () => void exporta(`${nome}.docx`, docx, p.caminho) },
           { nome: 'PDF', faz: () => void exporta(`${nome}.pdf`, pdf, p.caminho) },
         ]}
+        pilula={p.caminho}
       >
         <Show when={ed() && !soTexto()}>
           <Menu
             nome="Estilo"
-            classe="comum compacto estilo-ed"
+            classe="pil"
             itens={[
               { nome: 'Texto', faz: () => c().setParagraph().run() },
               ...([1, 2, 3] as const).map((level) => ({ nome: `Título ${level}`, faz: () => void c().setHeading({ level }).run() })),
@@ -356,16 +355,36 @@ export default function Documento(p: { caminho: string }) {
               { nome: 'Código', faz: () => c().toggleCodeBlock().run() },
             ]}
           >
-            {estilo()}
+            <span class="pil-estilo cheio">{estilo()}</span>
+            <Seta />
           </Menu>
           <Letra t="N" classe="l-forte" nome="Negrito (Ctrl+B)" on={ta('bold')} faz={() => c().toggleBold().run()} />
           <Letra t="I" classe="l-italico" nome="Itálico (Ctrl+I)" on={ta('italic')} faz={() => c().toggleItalic().run()} />
-          <Letra t="S" classe="l-riscado" nome="Riscado" on={ta('strike')} faz={() => c().toggleStrike().run()} />
-          <Liga n="codigo" nome="Código na linha" on={ta('code')} faz={() => c().toggleCode().run()} />
-          <Liga n="elo" nome="Link" on={ta('link')} faz={() => void (ta('link') ? c().unsetLink().run() : link())} />
-          <Liga n="lista" nome="Lista" on={ta('bulletList')} faz={() => c().toggleBulletList().run()} />
-          <Liga n="numeros" nome="Lista numerada" on={ta('orderedList')} faz={() => c().toggleOrderedList().run()} />
-          <Liga n="tarefa" nome="Lista de tarefas" on={ta('taskList')} faz={() => c().toggleTaskList().run()} />
+          <span class="pil-risco" />
+          <Menu
+            nome="Listas"
+            classe="pil"
+            itens={[
+              { nome: 'Lista', icone: 'lista', certo: ta('bulletList'), faz: () => c().toggleBulletList().run() },
+              { nome: 'Lista numerada', icone: 'numeros', certo: ta('orderedList'), faz: () => c().toggleOrderedList().run() },
+              { nome: 'Lista de tarefas', icone: 'tarefa', certo: ta('taskList'), faz: () => c().toggleTaskList().run() },
+            ]}
+          >
+            <Icone n="lista" t={17} />
+            <Seta />
+          </Menu>
+          <Menu
+            nome="Mais formato"
+            classe="pil"
+            itens={[
+              { nome: 'Link', icone: 'elo', certo: ta('link'), faz: () => void (ta('link') ? c().unsetLink().run() : link()) },
+              { nome: 'Riscado', certo: ta('strike'), faz: () => c().toggleStrike().run() },
+              { nome: 'Código na linha', icone: 'codigo', certo: ta('code'), faz: () => c().toggleCode().run() },
+            ]}
+          >
+            <Icone n="mais" t={17} />
+            <Seta />
+          </Menu>
           <Escolhe n="imagem" nome="Imagem" aceita="image/*" projeto={projeto} escolheu={(v) => v.forEach(imagem)} />
           <Show
             when={ta('table')}
@@ -406,9 +425,7 @@ export default function Documento(p: { caminho: string }) {
         </Show>
         <div class="folha-doc" classList={{ some: !!falhou() }} ref={(e) => void monta((folha = e))} />
       </div>
-      <footer class="rodape-ed">
-        <span class="num">{palavras((vez(), ed()?.state.doc.textContent.trim().split(/\s+/).filter(Boolean).length ?? 0))}</span>
-      </footer>
+      <span class="canto num">{palavras((vez(), ed()?.state.doc.textContent.trim().split(/\s+/).filter(Boolean).length ?? 0))}</span>
     </section>
   );
 }

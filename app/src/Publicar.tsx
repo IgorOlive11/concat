@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createResource, createSignal, For, on, Show } from 'solid-js';
 import { aqui, abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto } from './loja';
 import { noGithub, abreFora, pj, type Etapa } from './ponte';
-import { Botao, BotaoIcone, pergunta, quanto } from './partes';
+import { BotaoIcone, Icone, pergunta, quanto } from './partes';
 import { escolheGato } from './Falas';
 import { semRelato } from './Provas';
 
@@ -89,119 +89,110 @@ export default function Publicar() {
   };
   const muda = (i: number, o: Partial<Etapa>) => void guarda(etapas().map((e, j) => (j === i ? { ...e, ...o } : e)));
   const pronta = () => etapas().length > 0 && etapas().every((e) => est()[e.nome]?.como === 'passou');
+  const parou = () => etapas().find((e) => est()[e.nome]?.como === 'falhou');
+  const passou = (r: { status: string; conclusion: string }) =>
+    r.status !== 'completed' ? 'roda' : r.conclusion === 'success' ? 'passou' : r.conclusion === 'skipped' ? 'pulou' : 'falhou';
+  const DESENHO = { passou: 'certo', falhou: 'fecha', roda: 'recarrega', pulou: 'menos', falta: 'menos' } as const;
   return (
-    <section class="tela-ed">
-      <div class="cabecalho-tela">
-        <h1>{pronta() ? 'Publicado' : 'Publicação'}</h1>
-        <div class="acoes">
-          <Botao
-            onClick={() => {
-              if (!minhas()) void guarda(etapas());
-              poeEdita(!edita());
-            }}
-          >
-            {edita() ? 'Pronto' : 'Mudar etapas'}
-          </Botao>
-          <Botao principal disabled={rodando() || !etapas().length || edita()} onClick={() => void roda()}>
-            {rodando() ? 'Rodando' : 'Rodar etapas'}
-          </Botao>
-        </div>
-      </div>
-      <Show when={etapas().length || edita()} fallback={<p class="fraco">Diga as etapas para publicar este projeto.</p>}>
-        <ol class="etapas">
-          <For each={etapas()}>
-            {(e, i) => {
-              const x = () => est()[e.nome];
-              return (
-                <li data-como={x()?.como ?? 'falta'}>
-                  <Show
-                    when={!edita()}
-                    fallback={
-                      <div class="uma-linha">
-                        <input value={e.nome} onChange={(v) => muda(i(), { nome: v.currentTarget.value })} aria-label="Nome da etapa" />
-                        <input
-                          class="mono"
-                          value={e.comando}
-                          onChange={(v) => muda(i(), { comando: v.currentTarget.value })}
-                          aria-label="Comando"
-                          spellcheck={false}
-                        />
-                        <BotaoIcone n="lixo" nome="Tirar etapa" onClick={() => void guarda(etapas().filter((_, j) => j !== i()))} />
-                      </div>
-                    }
+    <section class="ferr">
+      <header class="ferr-cab">
+        <span class="cheio" classList={{ quente: !!parou() }} role="status">
+          {rodando() ? 'Rodando' : pronta() ? 'Publicado' : parou() ? `Parou em ${parou()!.nome}` : ''}
+        </span>
+        <span class="folga" />
+        <BotaoIcone
+          n={edita() ? 'certo' : 'lapis'}
+          nome={edita() ? 'Pronto' : 'Mudar etapas'}
+          onClick={() => {
+            if (!minhas()) void guarda(etapas());
+            poeEdita(!edita());
+          }}
+        />
+        <BotaoIcone
+          n="roda"
+          nome="Publicar: rodar as etapas"
+          disabled={rodando() || !etapas().length || edita()}
+          onClick={() => void roda()}
+        />
+      </header>
+      <Show when={etapas().length || edita()} fallback={<p class="ferr-nada">Nenhuma etapa ainda</p>}>
+        <For each={etapas()}>
+          {(e, i) => {
+            const x = () => est()[e.nome],
+              como = () => (x()?.como ?? 'falta') as keyof typeof DESENHO;
+            return (
+              <Show
+                when={!edita()}
+                fallback={
+                  <div class="ferr-lin ferr-edita">
+                    <input value={e.nome} onChange={(v) => muda(i(), { nome: v.currentTarget.value })} aria-label="Nome da etapa" />
+                    <input
+                      class="mono"
+                      value={e.comando}
+                      onChange={(v) => muda(i(), { comando: v.currentTarget.value })}
+                      aria-label="Comando"
+                      spellcheck={false}
+                    />
+                    <BotaoIcone n="lixo" nome="Tirar etapa" onClick={() => void guarda(etapas().filter((_, j) => j !== i()))} />
+                  </div>
+                }
+              >
+                <div class="ferr-lin" data-como={como()}>
+                  <button
+                    type="button"
+                    aria-expanded={x()?.saida ? aberta() === e.nome : undefined}
+                    onClick={() => abre(aberta() === e.nome ? '' : e.nome)}
                   >
-                    <button
-                      type="button"
-                      class="etapa-nome"
-                      aria-expanded={x()?.saida ? aberta() === e.nome : undefined}
-                      onClick={() => abre(aberta() === e.nome ? '' : e.nome)}
-                    >
-                      <strong>{e.nome}</strong>
-                      <code class="fraco cheio">{e.comando}</code>
-                      <span class="num" classList={{ quente: x()?.como === 'falhou', fraco: x()?.como !== 'falhou' }}>
-                        {x()?.como === 'roda'
-                          ? 'Rodando'
-                          : x()?.como === 'falhou'
-                            ? 'Falhou'
-                            : x()?.ms !== undefined
-                              ? `${(x()!.ms! / 1000).toFixed(1)} s`
-                              : 'Não rodou'}
-                      </span>
-                    </button>
-                    <Botao compacto disabled={rodando()} onClick={() => void roda(i(), true)}>
-                      Rodar
-                    </Botao>
-                  </Show>
-                  <Show when={!edita() && aberta() === e.nome && x()?.saida}>
-                    <div class="etapa-saida">
-                      <pre class="saida">{x()!.saida.slice(-20_000)}</pre>
-                      <Show when={x()!.como === 'falhou'}>
-                        <div class="acoes">
-                          <Botao compacto onClick={() => void conserta(e)}>
-                            Mandar para o agente
-                          </Botao>
-                        </div>
-                      </Show>
-                    </div>
-                  </Show>
-                </li>
-              );
-            }}
-          </For>
-        </ol>
+                    <Icone n={DESENHO[como()]} t={15} />
+                    <span class="cheio">{e.nome}</span>
+                    <code class="fraco cheio">{e.comando}</code>
+                  </button>
+                  <span class="ferr-faz">
+                    <Show when={x()?.como === 'falhou'}>
+                      <BotaoIcone n="gato" nome="Pedir ao agente para consertar" onClick={() => void conserta(e)} />
+                    </Show>
+                    <BotaoIcone n="roda" nome={`Rodar só ${e.nome}`} disabled={rodando()} onClick={() => void roda(i(), true)} />
+                  </span>
+                  <span class="num fraco sub">
+                    {x()?.como === 'roda' ? 'Rodando' : x()?.ms !== undefined ? `${(x()!.ms! / 1000).toFixed(1)} s` : ''}
+                  </span>
+                </div>
+                <Show when={aberta() === e.nome && x()?.saida}>
+                  <pre class="ferr-erro">{x()!.saida.slice(-20_000)}</pre>
+                </Show>
+              </Show>
+            );
+          }}
+        </For>
       </Show>
       <Show when={edita()}>
-        <Botao onClick={() => void guarda([...etapas(), { nome: 'Nova etapa', comando: '' }])}>Nova etapa</Botao>
-      </Show>
-      <Show when={github()}>
-        <div class="cabecalho-tela">
-          <h2>GitHub Actions</h2>
-          <BotaoIcone n="recarrega" nome="Ler de novo" onClick={() => conta((n) => n + 1)} />
+        <div class="ferr-lin">
+          <button type="button" onClick={() => void guarda([...etapas(), { nome: 'Nova etapa', comando: '' }])}>
+            <Icone n="mais" t={15} />
+            Nova etapa
+          </button>
         </div>
-        <div class="checagens">
-          <For each={exec.latest} fallback={<p class="fraco">{exec.loading ? 'Lendo' : 'Nenhuma execução.'}</p>}>
-            {(r) => (
-              <button type="button" class="checagem" onClick={() => void abreFora(r.url)}>
-                <span
-                  class="ponto"
-                  data-como={
-                    r.status !== 'completed'
-                      ? 'roda'
-                      : r.conclusion === 'success'
-                        ? 'passou'
-                        : r.conclusion === 'skipped'
-                          ? 'pulou'
-                          : 'falhou'
-                  }
-                />
+      </Show>
+      <Show when={github() && !edita()}>
+        <div class="ferr-lin ferr-grupo">
+          <button type="button" onClick={() => conta((n) => n + 1)} title="Ler de novo">
+            No GitHub
+          </button>
+        </div>
+        <For each={exec.latest} fallback={<div class="ferr-lin fraco">{exec.loading ? 'Lendo' : 'Nada rodou ainda'}</div>}>
+          {(r) => (
+            <div class="ferr-lin" data-como={passou(r)}>
+              <button type="button" title="Abrir no GitHub" onClick={() => void abreFora(r.url)}>
+                <Icone n={DESENHO[passou(r)]} t={15} />
                 <span class="cheio">{r.displayTitle}</span>
                 <span class="fraco sub cheio">
-                  {r.name}, {r.headBranch}, {quanto(+new Date(r.createdAt) / 1000)}
+                  {r.name}, {r.headBranch}
                 </span>
               </button>
-            )}
-          </For>
-        </div>
+              <span class="fraco sub">{quanto(+new Date(r.createdAt) / 1000)}</span>
+            </div>
+          )}
+        </For>
       </Show>
     </section>
   );

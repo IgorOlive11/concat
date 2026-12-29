@@ -30,5 +30,8 @@ Um bug entra aqui quando podia ter sido evitado. A última coluna é a que impor
 | 024 | Comparar agentes dava erro e apagava as conversas recém-criadas | A janela fechava antes de o pedido sair e levava os dados junto | O que vem da janela se guarda antes de fechá-la. Falta teste |
 | 025 | Clicar fora apagava o texto novo escrito no PDF | O campo era trocado sem avisar que terminou | Clicar fora só termina o que está sendo escrito |
 | 026 | Em janela pequena, botão cortado, espremido ou por cima de outro | As três colunas dividiam uma largura que não dava para as três | Com arquivo aberto e pouca largura, a lateral vira gaveta. `capturas.mjs` confere cada tela em 900 x 600 |
+| 027 | A árvore e o editor piscavam sem parar no Windows | Perguntar a situação ao Git cria uma trava em `.git`, o Windows avisa da pasta, e o aviso fazia perguntar de novo | `--no-optional-locks` e `conta` em `vigia.rs`, com teste do ciclo inteiro que roda no Windows |
+| 028 | A árvore apagava e refazia todas as linhas a cada arquivo gravado | A lista nova vinha com objetos novos, e a tela troca a linha quando o objeto troca | `Arvore.tsx` aproveita a linha de quem continua igual |
+| 029 | Um quadro vazio a cada troca de aba de código | O editor só pinta no quadro seguinte à troca do arquivo | `render(true)` logo depois da troca |
 
 Vieram de projetos anteriores e já nascem barrados por regra: conta refeita a cada leitura (11 s para abrir), imagem com sorteio na geração que nunca ficava guardada, imagem baixada duas vezes, componente desmontado a cada clique e arquivo de nome fixo com um ano de cache.

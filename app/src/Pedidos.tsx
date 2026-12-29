@@ -319,12 +319,18 @@ function Um(p: { n: number; mudou: () => void }) {
                   >
                     Comentar
                   </Botao>
-                  <Botao compacto disabled={indo()} onClick={() => void revisa('aprovar')}>
-                    Aprovar
-                  </Botao>
-                  <button type="button" class="leve" disabled={indo() || !texto().trim()} onClick={() => void revisa('pedir')}>
-                    Pedir mudanças
-                  </button>
+                  <Menu
+                    nome="Revisar"
+                    classe="leve"
+                    desligado={indo()}
+                    itens={[
+                      { nome: 'Aprovar', icone: 'certo', faz: () => void revisa('aprovar') },
+                      { nome: 'Pedir mudanças', icone: 'lapis', desligado: !texto().trim(), faz: () => void revisa('pedir') },
+                    ]}
+                  >
+                    Revisar
+                    <Icone n="baixo" t={13} />
+                  </Menu>
                 </div>
               </Show>
             </div>
@@ -592,20 +598,18 @@ export default function Pedidos() {
               muda={poeEstado}
             />
             <BotaoIcone n="recarrega" nome="Ler de novo" onClick={() => conta((n) => n + 1)} />
+            <Show
+              when={
+                g()?.branch &&
+                !g()?.solta &&
+                !(lista.latest ?? []).some((p) => p.headRefName === g()!.branch) &&
+                !['main', 'master'].includes(g()!.branch) &&
+                estado() === 'open'
+              }
+            >
+              <BotaoIcone n="mais" nome="Novo pull request" onClick={() => abreNovo(true)} />
+            </Show>
           </div>
-          <Show
-            when={
-              g()?.branch &&
-              !g()?.solta &&
-              !(lista.latest ?? []).some((p) => p.headRefName === g()!.branch) &&
-              !['main', 'master'].includes(g()!.branch) &&
-              estado() === 'open'
-            }
-          >
-            <Botao principal onClick={() => abreNovo(true)}>
-              Novo pull request
-            </Botao>
-          </Show>
           <For each={lista.latest} fallback={<p class="fraco">{lista.loading ? 'Lendo' : 'Nenhum pull request.'}</p>}>
             {(p) => (
               <button

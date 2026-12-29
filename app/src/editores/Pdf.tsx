@@ -2,7 +2,7 @@
 import { tinta } from './midia';
 import { createEffect, createMemo, createSignal, For, on, Show } from 'solid-js';
 import { falha } from '../loja';
-import { Botao, BotaoIcone, Icone, Menu, pergunta, type ItemMenu } from '../partes';
+import { Botao, Icone, Menu, pergunta, type ItemMenu } from '../partes';
 import { Abrindo } from './Abrindo';
 import { usaLargura } from './medida';
 import { Assinaturas } from './pdf/Assinatura';
@@ -11,12 +11,16 @@ import { usaOficina } from './oficina';
 import { Folhas } from './pdf/Folhas';
 import { MODOS, TIPO, type Estado, type Modo, type Titulo } from './pdf/nomes';
 import { Paginas } from './pdf/Paginas';
+import { Gaveta } from './Gaveta';
+import { Acha, aoBuscar, Pilula, Seta, Zoom } from './Pilula';
 import './slides/slides.css';
 import './papel/papel.css';
 import './pdf/pdf.css';
 
 const CORES = ['gold', 'lightgreen', 'skyblue', 'lightpink', 'crimson', 'black'].map(tinta);
 
+/** O que se usa toda hora fica a mostra; o resto mora no mais. */
+const DE_FORA: Modo[] = ['ler', 'editar', 'marca', 'nota', 'caneta', 'assinar'];
 export default function Pdf(p: { caminho: string }) {
   const o = usaOficina<Estado>(p.caminho, { desfaz: 'edit_undo', refaz: 'edit_redo' });
   const e = () => o.e()!;
@@ -29,12 +33,12 @@ export default function Pdf(p: { caminho: string }) {
     [sel, poeSel] = createSignal<{ page: number; index: number } | null>(null),
     [vai, irPara] = createSignal<number>(1, { equals: false }),
     [querLado, poeLateral] = createSignal<'' | 'paginas' | 'indice' | null>(null),
-    [busca, poeBusca] = createSignal(''),
+    [busca, poeBusca] = createSignal<string | null>(null),
     [achados, poeAchados] = createSignal<{ page: number; rects: [number, number, number, number][] }[]>([]),
     [qual, poeQual] = createSignal(0);
   const { mede, menorQue } = usaLargura(),
     estreito = createMemo(() => menorQue(860)),
-    lateral = () => querLado() ?? (estreito() ? '' : 'paginas');
+    lateral = () => querLado() ?? (estreito() || (o.e()?.paginas.length ?? 0) < 2 ? '' : 'paginas');
   const comentario = createMemo(() => e() && e().comentarios.find((c) => c.page === sel()?.page && c.index === sel()?.index));
   const alvo = () => (paginas().length ? paginas() : [vista()]);
   let relogio = 0;
@@ -112,6 +116,7 @@ export default function Pdf(p: { caminho: string }) {
       )}
     </For>
   );
+  aoBuscar(() => poeBusca(busca() ?? ''));
   return (
     <Show
       when={o.e()}
@@ -135,95 +140,32 @@ export default function Pdf(p: { caminho: string }) {
             { nome: 'Só o texto', faz: () => void o.exporta('txt') },
             { nome: 'Páginas em PNG', faz: () => void o.exporta('png', paginas().length ? { paginas: paginas() } : {}) },
           ]}
+          mais={() => [
+            { nome: 'PDF', titulo: true, faz: () => {} },
+            { nome: 'Buscar', icone: 'busca', atalho: 'Ctrl+F', faz: () => poeBusca('') },
+            {
+              nome: 'Miniaturas',
+              icone: 'imagem',
+              certo: lateral() === 'paginas',
+              faz: () => poeLateral(lateral() === 'paginas' ? '' : 'paginas'),
+            },
+            !!e().indice?.length && {
+              nome: 'Índice',
+              icone: 'lista',
+              certo: lateral() === 'indice',
+              faz: () => poeLateral(lateral() === 'indice' ? '' : 'indice'),
+            },
+            { nome: 'Marca d’água', icone: 'texto', faz: () => void marca() },
+            {
+              nome: 'Numerar as páginas',
+              icone: 'numero',
+              faz: () => void o.manda('doc_header_footer', { footer_center: '<<1 de n>>', font_size: 9 }),
+            },
+            { nome: 'Tirar número e marca', icone: 'fecha', faz: () => void o.manda('doc_remove_marks', {}) },
+            { nome: 'Fixar comentários na folha', icone: 'alfinete', faz: () => void o.manda('doc_flatten') },
+            { nome: e().senha ? 'Tirar a senha' : 'Pôr senha', icone: 'cadeado', faz: () => void senha() },
+          ]}
         />
-        <div class="barra-ed sl-barra" role="toolbar" aria-label="Ferramentas do PDF">
-          <div class="pd-modos" role="radiogroup" aria-label="Ferramenta">
-            <For each={MODOS}>
-              {([id, nome, icone]) => (
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={modo() === id}
-                  aria-label={nome}
-                  title={nome}
-                  disabled={id !== 'ler' && !e().edita}
-                  onClick={() => poeModo(id)}
-                >
-                  <Icone n={icone} t={17} />
-                  <Show when={modo() === id}>
-                    <span>{nome}</span>
-                  </Show>
-                </button>
-              )}
-            </For>
-          </div>
-          <Show when={['texto', 'marca', 'nota', 'caneta', 'retangulo', 'seta'].includes(modo())}>
-            <span class="amostras" role="radiogroup" aria-label="Cor">
-              <For each={CORES}>
-                {(c) => (
-                  <button
-                    type="button"
-                    class="amostra"
-                    role="radio"
-                    aria-checked={cor() === c}
-                    aria-pressed={cor() === c}
-                    aria-label={c}
-                    style={{ background: c }}
-                    onClick={() => poeCor(c)}
-                  />
-                )}
-              </For>
-            </span>
-          </Show>
-          <Show when={e().tarjas}>
-            <Botao
-              compacto
-              onClick={async () => {
-                const sim = await pergunta({
-                  titulo: 'Aplicar as tarjas',
-                  texto: 'O que está embaixo some do arquivo de vez depois de salvar.',
-                  sim: 'Aplicar',
-                  perigo: true,
-                });
-                if (sim !== null) await o.manda('redact_apply');
-              }}
-            >
-              Aplicar {e().tarjas} {e().tarjas === 1 ? 'tarja' : 'tarjas'}
-            </Botao>
-          </Show>
-          <span class="folga" />
-          <label class="busca-c pd-busca">
-            <Icone n="busca" t={15} />
-            <input
-              type="search"
-              aria-label="Buscar no PDF"
-              placeholder="Buscar"
-              value={busca()}
-              onInput={(ev) => procura(ev.currentTarget.value)}
-              onKeyDown={(ev) => ev.key === 'Enter' && (ev.preventDefault(), anda(ev.shiftKey ? -1 : 1))}
-            />
-            <Show when={busca()}>
-              <span class="num fraco">{achados().length ? `${qual() + 1}/${achados().length}` : '0'}</span>
-            </Show>
-          </label>
-          <Menu nome="Páginas" classe="comum compacto" itens={daPagina()} desligado={!e().edita}>
-            Páginas
-          </Menu>
-          <Menu
-            nome="Documento"
-            itens={[
-              { nome: 'Marca d’água', faz: () => void marca() },
-              {
-                nome: 'Numerar as páginas',
-                icone: 'numero',
-                faz: () => void o.manda('doc_header_footer', { footer_center: '<<1 of n>>'.replace(' of ', ' de '), font_size: 9 }),
-              },
-              { nome: 'Tirar número e marca', faz: () => void o.manda('doc_remove_marks', {}) },
-              { nome: 'Fixar comentários e campos na folha', faz: () => void o.manda('doc_flatten') },
-              { nome: e().senha ? 'Tirar a senha' : 'Pôr senha', icone: 'cadeado', faz: () => void senha() },
-            ]}
-          />
-        </div>
         <Show when={!e().edita}>
           <p class="sl-falta" role="status">
             Este PDF não deixa mudar o conteúdo
@@ -254,33 +196,92 @@ export default function Pdf(p: { caminho: string }) {
               achados={achados()}
               qual={qual()}
             />
-            <footer class="sl-pe">
-              <span class="num">
-                Página {vista()} de {e().paginas.length}
-              </span>
-              <button
-                type="button"
-                aria-pressed={lateral() === 'paginas'}
-                onClick={() => poeLateral(lateral() === 'paginas' ? '' : 'paginas')}
+            <Pilula nome="Ferramentas do PDF" caminho={p.caminho} curta={menorQue(620)}>
+              <For each={MODOS.filter(([id]) => DE_FORA.includes(id))}>
+                {([id, nome, icone]) => (
+                  <button
+                    type="button"
+                    class="pil"
+                    aria-pressed={modo() === id}
+                    aria-label={nome}
+                    title={nome}
+                    disabled={id !== 'ler' && !e().edita}
+                    onClick={() => poeModo(id)}
+                  >
+                    <Icone n={icone} t={17} />
+                  </button>
+                )}
+              </For>
+              <Menu
+                nome="Mais ferramentas"
+                classe="pil"
+                desligado={!e().edita}
+                itens={MODOS.filter(([id]) => !DE_FORA.includes(id)).map(([id, nome, icone]) => ({
+                  nome,
+                  icone,
+                  certo: modo() === id,
+                  faz: () => poeModo(id),
+                }))}
               >
-                Miniaturas
-              </button>
-              <Show when={e().indice?.length}>
+                <Icone n={DE_FORA.includes(modo()) ? 'mais' : MODOS.find(([id]) => id === modo())![2]} t={17} />
+                <Seta />
+              </Menu>
+              <Show when={['texto', 'marca', 'nota', 'caneta', 'retangulo', 'seta'].includes(modo())}>
+                <Gaveta nome="Cor" classe="pil" icone={<i class="pil-tinta" style={{ background: cor() }} />}>
+                  {(fecha) => (
+                    <span class="amostras" role="radiogroup" aria-label="Cor">
+                      <For each={CORES}>
+                        {(c) => (
+                          <button
+                            type="button"
+                            class="amostra"
+                            role="radio"
+                            aria-checked={cor() === c}
+                            aria-pressed={cor() === c}
+                            aria-label={c}
+                            style={{ background: c }}
+                            onClick={() => (poeCor(c), fecha())}
+                          />
+                        )}
+                      </For>
+                    </span>
+                  )}
+                </Gaveta>
+              </Show>
+              <Show when={e().tarjas}>
                 <button
                   type="button"
-                  aria-pressed={lateral() === 'indice'}
-                  onClick={() => poeLateral(lateral() === 'indice' ? '' : 'indice')}
+                  class="pil quente"
+                  onClick={async () => {
+                    const sim = await pergunta({
+                      titulo: 'Aplicar as tarjas',
+                      texto: 'O que está embaixo some do arquivo de vez depois de salvar.',
+                      sim: 'Aplicar',
+                      perigo: true,
+                    });
+                    if (sim !== null) await o.manda('redact_apply');
+                  }}
                 >
-                  Índice
+                  Aplicar {e().tarjas} {e().tarjas === 1 ? 'tarja' : 'tarjas'}
                 </button>
               </Show>
-              <span class="folga" />
-              <BotaoIcone n="menos" nome="Afastar" onClick={() => poeZoom(Math.max(0.2, escala() / 1.2))} />
-              <button type="button" class="num" title="Caber na largura" onClick={() => poeZoom(null)}>
-                {Math.round(escala() * 75)}%
-              </button>
-              <BotaoIcone n="mais" nome="Aproximar" onClick={() => poeZoom(Math.min(5, escala() * 1.2))} />
-            </footer>
+            </Pilula>
+            <Show when={busca() !== null}>
+              <Acha
+                texto={busca()!}
+                poe={procura}
+                anda={anda}
+                volta
+                conta={busca() ? (achados().length ? `${qual() + 1}/${achados().length}` : '0') : ''}
+                fecha={() => (procura(''), poeBusca(null))}
+              />
+            </Show>
+            <Show when={!menorQue(860)}>
+              <Menu nome="Páginas" classe="canto num" itens={daPagina()} desligado={!e().edita}>
+                Página {vista()} de {e().paginas.length}
+              </Menu>
+              <Zoom escala={escala()} fixo={zoom()} poe={poeZoom} cheio={4 / 3} caber="Caber na largura" />
+            </Show>
           </div>
           <Show when={e().comentarios.length && !estreito()}>
             <aside class="sl-painel" aria-label="Comentários">

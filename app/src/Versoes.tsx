@@ -455,14 +455,14 @@ export default function Versoes() {
                       ? `Salvar ${prontas().length} ${prontas().length === 1 ? 'arquivo' : 'arquivos'}`
                       : 'Salvar versão'}
                 </button>
-                <Show when={g()!.origem}>
-                  <Botao disabled={!!indo() || !msg().trim()} onClick={() => void salva('enviar')}>
-                    Salvar e enviar
-                  </Botao>
-                </Show>
                 <Menu
                   nome="Mais jeitos de salvar"
-                  itens={[{ nome: emenda() ? 'Versão nova' : 'Corrigir a última versão', faz: () => poeEmenda(!emenda()) }]}
+                  itens={[
+                    ...(g()!.origem
+                      ? [{ nome: 'Salvar e enviar', desligado: !!indo() || !msg().trim(), faz: () => void salva('enviar') }]
+                      : []),
+                    { nome: emenda() ? 'Versão nova' : 'Corrigir a última versão', faz: () => poeEmenda(!emenda()) },
+                  ]}
                 />
               </div>
             </form>

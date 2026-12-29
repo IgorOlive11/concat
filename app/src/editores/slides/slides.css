@@ -81,16 +81,16 @@
   display: flex;
 }
 .sl-novo > .comum {
-  min-height: 34px;
-  padding: 0 9px;
+  min-height: 32px;
+  padding: 0 8px;
+  border-color: transparent;
+  background: none;
+}
+.sl-novo > .comum:hover {
+  background: rgba(var(--ar), var(--as));
 }
 .sl-novo > .comum:first-child {
   flex: 1;
-  border-radius: 4px 0 0 4px;
-}
-.sl-novo > .comum:last-child {
-  border-left: 0;
-  border-radius: 0 4px 4px 0;
 }
 .sl-tiras ol {
   flex: 1;
@@ -184,6 +184,8 @@
   background: var(--so);
 }
 .sl-palco {
+  /* O lugar da pilula. */
+  margin-bottom: 64px;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -601,4 +603,8 @@
 }
 .sl.estreito .sl-painel {
   width: 240px;
+}
+
+.sl-miolo {
+  position: relative;
 }

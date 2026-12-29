@@ -73,11 +73,12 @@ import {
 import { UsoPopover } from './UsoPopover';
 import { comandos, poeTeclas, tecla, teclaDe } from './comandos';
 import Config, { ehConfig } from './Config';
-import Centro from './Centro';
+import { comoAbre, FERRAMENTA } from './abrir';
+import Centro, { reabreCom } from './Centro';
 import Conversa from './Conversa';
 import Lado from './Lado';
 import Lembretes from './Lembretes';
-import { abreInstrucoes, abrePasta, renomeiaProjeto, SemProjeto, tiraProjeto, trazConversas } from './Projeto';
+import { abreInstrucoes, abrePasta, NovoProjeto, renomeiaProjeto, tiraProjeto, trazConversas } from './Projeto';
 import { abreVps, VpsSeAberta } from './Vps';
 import { ComparaSeAberta } from './Comparar';
 import { LevarSeAberta } from './Levar';
@@ -113,6 +114,7 @@ function Abas(p: { lado?: () => void; ladoAberto: boolean; conversa?: () => void
         for (const x of abas().filter((y) => y.id !== a.id)) await fecha(x.id, x.caminho);
       },
     },
+    ...(a.tipo === 'arquivo' && a.caminho ? reabreCom(a) : []),
   ];
   return (
     <div class="abas" role="tablist" aria-label="Abertos" onWheel={rodaDeLado}>
@@ -140,6 +142,9 @@ function Abas(p: { lado?: () => void; ladoAberto: boolean; conversa?: () => void
                 if (e.button === 1) void fecha(a.id, a.caminho);
               }}
             >
+              <Show when={a.tipo === 'arquivo' && a.caminho}>
+                <Icone n={FERRAMENTA[comoAbre(a)][1]} t={15} />
+              </Show>
               <Show when={loja.estado.oficios.find((o) => o.id === a.quem)}>{(o) => <Gato gato={o().gato} lado={20} />}</Show>
               {a.nome}
               <Show when={a.caminho && abas().some((x) => x.id !== a.id && x.nome === a.nome && x.caminho !== a.caminho)}>
@@ -222,7 +227,7 @@ function App() {
       const t = (PRONTOS as Tema[]).find((x) => x.name === nomeTema);
       if (t) veste(t);
     }
-    if (['ajustes', 'contas', 'tema', 'gatos', 'rotinas', 'trazer', 'maquinas', 'atalhos', 'memoria', 'conectores'].includes(vista))
+    if (['ajustes', 'contas', 'tema', 'gatos', 'rotinas', 'trazer', 'maquinas', 'atalhos', 'memoria', 'conectores', 'novo'].includes(vista))
       muda('tela', vista as 'contas');
     else if (vista === 'quadro') abreProjeto(geral()!.id);
     else if (vista === 'conversa' && threads()[1]) await abreThread(threads()[1].id);
@@ -323,6 +328,7 @@ function App() {
     contas: () => abreTela('contas'),
     personalizar: () => abreTela('tema'),
     rotinas: () => abreTela('rotinas'),
+    novoProjeto: () => abreTela('novo'),
     trazer: () => abreTela('trazer'),
     memoria: () => abreTela('memoria'),
     configuracoes: () => abreTela('ajustes'),
@@ -394,11 +400,12 @@ function App() {
             </For>
           </nav>
           <Menu
-            nome="Abrir projeto"
+            nome="Projeto novo ou existente"
             n="mais"
             itens={[
-              { nome: 'Pasta deste computador', icone: 'pasta', faz: () => void abrePasta() },
-              { nome: 'Pasta na VPS', icone: 'nuvem', faz: abreVps },
+              { nome: 'Novo projeto', icone: 'mais', faz: () => abreTela('novo') },
+              { nome: 'Abrir pasta', icone: 'pasta', faz: () => void abrePasta() },
+              { nome: 'Abrir na VPS', icone: 'nuvem', faz: abreVps },
               { nome: 'Trazer do Orca', icone: 'baixa', faz: () => abreTela('trazer') },
             ]}
           />
@@ -456,7 +463,7 @@ function App() {
               <Suspense>
                 <Switch
                   fallback={
-                    <Show when={noProjeto()} fallback={<SemProjeto />}>
+                    <Show when={noProjeto()} fallback={<NovoProjeto />}>
                       <Show when={abas().length}>
                         <Abas
                           lado={noGeral() || (temLado() && !apertada()) ? undefined : () => comandos.arvore?.()}

@@ -706,7 +706,6 @@ export default function Planilha(p: { caminho: string }) {
           ]}
           mais={resto()}
         >
-          <BotaoIcone n="salva" nome="Salvar (Ctrl+S)" disabled={!estado()!.sujo} onClick={manda2} />
           <Letra t="N" nome="Negrito (Ctrl+B)" c="home.bold" on={e()?.n} estilo="negrito" />
           <Letra t="I" nome="Itálico (Ctrl+I)" c="home.italic" on={e()?.i} estilo="italico" />
           <Letra t="S" nome="Sublinhado (Ctrl+U)" c="home.underline" on={e()?.s} estilo="sublinhado" />

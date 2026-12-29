@@ -1,9 +1,10 @@
-import { createMemo, createSignal, For, Show } from 'solid-js';
-import { abreArquivo } from './abas';
-import { abreProjeto, abreTela, aqui, loja, muda, novaConversa, projeto, projetos, recarrega, tenta } from './loja';
+import { createMemo, createResource, createSignal, For, Show } from 'solid-js';
+import { abreArquivo, lembra, lembrado } from './abas';
+import { abreProjeto, abreTela, aqui, loja, muda, novaConversa, pedeFoco, projeto, projetos, recarrega, tenta } from './loja';
 import { AGENTES, INSTALAR_AGENTE, NOME_AGENTE, nucleo, pj, type Agente } from './ponte';
-import { Botao, Gato, IconeAgente, pergunta } from './partes';
+import { Botao, Gato, Icone, IconeAgente, pergunta } from './partes';
 import { escolheGato } from './Falas';
+import { nomeDaMaquina, useMaquinas } from './Levar';
 import { abreVps } from './Vps';
 
 export const abrePasta = async () => {
@@ -96,21 +97,119 @@ export function Novo(p: { fecha?: () => void }) {
   );
 }
 
-export function SemProjeto() {
+/** Projeto novo: a pessoa diz o nome, e a pasta e problema do app. E tambem a primeira tela de quem nao tem nenhum. */
+export function NovoProjeto() {
+  const [nome, poeNome] = createSignal(''),
+    [instrucoes, poeInstrucoes] = createSignal(''),
+    [arquivos, poeArquivos] = createSignal<string[]>([]),
+    [maquina, poeMaquina] = createSignal(''),
+    [dentro, poeDentro] = createSignal(lembrado('concat.projetos-em', '')),
+    [padrao] = createResource(() => nucleo.ondeNasce().catch(() => '')),
+    [indo, vai] = createSignal(false),
+    maquinas = useMaquinas();
+  const cria = async (e: Event) => {
+    e.preventDefault();
+    if (!nome().trim() || indo()) return;
+    vai(true);
+    const p = await tenta(
+      nucleo.novoProjeto({
+        nome: nome(),
+        instrucoes: instrucoes(),
+        arquivos: maquina() ? [] : arquivos(),
+        dentro: dentro() || null,
+        maquina: maquina() || null,
+      }),
+    );
+    vai(false);
+    if (!p) return;
+    await recarrega();
+    abreProjeto(p.id);
+    pedeFoco();
+  };
+  const junta = async () => {
+    const v = await tenta(nucleo.escolherArquivos());
+    if (v?.length) poeArquivos((x) => [...new Set([...x, ...v])]);
+  };
+  const outroLugar = async () => {
+    const p = await tenta(nucleo.escolherPasta());
+    if (typeof p !== 'string') return;
+    poeDentro(p);
+    lembra('concat.projetos-em', p);
+  };
   return (
-    <section class="projeto">
-      <div class="vazio">
-        <h1>Abra uma pasta para começar</h1>
+    <section class="projeto liso">
+      <form class="nasce" onSubmit={cria}>
+        <h1>Novo projeto</h1>
+        <label class="campo-n">
+          <span>Nome</span>
+          <input value={nome()} onInput={(e) => poeNome(e.currentTarget.value)} spellcheck={false} autocomplete="off" autofocus />
+        </label>
+        <label class="campo-n">
+          <span>Instruções para os agentes (opcional)</span>
+          <textarea rows="4" value={instrucoes()} onInput={(e) => poeInstrucoes(e.currentTarget.value)} />
+        </label>
+        <Show when={!maquina()}>
+          <div class="nasce-arquivos">
+            <For each={arquivos()}>
+              {(a) => (
+                <span class="anexo" title={a}>
+                  <span class="cheio">{a.split(/[\\/]/).at(-1)}</span>
+                  <button
+                    type="button"
+                    class="aba-x"
+                    aria-label={`Tirar ${a.split(/[\\/]/).at(-1)}`}
+                    onClick={() => poeArquivos((x) => x.filter((y) => y !== a))}
+                  >
+                    <Icone n="fecha" t={13} />
+                  </button>
+                </span>
+              )}
+            </For>
+            <button type="button" class="leve" onClick={() => void junta()}>
+              <Icone n="arquivo" t={15} />
+              Juntar arquivos
+            </button>
+          </div>
+        </Show>
+        <div class="nasce-onde">
+          <Show when={maquinas().length}>
+            <select class="config-escolha" aria-label="Onde fica" value={maquina()} onChange={(e) => poeMaquina(e.currentTarget.value)}>
+              <option value="">Neste computador</option>
+              <For each={maquinas()}>{(m) => <option value={m}>Em {nomeDaMaquina(m)}</option>}</For>
+            </select>
+          </Show>
+          <Show when={!maquina()} fallback={<span class="mono fraco cheio">~/Projetos</span>}>
+            <span class="mono fraco cheio" title={dentro() || padrao()}>
+              {dentro() || padrao()}
+            </span>
+            <button type="button" class="elo sub" onClick={() => void outroLugar()}>
+              Mudar
+            </button>
+          </Show>
+        </div>
         <div class="acoes">
-          <Botao principal onClick={() => void abrePasta()}>
-            Escolher pasta
-          </Botao>
-          <Botao onClick={abreVps}>Abrir na VPS</Botao>
+          <button type="submit" class="principal" disabled={!nome().trim() || indo()}>
+            {indo() ? 'Criando' : 'Criar projeto'}
+          </button>
+          <Show when={projetos().length}>
+            <button type="button" class="leve" onClick={() => abreTela('projeto')}>
+              Cancelar
+            </button>
+          </Show>
+        </div>
+        <div class="nasce-ja">
+          <span class="fraco">Já existe?</span>
+          <button type="button" class="elo" onClick={() => void abrePasta()}>
+            Abrir pasta
+          </button>
+          <button type="button" class="elo" onClick={abreVps}>
+            Abrir na VPS
+          </button>
           <button type="button" class="elo" onClick={() => abreTela('trazer')}>
             Trazer do Orca
           </button>
         </div>
-      </div>
+      </form>
     </section>
   );
 }

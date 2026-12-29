@@ -19,4 +19,19 @@ Nunca uma fileira de botões iguais só com contorno. A forma depende do que se 
 | Etapas em ordem | Linha de andamento, com a cor do estado | Fases da especificação |
 | Mais de 5 opções só em texto | Lista ou menu | Contas |
 
-Ações lado a lado: no máximo duas com contorno, e uma principal. A conferência `telas` reprova três botões de contorno em seguida e grupo com mais de cinco opções só em texto.
+Ações lado a lado: no máximo duas com contorno, e uma principal. A conferência `telas` reprova três botões de contorno em seguida e grupo com mais de cinco opções só em texto. No app, `capturas.mjs` reprova a fileira com ou sem ícone e a barra que quebra em duas linhas.
+
+## Barra de ferramentas
+
+1. **Ícone solto, sem moldura nem fundo.** O fundo aparece no que está ligado ou embaixo do mouse. Todo ícone tem nome.
+2. **Nunca passa de uma linha.** O que não cabe vai para o menu `⋯`.
+3. **Uma ação principal por tela,** e só quando a tela existe para ela. Exportar, desfazer e trocar de vista são ícones na linha do arquivo.
+4. **Arquivo aberto:** em cima, uma linha com o caminho e poucos ícones. Embaixo, a `Pilula` com o que mais se usa e o agente. Painel lateral começa fechado.
+5. **Arquivo abre no editor dele.** Outro jeito de abrir fica em "Reabrir com", no menu e na aba.
+6. **Busca aparece com Ctrl+F,** e some depois. Campo sempre à vista só em tela que é uma lista.
+7. **Lista é linha, não caixa.** Ações da linha aparecem no mouse e no foco. Use as peças `.ferr`.
+8. **A aba já diz o nome.** Tela dentro de aba não repete o título em letra grande.
+
+## Antes de desenhar uma tela nova
+
+Escolha o app que faz melhor aquilo (Photoshop, Excel, CapCut, VS Code, Docs) e olhe como ele resolve. Mostre a imagem para a pessoa antes de repetir o desenho em outras telas.

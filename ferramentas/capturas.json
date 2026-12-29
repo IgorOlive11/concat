@@ -1,5 +1,6 @@
 [
   {"nome": "Projeto", "vista": ""},
+  {"nome": "Novo projeto", "vista": "novo", "clica": ["Juntar arquivos"]},
   {"nome": "Código e terminal", "vista": "terminal", "espera": 3500},
   {"nome": "Mudança do agente", "vista": "conversa", "espera": 3500},
   {"nome": "Versões", "vista": "ver:versoes"},

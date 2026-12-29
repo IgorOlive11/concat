@@ -1,9 +1,9 @@
 // Editor de video. O acervo a esquerda, o visor no meio, os ajustes de quem esta escolhido a direita e o tempo embaixo.
-import { createEffect, createSignal, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createSignal, on, onCleanup, onMount, Show, useContext } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { vaga } from '../abrir';
+import { Vaga } from '../abrir';
 import { falha, muda } from '../loja';
-import { Botao, BotaoIcone, Escolha, Icone } from '../partes';
+import { Botao, BotaoIcone, Escolha } from '../partes';
 import { mostraNaPasta, ondeSalvar } from '../ponte';
 import { Abrindo } from './Abrindo';
 import { deBase64 } from './midia';
@@ -199,6 +199,7 @@ export default function Video(p: { caminho: string }) {
     onCleanup(() => o.disconnect());
   });
   createEffect(on(aba, () => estreito() && m.poeSel({ clipes: [], troca: null, fala: null }), { defer: true }));
+  const vaga = useContext(Vaga).onde;
   const algo = () => m.escolhidos().length > 0 || !!m.troca() || !!m.falaSel();
   onCleanup(() => muda('aviso', ''));
   return (
@@ -209,14 +210,11 @@ export default function Video(p: { caminho: string }) {
             <Portal mount={onde()}>
               <span class="abre-vaga">
                 <span class="fraco num" role="status">
-                  {m.ocupado() ? 'Trabalhando' : m.e()!.sujo ? 'Salvando' : m.podeDesfazer() ? 'Salvo' : ''}
+                  {m.ocupado() ? 'Trabalhando' : ''}
                 </span>
                 <BotaoIcone n="desfaz" nome="Desfazer (Ctrl+Z)" disabled={!m.podeDesfazer()} onClick={m.desfaz} />
                 <BotaoIcone n="refaz" nome="Refazer (Ctrl+Y)" disabled={!m.podeRefazer()} onClick={m.refaz} />
-                <Botao principal compacto disabled={!m.e()!.dura} onClick={() => poeExportando(true)}>
-                  <Icone n="baixa" t={16} />
-                  Exportar
-                </Botao>
+                <BotaoIcone n="baixa" nome="Exportar" disabled={!m.e()!.dura} onClick={() => poeExportando(true)} />
               </span>
             </Portal>
           )}

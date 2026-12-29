@@ -3,7 +3,7 @@ import { createStore } from 'solid-js/store';
 import { abreArquivo } from './abas';
 import { aqui, abreThread, conversaCom, diz, falha, gosto, loja, mudaGosto, projeto, tenta } from './loja';
 import { pede, pj, type Banco as B, type Resposta } from './ponte';
-import { Botao, Escolha, Icone, Menu, pergunta } from './partes';
+import { Botao, BotaoIcone, Escolha, Icone, Menu, pergunta } from './partes';
 import { escolheGato } from './Falas';
 import { monaco, OPCOES } from './codigo/monaco';
 import { comoCsv, Tabela } from './Tabela';
@@ -276,16 +276,14 @@ export default function Banco() {
                 <details>
                   <summary>
                     <span class="cheio">{n}</span>
-                    <button
-                      type="button"
-                      class="elo sub"
+                    <BotaoIcone
+                      n="tabela"
+                      nome="Ver dados"
                       onClick={(e) => {
                         e.preventDefault();
                         poe(`select * from ${n} limit 200`);
                       }}
-                    >
-                      Ver dados
-                    </button>
+                    />
                   </summary>
                   <For each={c}>
                     {([x, k]) => (
@@ -303,20 +301,17 @@ export default function Banco() {
         <div class="banco-meio">
           <div class="banco-sql" ref={monta} />
           <div class="barra-ed">
-            <Botao compacto principal disabled={indo()} onClick={() => void roda()}>
+            <Botao compacto disabled={indo()} onClick={() => void roda()}>
+              <Icone n="roda" t={16} />
               {indo() ? 'Rodando' : 'Executar'}
             </Botao>
             <Show when={!b()!.escreve}>
               <span class="fraco sub">Só leitura</span>
             </Show>
             <span class="folga" />
-            <Botao compacto onClick={() => void ajuda()}>
-              Pedir ao agente
-            </Botao>
+            <BotaoIcone n="gato" nome="Pedir ao agente" onClick={() => void ajuda()} />
             <Show when={r()}>
-              <Botao compacto onClick={() => void exporta()}>
-                Salvar em CSV
-              </Botao>
+              <BotaoIcone n="baixa" nome="Salvar em CSV" onClick={() => void exporta()} />
             </Show>
           </div>
           <Show

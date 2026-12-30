@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from 'solid-js';
 import { abreTela, contaAtiva, contaLimitada, loja, recarrega, rotuloCurtoConta, sincronizarContas, tenta } from './loja';
 import { AGENTES, NOME_AGENTE, nucleo, type Agente, type Conta, type Janela } from './ponte';
-import { Escolha, IconeAgente, Interruptor, tempoRestante } from './partes';
+import { IconeAgente, Interruptor, tempoRestante } from './partes';
 
 export function Janelas(p: { v: Janela[] }) {
   return (
@@ -70,9 +70,14 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
   const modelos = () => {
     const v = loja.sabe[foco()]?.modelos ?? [];
     const sem = v.filter((m) => m.id !== 'default');
-    return sem.length || foco() !== 'claude'
-      ? sem
-      : ['Opus', 'Sonnet', 'Haiku'].map((nome) => ({ id: nome.toLowerCase(), nome, sobre: '' }));
+    const lista =
+      sem.length || foco() !== 'claude' ? sem : ['Opus', 'Sonnet', 'Haiku'].map((nome) => ({ id: nome.toLowerCase(), nome, sobre: '' }));
+    return lista.length ? [{ id: '', nome: 'Padrão', sobre: v.find((m) => m.id === 'default')?.sobre ?? '' }, ...lista] : [];
+  };
+  const escolherModelo = async (modelo: string) => {
+    await tenta(nucleo.mudarThread(p.emConversa!.threadId, { modelo }));
+    await recarrega();
+    p.fecha();
   };
   const abrirGestao = () => {
     p.fecha();
@@ -206,12 +211,31 @@ export function UsoPopover(p: { fecha: () => void; emConversa?: { threadId: stri
         </div>
 
         <Show when={p.emConversa?.agenteAtual === foco() && modelos().length}>
-          <Escolha
-            nome="Modelo"
-            valor={conversa()?.modelo ?? ''}
-            opcoes={[['', 'O padrão do agente'], ...modelos().map((m) => [m.id, m.nome || m.id] as const)]}
-            muda={(m) => void tenta(nucleo.mudarThread(p.emConversa!.threadId, { modelo: m })).then(recarrega)}
-          />
+          <div class="uso-subcab">
+            <span>Modelo</span>
+          </div>
+          <div class="uso-contas uso-modelos" role="group" aria-label="Modelo">
+            <For each={modelos()}>
+              {(m) => {
+                const escolhido = () => (conversa()?.modelo ?? '') === m.id;
+                return (
+                  <button type="button" class="uso-conta-row" aria-pressed={escolhido()} onClick={() => void escolherModelo(m.id)}>
+                    <span class="uso-check" aria-hidden="true">
+                      {escolhido() ? '✓' : ''}
+                    </span>
+                    <span class="uso-conta-info">
+                      <span class="cheio">{m.nome || m.id}</span>
+                      <Show when={m.sobre}>
+                        <span class="fraco sub cheio" title={m.sobre}>
+                          {m.sobre}
+                        </span>
+                      </Show>
+                    </span>
+                  </button>
+                );
+              }}
+            </For>
+          </div>
         </Show>
         <Show when={ativaDoFoco()?.janelas?.length}>
           <div class="uso-cartao">

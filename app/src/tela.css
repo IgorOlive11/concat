@@ -703,6 +703,8 @@ select option {
 
 .uso-detalhe {
   width: 356px;
+  max-height: calc(100dvh - 170px);
+  overflow: auto;
 }
 
 .uso-topo {
@@ -780,6 +782,13 @@ select option {
   padding: 0 6px 6px;
   display: grid;
   gap: 2px;
+}
+.uso-modelos {
+  max-height: none;
+}
+.uso-modelos .uso-conta-row {
+  min-height: 40px;
+  grid-template-columns: 16px minmax(0, 1fr);
 }
 
 .uso-conta-row {

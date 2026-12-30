@@ -88,6 +88,8 @@ export const [loja, muda] = createStore({
   oficioNovo: '',
   /** A ultima conversa de cada projeto, para voltar nela. */
   ultimas: le<Record<string, string>>('concat.ultimas', {}),
+  /** O gato de cada agente proposto, pelo id da proposta: o cartao some e volta, o gato fica. */
+  propostos: le<Record<string, number>>('concat.propostos', {}),
 });
 
 export const tema = (): Tema => loja.estado.tema ?? (PRONTOS[0] as Tema);
@@ -252,6 +254,10 @@ export const abreProjeto = (id: string) => {
   muda({ projeto: id, thread: '', tela: 'projeto' });
   limpaErro();
   if (antes && loja.ultimas[id] !== '') void abreThread(antes.id);
+};
+export const mudaProposto = (id: string, gato: number) => {
+  muda('propostos', id, gato);
+  grava('concat.propostos', loja.propostos);
 };
 export const mudaModoNovo = (m: Modo) => {
   muda('modoNovo', m);

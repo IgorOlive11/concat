@@ -35,5 +35,6 @@ Um bug entra aqui quando podia ter sido evitado. A última coluna é a que impor
 | 029 | Um quadro vazio a cada troca de aba de código | O editor só pinta no quadro seguinte à troca do arquivo | `render(true)` logo depois da troca |
 | 030 | Botão direito abria o menu do navegador (Voltar, Atualizar, Salvar como) | Só algumas peças tinham menu próprio | `direito.tsx` vale para o app inteiro, e `capturas.mjs` clica em toda tela |
 | 031 | Soltar o botão direito num cartão também abria a tarefa | O motor do Linux avisa a soltura como clique comum | `direito.tsx` engole esse clique |
+| 032 | O gato do agente proposto mudava ao trocar de aba | O gato era escolhido de novo a cada vez que o cartão aparecia, e o empate depende de quem já está em uso | O gato fica guardado pelo id da proposta (`propostos` em `loja.ts`). Falta teste |
 
 Vieram de projetos anteriores e já nascem barrados por regra: conta refeita a cada leitura (11 s para abrir), imagem com sorteio na geração que nunca ficava guardada, imagem baixada duas vezes, componente desmontado a cada clique e arquivo de nome fixo com um ano de cache.

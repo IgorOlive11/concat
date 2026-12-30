@@ -4,7 +4,20 @@ import { createMemo, createSignal, For, Match, Show, Switch } from 'solid-js';
 import { GATOS, pontos } from '../../tema/nucleo.js';
 import { abre, abreArquivo, abreFerramenta, fechaAba } from './abas';
 import { comoAbre, FERRAMENTA, nomeVisivel } from './abrir';
-import { abreThread, falha, loja, lugar, oficios, recarrega, responde, respondePergunta, tenta, juntaNaMensagem, muda } from './loja';
+import {
+  abreThread,
+  falha,
+  loja,
+  lugar,
+  mudaProposto,
+  oficios,
+  recarrega,
+  responde,
+  respondePergunta,
+  tenta,
+  juntaNaMensagem,
+  muda,
+} from './loja';
 import { MudouDeLugar } from './Levar';
 import { Marcado } from './Marcado';
 import { nucleo, type Evento, type Linha, type Thread, pede } from './ponte';
@@ -84,11 +97,14 @@ const conta = (p: Evento) => {
 function Proposta(p: { l: Linha; thread: string }) {
   const x = () => p.l.proposta!,
     fim = createMemo(() => (loja.linhas[p.thread] ?? []).find((l) => l.de === 'propostaFim' && l.id === p.l.id));
-  const [gato, troca] = createSignal(escolheGato(`${x().nome} ${x().papel}`)),
+  const id = p.l.id!,
+    gato = () => loja.propostos[id] ?? 0,
     [indo, vai] = createSignal(false);
+  // Escolhe uma vez so: trocar de aba monta o cartao de novo, e a escolha depende de quem ja esta em uso.
+  if (loja.propostos[id] === undefined) mudaProposto(id, escolheGato(`${x().nome} ${x().papel}`));
   const decide = async (sim: boolean) => {
     vai(true);
-    const n = await tenta(nucleo.decidirProposta(p.thread, p.l.id!, sim, gato()));
+    const n = await tenta(nucleo.decidirProposta(p.thread, id, sim, gato()));
     vai(false);
     await recarrega();
     if (n) await abreThread(n);
@@ -101,7 +117,7 @@ function Proposta(p: { l: Linha; thread: string }) {
         aria-label="Trocar gato"
         title="Trocar gato"
         disabled={!!fim()}
-        onClick={() => troca((gato() + 1) % GATOS.length)}
+        onClick={() => mudaProposto(id, (gato() + 1) % GATOS.length)}
       >
         <Gato gato={gato()} lado={44} />
       </button>

@@ -16,7 +16,7 @@
 - **Pedido grande vira especificação.** É um jeito de o agente trabalhar, dentro da conversa. A pessoa escolhe entre aprovar cada fase ou receber tudo pronto.
 - **Existe um agente fora dos projetos.** No Geral, ele vê o quadro e todos os projetos.
 - **O gato é o estado do agente.** Trabalha, espera você, dorme sem limite, fala.
-- **Mandar enquanto o agente trabalha entra na fila.** Nada se perde e nada interrompe.
+- **Mandar enquanto o agente trabalha entra na fila.** Nada se perde e nada interrompe. Ctrl+Enter é a exceção: manda na hora.
 - **Comparar é lado a lado.** O mesmo pedido vai para dois a quatro agentes, cada um na sua cópia, e a pessoa fica com um.
 - **Senha de serviço nunca passa pelo Concat.** Conectar Notion ou GitHub usa o programa oficial do agente.
 - **O limite acaba, o trabalho continua.** A thread passa para a próxima conta da própria pessoa e avisa.

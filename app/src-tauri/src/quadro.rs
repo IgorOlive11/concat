@@ -1,7 +1,7 @@
 //! O quadro de tarefas e os lembretes. A frase escrita como se fala vira titulo, prazo e hora no nucleo.
 use crate::{App, R, avisos, id};
 use chrono::{Local, NaiveDate, NaiveTime, TimeZone};
-use concat_tarefas::{Hora, TipoColuna, frase, ordem};
+use concat_tarefas::{Hora, TipoColuna, etiqueta_limpa, frase, ordem};
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
@@ -48,6 +48,24 @@ pub struct Cartao {
     /// Quando ficou pronta, em segundos desde 1970.
     #[serde(default)]
     pub feito: Option<i64>,
+}
+/// Do jeito que o quadro escreve: "Loja Nova" vira `loja-nova`.
+fn etiqueta(s: &str) -> Option<String> {
+    etiqueta_limpa(&s.split_whitespace().collect::<Vec<_>>().join("-"))
+}
+impl Cartao {
+    /// Soma as etiquetas que faltam e deixa as outras como estao.
+    pub fn por_etiquetas(&mut self, v: &[String]) {
+        for e in v.iter().filter_map(|e| etiqueta(e)) {
+            if !self.etiquetas.contains(&e) {
+                self.etiquetas.push(e);
+            }
+        }
+    }
+    pub fn tirar_etiquetas(&mut self, v: &[String]) {
+        let fora: Vec<String> = v.iter().filter_map(|e| etiqueta(e)).collect();
+        self.etiquetas.retain(|e| etiqueta(e).is_none_or(|e| !fora.contains(&e)));
+    }
 }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Item {
@@ -348,5 +366,18 @@ mod testes {
         q.mover(&a, "f", None).unwrap();
         assert!(q.cartoes[0].feito.is_none(), "voltou a ser feita");
         assert!(q.mover(&a, "x", None).is_err());
+    }
+    #[test]
+    fn etiqueta_soma_e_sai_sem_mexer_nas_outras() {
+        let v = |x: &[&str]| x.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let mut q = Quadro::default();
+        q.anotar("pagar boleto #casa", None, None);
+        let c = &mut q.cartoes[0];
+        c.por_etiquetas(&v(&["#Casa", "Loja Nova", "loja-nova", "  "]));
+        assert_eq!(c.etiquetas, v(&["casa", "loja-nova"]));
+        c.tirar_etiquetas(&v(&["CASA", "nao-tem"]));
+        assert_eq!(c.etiquetas, v(&["loja-nova"]));
+        c.tirar_etiquetas(&[]);
+        assert_eq!(c.etiquetas, v(&["loja-nova"]));
     }
 }

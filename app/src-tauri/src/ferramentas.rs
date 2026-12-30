@@ -142,6 +142,7 @@ fn conversa(app: &AppHandle, s: TcpStream) -> std::io::Result<()> {
 fn lista() -> Value {
     let f = |n: &str, d: &str, p: Value, precisa: &[&str], le: bool| json!({ "name": n, "description": d, "inputSchema": { "type": "object", "properties": p, "required": precisa }, "annotations": { "readOnlyHint": le, "destructiveHint": false, "openWorldHint": false } });
     let t = |d: &str| json!({ "type": "string", "description": d });
+    let textos = |d: &str| json!({ "type": "array", "items": { "type": "string" }, "description": d });
     let n = |d: &str| json!({ "type": "integer", "description": d });
     let diz = t("Frase curta, em portugues, que aparece no balao ao lado do ponteiro. Ex.: Entrando com a conta de teste");
     json!([
@@ -358,8 +359,8 @@ fn lista() -> Value {
         ),
         f(
             "mudar_tarefa",
-            "Muda o texto, a nota, o prazo ou o projeto de uma tarefa. Mande so o que muda. Prazo vazio tira o prazo.",
-            json!({ "tarefa": t("id da tarefa"), "titulo": t("Texto novo"), "nota": t("Detalhes"), "prazo": t("AAAA-MM-DD"), "hora": t("HH:MM"), "projeto": t("Nome do projeto") }),
+            "Muda o texto, a nota, o prazo, o projeto ou as etiquetas de uma tarefa. Mande so o que muda. Prazo vazio tira o prazo. As etiquetas que voce nao citar ficam como estao.",
+            json!({ "tarefa": t("id da tarefa"), "titulo": t("Texto novo"), "nota": t("Detalhes"), "prazo": t("AAAA-MM-DD"), "hora": t("HH:MM"), "projeto": t("Nome do projeto"), "por_etiquetas": textos("Etiquetas para juntar"), "tirar_etiquetas": textos("Etiquetas para tirar") }),
             &["tarefa"],
             false
         ),
@@ -379,8 +380,8 @@ fn lista() -> Value {
         ),
         f(
             "anotar_tarefa",
-            "Cria tarefas no quadro. Aceita prazo como se fala: 'Revisar contrato sexta 15h'.",
-            json!({ "texto": t("Uma tarefa por linha") }),
+            "Cria tarefas no quadro, ja completas. Aceita prazo como se fala: 'Revisar contrato sexta 15h'. Etiquetas, projeto e nota valem para todas as linhas; se mudam de uma para outra, chame uma vez para cada.",
+            json!({ "texto": t("Uma tarefa por linha"), "etiquetas": textos("Sem #. Somam as que estiverem na frase"), "projeto": t("Nome do projeto. Vazio: este; no agente geral, nenhum"), "nota": t("Detalhes") }),
             &["texto"],
             false
         ),
@@ -472,6 +473,16 @@ fn projeto_de(s: &App, n: &str) -> R<String> {
         .find(|p| p.id == n || p.nome.to_lowercase() == n.to_lowercase())
         .map(|p| p.id.clone())
         .ok_or_else(|| format!("Nao achei o projeto {n}"))
+}
+
+/// Uma lista de textos que pode faltar. Outra coisa no lugar dela e erro, para o agente nao achar que valeu.
+fn textos_de(p: &Value, k: &str) -> R<Vec<String>> {
+    let erro = || format!("{k} precisa ser uma lista de textos");
+    match &p[k] {
+        Value::Null => Ok(vec![]),
+        Value::Array(v) => v.iter().map(|x| x.as_str().map(String::from).ok_or_else(erro)).collect(),
+        _ => Err(erro()),
+    }
 }
 
 /// O arquivo que o agente montou aparece na conversa, uma vez por pedido da pessoa, para abrir dali.
@@ -640,7 +651,13 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
         }
         "ver_tarefas" => serde_json::to_value(crate::quadro::quadro(app.state())).map_err(|e| e.to_string()),
         "anotar_tarefa" => {
-            let dono = (!geral).then(|| t.projeto.clone());
+            // Tudo se confere antes: um pedido errado nao cria nada.
+            let dono = match txt("projeto") {
+                n if n.is_empty() => (!geral).then(|| t.projeto.clone()),
+                n => Some(projeto_de(&s, &n)?),
+            };
+            let etiquetas = textos_de(p, "etiquetas")?;
+            let nota = txt("nota");
             crate::quadro::muda(app, |q| {
                 let v = q.anotar(&txt("texto"), None, None);
                 if v.is_empty() {
@@ -648,6 +665,8 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
                 }
                 for c in q.cartoes.iter_mut().filter(|c| v.iter().any(|x| x.id == c.id)) {
                     c.projeto.clone_from(&dono);
+                    c.nota.clone_from(&nota);
+                    c.por_etiquetas(&etiquetas);
                 }
                 Ok(json!(
                     v.iter().map(|c| json!({ "id": c.id, "titulo": c.titulo })).collect::<Vec<_>>()
@@ -667,6 +686,7 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
         }),
         "mudar_tarefa" => {
             let dono = p["projeto"].as_str().map(|n| projeto_de(&s, n)).transpose()?;
+            let (por, tirar) = (textos_de(p, "por_etiquetas")?, textos_de(p, "tirar_etiquetas")?);
             let mut c = s
                 .quadro
                 .lock()
@@ -697,6 +717,8 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
             if dono.is_some() {
                 c.projeto = dono;
             }
+            c.tirar_etiquetas(&tirar);
+            c.por_etiquetas(&por);
             crate::quadro::quadro_mudar(app.clone(), c).map(|()| json!("Mudada."))
         }
         "ver_projetos" => {
@@ -798,4 +820,16 @@ pub fn decidir_proposta(app: AppHandle, s: State<App>, thread: String, id: Strin
         dizer_a(&app, n, &x("pedido"), &[])?;
     }
     Ok(nova)
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+    #[test]
+    fn lista_de_textos_pode_faltar_mas_nao_pode_ser_outra_coisa() {
+        let p = json!({ "boa": ["casa", "loja"], "texto": "casa, loja", "mista": ["casa", 1] });
+        assert_eq!(textos_de(&p, "boa").unwrap(), ["casa", "loja"]);
+        assert!(textos_de(&p, "falta").unwrap().is_empty());
+        assert!(textos_de(&p, "texto").is_err() && textos_de(&p, "mista").is_err());
+    }
 }

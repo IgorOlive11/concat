@@ -8,6 +8,7 @@ import { ouve, pede } from '../ponte';
 import { teclaDesfaz } from './teclas';
 import { Abrindo } from './Abrindo';
 import { Barra } from './Barra';
+import { Calendario, formatoDeData } from './Calendario';
 import { cores, deBase64, paraBase64 } from './midia';
 import { exporta, semFim } from './exporta';
 import { Zoom } from './Pilula';
@@ -117,19 +118,30 @@ function Tinta(p: { n: NomeIcone; nome: string; valor: string | null; paleta: st
   );
 }
 /** Uma caixa solta por cima de tudo, que fecha com Esc ou clicando fora. */
-function Solta(p: { em: () => DOMRect; fecha: () => void; classe: string; children: import('solid-js').JSX.Element }) {
+function Solta(p: {
+  em: () => DOMRect;
+  fecha: () => void;
+  classe: string;
+  /** Quem escreve na celula continua com o teclado. */
+  semFoco?: boolean;
+  children: import('solid-js').JSX.Element;
+}) {
   let caixa!: HTMLDivElement;
   onMount(() => {
     caixa.showPopover();
     encosta(caixa, p.em());
-    caixa.querySelector<HTMLElement>('input, button')?.focus();
-    const fora = (e: PointerEvent) => {
+    // A celula ganha o foco logo depois, e a grade rola se ela estava cortada.
+    if (p.semFoco) queueMicrotask(() => encosta(caixa, p.em()));
+    else (caixa.querySelector<HTMLElement>('[tabindex="0"]') ?? caixa.querySelector<HTMLElement>('input, button'))?.focus();
+    const fora = (e: Event) => {
       if (!caixa.contains(e.target as Node)) p.fecha();
     };
     const t = setTimeout(() => addEventListener('pointerdown', fora, true));
+    addEventListener('wheel', fora, { capture: true, passive: true });
     onCleanup(() => {
       clearTimeout(t);
       removeEventListener('pointerdown', fora, true);
+      removeEventListener('wheel', fora, true);
     });
   });
   return (
@@ -233,7 +245,9 @@ export default function Planilha(p: { caminho: string }) {
     [menu, abreMenu] = createSignal<{ r: { left: number; right: number; top: number; bottom: number }; itens: ItemMenu[] } | null>(null),
     [filtro, abreFiltro] = createSignal<{ em: DOMRect; coluna: string; valores: [string, boolean][] } | null>(null),
     [procura, abreProcura] = createSignal(false),
-    [zoom, mudaZoom] = createSignal(1);
+    [zoom, mudaZoom] = createSignal(1),
+    [calendario, abreCalendario] = createSignal<(() => DOMRect) | null>(null),
+    [dispensado, dispensa] = createSignal(false);
   const poeZoom = (z: number) => mudaZoom(Math.max(0.25, Math.min(4, z)));
   /** De dez em dez, sempre num numero redondo. */
   const passoZoom = (d: 1 | -1) => poeZoom((d > 0 ? Math.floor(zoom() * 10 + 1.001) : Math.ceil(zoom() * 10 - 1.001)) / 10);
@@ -409,6 +423,27 @@ export default function Planilha(p: { caminho: string }) {
     if (dl || dc) vai(dl ? vizinha('linhas', a.l, dl) : a.l, dc ? vizinha('colunas', a.c, dc) : a.c);
     grade?.foca();
   };
+  // Celula de data: a conta fica de fora, para o calendario nao apagar a formula.
+  const ehData = () => !!celula() && formatoDeData(celula()!.formato) && !(editando() ?? celula()!.texto).startsWith('=');
+  let secao!: HTMLElement;
+  createEffect(on([editando, sel], () => (abreCalendario(null), editando() === null && dispensa(false)), { defer: true }));
+  /** Escrevendo na celula ele abre sozinho, embaixo dela. Fora disso, abre pelo botao ou com Alt e seta. */
+  const naCelula = () => secao.querySelector('.cel-ed-caixa')!.getBoundingClientRect();
+  const lugarDoCalendario = createMemo(() => {
+    if (!ehData()) return null;
+    return editando() !== null && !dispensado() ? naCelula : calendario();
+  });
+  const fechaCalendario = () => {
+    abreCalendario(null);
+    if (editando() !== null) dispensa(true);
+  };
+  const usaData = (t: string) => {
+    const { l, c } = sel().a;
+    abreCalendario(null);
+    edita(null);
+    void muda('escreve', { l, c, texto: t });
+    grade?.foca();
+  };
   const comeca = () => {
     if (!estado()) return;
     edita(celula()?.texto ?? '');
@@ -422,7 +457,10 @@ export default function Planilha(p: { caminho: string }) {
       baixa = k.toLowerCase();
     const seta = ({ ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] } as Record<string, [number, number]>)[k];
     if (objeto() && (k === 'Delete' || k === 'Backspace')) apagaObjeto();
-    else if (seta && ctrl)
+    else if (k === 'ArrowDown' && e.altKey && ehData()) {
+      const r = [...secao.querySelectorAll('.sel-ed .funil')].map((x) => x.getBoundingClientRect());
+      if (r[0]) abreCalendario(() => () => r[0]);
+    } else if (seta && ctrl)
       void fala<[number, number]>('pula', { l: de.l, c: de.c, dl: seta[0], dc: seta[1] })
         .then(([l, c]) => vai(l, c, e.shiftKey))
         .catch(falha);
@@ -704,7 +742,7 @@ export default function Planilha(p: { caminho: string }) {
 
   return (
     <Show when={estado()} fallback={<Abrindo caminho={p.caminho} erro={falhou()} deNovo={() => void abre()} />}>
-      <section class="editor-v planilha">
+      <section class="editor-v planilha" ref={secao}>
         <Barra
           d={d}
           exporta={[
@@ -829,6 +867,8 @@ export default function Planilha(p: { caminho: string }) {
           faixa={faixa()}
           editando={editando()}
           opcoes={!!celula()?.opcoes}
+          data={ehData()}
+          calendario={(r) => abreCalendario(() => () => r)}
           zoom={zoom()}
           poeZoom={poeZoom}
           objeto={objeto()}
@@ -940,6 +980,13 @@ export default function Planilha(p: { caminho: string }) {
         />
         <Show when={menu()} keyed>
           {(m) => <Itens em={() => m.r} itens={m.itens} fecha={() => abreMenu(null)} />}
+        </Show>
+        <Show when={lugarDoCalendario()} keyed>
+          {(em) => (
+            <Solta em={em} fecha={fechaCalendario} classe="calendario" semFoco={editando() !== null}>
+              <Calendario valor={editando() ?? celula()?.texto ?? ''} escolhe={usaData} />
+            </Solta>
+          )}
         </Show>
         <Show when={filtro()} keyed>
           {(f) => (

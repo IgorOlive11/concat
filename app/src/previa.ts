@@ -685,6 +685,7 @@ const folhaAberta: Record<
     versao: number;
     preso: [number, number];
     graficos: { id: number; lugar: number[] }[];
+    formatos: Record<string, string>;
   }
 > = {};
 const naPlanilha = (caminho: string, p: Record<string, unknown>): unknown => {
@@ -698,6 +699,7 @@ const naPlanilha = (caminho: string, p: Record<string, unknown>): unknown => {
     versao: 1,
     preso: [0, 0],
     graficos: [],
+    formatos: {},
   });
   const larga = (c: number) => (f.larguras[c] ??= Math.min(320, Math.max(72, ...f.q.map((l) => (l[c]?.length ?? 0) * 7 + 16)))),
     esquerda = (c: number) => Array.from({ length: c }, (_, i) => larga(i)).reduce((a, b) => a + b, 0);
@@ -758,6 +760,8 @@ const naPlanilha = (caminho: string, p: Record<string, unknown>): unknown => {
     case 'comando': {
       const x = p.params as Record<string, never>;
       if (p.comando === 'home.columnWidth') f.larguras[(x.cols as string).charCodeAt(0) - 65] = x.width;
+      if (p.comando === 'home.numberFormat')
+        f.formatos[`${(p.em as { l0: number }).l0}:${(p.em as { c0: number }).c0}`] = x.code ?? x.format;
       if (p.comando === 'view.freezePanes') f.preso = [+(x.cell as string).slice(1) - 1, (x.cell as string).charCodeAt(0) - 65];
       if (p.comando === 'view.unfreezePanes') f.preso = [0, 0];
       if (p.comando === 'insert.chart') f.graficos.push({ id: f.graficos.length + 1, lugar: [420, 126, 270, 180] });
@@ -774,7 +778,8 @@ const naPlanilha = (caminho: string, p: Record<string, unknown>): unknown => {
         nota: null,
         elo: null,
         opcoes: null,
-        formato: 'General',
+        formato:
+          f.formatos[`${p.l}:${p.c}`] ?? (/^\d\d\/\d\d\/\d{4}$/.test(f.q[p.l as number]?.[p.c as number] ?? '') ? 'dd/mm/yyyy' : 'General'),
         junta: null,
         estilo: { n: p.l === 0, i: false, s: false, t: false, z: 11, h: null, w: false, c: null, f: null },
       };

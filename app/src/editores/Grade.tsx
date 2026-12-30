@@ -97,6 +97,9 @@ type P = {
   editando: string | null;
   /** Celula com lista de opcoes mostra a seta. */
   opcoes: boolean;
+  /** Celula de data mostra a seta que abre o calendario. */
+  data: boolean;
+  calendario: (onde: DOMRect) => void;
   zoom: number;
   poeZoom: (z: number) => void;
   objeto: string;
@@ -511,13 +514,13 @@ export function Grade(p: P) {
           <Show when={p.faixa.l1 < 1048575 && p.faixa.c1 < 16383}>
             <i class="alca-sel" />
           </Show>
-          <Show when={p.opcoes && p.editando === null}>
+          <Show when={(p.opcoes || p.data) && p.editando === null}>
             <button
               type="button"
               class="funil fora"
               tabindex="-1"
-              aria-label="Escolher da lista"
-              onClick={(e) => p.lista(e.currentTarget.getBoundingClientRect())}
+              aria-label={p.opcoes ? 'Escolher da lista' : 'Escolher a data'}
+              onClick={(e) => (p.opcoes ? p.lista : p.calendario)(e.currentTarget.getBoundingClientRect())}
             >
               <Icone n="baixo" t={12} />
             </button>

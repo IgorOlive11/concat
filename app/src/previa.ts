@@ -676,7 +676,17 @@ const naMesa = (p: Record<string, unknown>): unknown => {
 };
 
 // Uma planilha de mentira para a previa: so o bastante para desenhar a tela. A de verdade e o motor em nucleo/planilha.
-const folhaAberta: Record<string, { q: string[][]; larguras: Record<number, number>; sujo: boolean; versao: number }> = {};
+const folhaAberta: Record<
+  string,
+  {
+    q: string[][];
+    larguras: Record<number, number>;
+    sujo: boolean;
+    versao: number;
+    preso: [number, number];
+    graficos: { id: number; lugar: number[] }[];
+  }
+> = {};
 const naPlanilha = (caminho: string, p: Record<string, unknown>): unknown => {
   const f = (folhaAberta[caminho] ??= {
     q: (arquivos[caminho] ?? '')
@@ -686,6 +696,8 @@ const naPlanilha = (caminho: string, p: Record<string, unknown>): unknown => {
     larguras: {},
     sujo: false,
     versao: 1,
+    preso: [0, 0],
+    graficos: [],
   });
   const larga = (c: number) => (f.larguras[c] ??= Math.min(320, Math.max(72, ...f.q.map((l) => (l[c]?.length ?? 0) * 7 + 16)))),
     esquerda = (c: number) => Array.from({ length: c }, (_, i) => larga(i)).reduce((a, b) => a + b, 0);
@@ -730,13 +742,31 @@ const naPlanilha = (caminho: string, p: Record<string, unknown>): unknown => {
         nL: 80,
         nC: 26,
         usada: [f.q.length, f.q[0].length],
-        preso: { l: 0, c: 0, alto: 0, largo: 0 },
+        preso: { l: f.preso[0], c: f.preso[1], alto: f.preso[0] * 21, largo: esquerda(f.preso[1]) },
         grade: true,
         estilos: [null, { n: true }],
         celulas: t.flatMap((l, i) => l.map((x, c) => [i, c, x, i ? 0 : 1, /^[\d.,]+$/.test(x) ? 1 : 0])),
         juntas: [],
-        objetos: [],
+        objetos: f.graficos.map((g) => ({
+          que: 'chart',
+          id: g.id,
+          lugar: g.lugar,
+          svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 60"><path d="M15 50V30h12v20zM39 50V12h12v38zM63 50V22h12v28z"/></svg>',
+        })),
       };
+    }
+    case 'comando': {
+      const x = p.params as Record<string, never>;
+      if (p.comando === 'home.columnWidth') f.larguras[(x.cols as string).charCodeAt(0) - 65] = x.width;
+      if (p.comando === 'view.freezePanes') f.preso = [+(x.cell as string).slice(1) - 1, (x.cell as string).charCodeAt(0) - 65];
+      if (p.comando === 'view.unfreezePanes') f.preso = [0, 0];
+      if (p.comando === 'insert.chart') f.graficos.push({ id: f.graficos.length + 1, lugar: [420, 126, 270, 180] });
+      if (p.comando === 'object.move') {
+        const g = f.graficos.find((q) => q.id === x.id)!;
+        g.lugar = [g.lugar[0] + x.dx, g.lugar[1] + x.dy, x.width, x.height];
+      }
+      f.versao++;
+      return estado();
     }
     case 'celula':
       return {

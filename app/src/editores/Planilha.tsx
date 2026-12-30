@@ -10,6 +10,7 @@ import { Abrindo } from './Abrindo';
 import { Barra } from './Barra';
 import { cores, deBase64, paraBase64 } from './midia';
 import { exporta, semFim } from './exporta';
+import { Zoom } from './Pilula';
 import { Grade, letra, nomeCelula, nomeFaixa, type Faixa, type Janela, type Objeto, type Ponto, type Vista } from './Grade';
 
 type Estado = {
@@ -231,7 +232,11 @@ export default function Planilha(p: { caminho: string }) {
     [objeto, escolheObjeto] = createSignal(''),
     [menu, abreMenu] = createSignal<{ r: { left: number; right: number; top: number; bottom: number }; itens: ItemMenu[] } | null>(null),
     [filtro, abreFiltro] = createSignal<{ em: DOMRect; coluna: string; valores: [string, boolean][] } | null>(null),
-    [procura, abreProcura] = createSignal(false);
+    [procura, abreProcura] = createSignal(false),
+    [zoom, mudaZoom] = createSignal(1);
+  const poeZoom = (z: number) => mudaZoom(Math.max(0.25, Math.min(4, z)));
+  /** De dez em dez, sempre num numero redondo. */
+  const passoZoom = (d: 1 | -1) => poeZoom((d > 0 ? Math.floor(zoom() * 10 + 1.001) : Math.ceil(zoom() * 10 - 1.001)) / 10);
   let grade: { foca: () => void; mostra: (q: Ponto) => void; pagina: () => number } | undefined;
   const nome = semFim(p.caminho);
   const faixa = createMemo<Faixa>(() => {
@@ -436,6 +441,9 @@ export default function Planilha(p: { caminho: string }) {
     else if (ctrl && baixa === 'd') void manda('edit.fillDown');
     else if (ctrl && baixa === 'r') void manda('edit.fillRight');
     else if (ctrl && (baixa === 'f' || baixa === 'h')) abreProcura(true);
+    else if (ctrl && (k === '=' || k === '+')) passoZoom(1);
+    else if (ctrl && k === '-') passoZoom(-1);
+    else if (ctrl && k === '0') poeZoom(1);
     else if (ctrl && k === ' ') poeSel({ a: { l: 0, c: a.c }, b: { l: 1048575, c: b.c } });
     else if (e.shiftKey && k === ' ') poeSel({ a: { l: a.l, c: 0 }, b: { l: b.l, c: 16383 } });
     else if (!ctrl && !e.altKey && k.length === 1) edita(k);
@@ -821,6 +829,8 @@ export default function Planilha(p: { caminho: string }) {
           faixa={faixa()}
           editando={editando()}
           opcoes={!!celula()?.opcoes}
+          zoom={zoom()}
+          poeZoom={poeZoom}
           objeto={objeto()}
           pede={(j) => void ve(j)}
           escolhe={(a, b) => poeSel({ a, b })}
@@ -910,6 +920,11 @@ export default function Planilha(p: { caminho: string }) {
                 </>
               )}
             </Show>
+          </span>
+          <span class="zoom-pl">
+            <BotaoIcone n="menos" nome="Diminuir (Ctrl+-)" disabled={zoom() <= 0.25} onClick={() => passoZoom(-1)} />
+            <Zoom classe="num" escala={zoom()} fixo={zoom()} poe={(z) => poeZoom(z ?? 1)} cheio={1} />
+            <BotaoIcone n="mais" nome="Aumentar (Ctrl++)" disabled={zoom() >= 4} onClick={() => passoZoom(1)} />
           </span>
         </footer>
         <input

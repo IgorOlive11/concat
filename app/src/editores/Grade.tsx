@@ -97,6 +97,8 @@ type P = {
   editando: string | null;
   /** Celula com lista de opcoes mostra a seta. */
   opcoes: boolean;
+  zoom: number;
+  poeZoom: (z: number) => void;
   objeto: string;
   pede: (j: Omit<Janela, 'tem'>) => void;
   escolhe: (a: Ponto, b: Ponto) => void;
@@ -134,8 +136,13 @@ export function Grade(p: P) {
   const presoL = () => v()?.preso.alto ?? 0,
     presoC = () => v()?.preso.largo ?? 0;
   let pedida = { x: 0, y: 0, w: 0, h: 0 };
+  // So `.grade-dentro` cresce. A rolagem e o ponteiro vem em pontos da tela; o resto da conta e no tamanho da folha.
+  const k = () => p.zoom;
+  let rolado = { x: 0, y: 0 },
+    ancora = { x: 0, y: 0 };
   const confere = (forca = false) => {
-    const [x, y, w, h] = [caixa.scrollLeft, caixa.scrollTop, caixa.clientWidth, caixa.clientHeight];
+    const [x, y, w, h] = [caixa.scrollLeft, caixa.scrollTop, caixa.clientWidth, caixa.clientHeight].map((n) => n / k());
+    rolado = { x, y };
     const falta =
       x < pedida.x + (pedida.x ? 120 : 0) ||
       y < pedida.y + (pedida.y ? 120 : 0) ||
@@ -246,10 +253,10 @@ export function Grade(p: P) {
 
   const ponto = (e: PointerEvent | MouseEvent) => {
     const r = caixa.getBoundingClientRect(),
-      [mx, my] = [e.clientX - r.left - CAB, e.clientY - r.top - ALT];
-    const x = mx < presoC() ? mx : mx + caixa.scrollLeft,
-      y = my < presoL() ? my : my + caixa.scrollTop;
-    const em = (t: Linha[], q: number) => (t.find((k) => q < k[1] + k[2]) ?? t.at(-1))?.[0] ?? 0;
+      [mx, my] = [(e.clientX - r.left) / k() - CAB, (e.clientY - r.top) / k() - ALT];
+    const x = mx < presoC() ? mx : mx + caixa.scrollLeft / k(),
+      y = my < presoL() ? my : my + caixa.scrollTop / k();
+    const em = (t: Linha[], q: number) => (t.find((x) => q < x[1] + x[2]) ?? t.at(-1))?.[0] ?? 0;
     return { l: em(v()?.linhas ?? [], y), c: em(v()?.colunas ?? [], x), foraX: mx < 0, foraY: my < 0 };
   };
   const inteira = (q: Ponto): [Ponto, Ponto] => {
@@ -342,7 +349,7 @@ export function Grade(p: P) {
   const redimensiona = (e: PointerEvent, eixo: 'c' | 'l', i: number, de: number, tam: number) => {
     e.stopPropagation();
     e.preventDefault();
-    const pos = (m: PointerEvent) => (eixo === 'c' ? m.clientX - e.clientX : m.clientY - e.clientY);
+    const pos = (m: PointerEvent) => (eixo === 'c' ? m.clientX - e.clientX : m.clientY - e.clientY) / k();
     const novo = (m: PointerEvent) => Math.max(eixo === 'c' ? 16 : 14, tam + pos(m));
     arrasta(
       e,
@@ -362,7 +369,7 @@ export function Grade(p: P) {
     p.escolheObjeto(id);
     caixa.focus({ preventScroll: true });
     const novo = (m: PointerEvent): [number, number, number, number] => {
-      const [dx, dy] = [m.clientX - e.clientX, m.clientY - e.clientY];
+      const [dx, dy] = [(m.clientX - e.clientX) / k(), (m.clientY - e.clientY) / k()];
       return cresce ? [x, y, Math.max(40, w + dx), Math.max(30, h + dy)] : [Math.max(0, x + dx), Math.max(0, y + dy), w, h];
     };
     arrasta(
@@ -383,15 +390,27 @@ export function Grade(p: P) {
     const y = l ? l[1] : q.l * 20,
       x = c ? c[1] : q.c * 64,
       [w, h] = [c?.[2] ?? 64, l?.[2] ?? 20];
-    const [vw, vh] = [caixa.clientWidth - CAB, caixa.clientHeight - ALT];
+    const [vw, vh] = [caixa.clientWidth / k() - CAB, caixa.clientHeight / k() - ALT],
+      [sx, sy] = [caixa.scrollLeft / k(), caixa.scrollTop / k()];
     if (q.c >= t.preso.c) {
-      if (x < caixa.scrollLeft + presoC()) caixa.scrollLeft = x - presoC();
-      else if (x + w > caixa.scrollLeft + vw) caixa.scrollLeft = x + Math.min(w, vw) - vw;
+      if (x < sx + presoC()) caixa.scrollLeft = (x - presoC()) * k();
+      else if (x + w > sx + vw) caixa.scrollLeft = (x + Math.min(w, vw) - vw) * k();
     }
     if (q.l >= t.preso.l) {
-      if (y < caixa.scrollTop + presoL()) caixa.scrollTop = y - presoL();
-      else if (y + h > caixa.scrollTop + vh) caixa.scrollTop = y + h - vh;
+      if (y < sy + presoL()) caixa.scrollTop = (y - presoL()) * k();
+      else if (y + h > sy + vh) caixa.scrollTop = (y + h - vh) * k();
     }
+  };
+  // A roda so guarda o gesto. Um quadro junta tudo, mede e aproxima uma vez.
+  let giro = { x: 0, y: 0, d: 0 },
+    quadro = 0;
+  const aproxima = () => {
+    const r = caixa.getBoundingClientRect();
+    ancora = { x: giro.x - r.left, y: giro.y - r.top };
+    p.poeZoom(k() * Math.exp(-giro.d / 400));
+    ancora = { x: 0, y: 0 };
+    giro = { x: 0, y: 0, d: 0 };
+    quadro = 0;
   };
   onMount(() => {
     const cor = () => {
@@ -411,19 +430,41 @@ export function Grade(p: P) {
     p.ref({
       foca: () => caixa.focus({ preventScroll: true }),
       mostra,
-      pagina: () => Math.max(1, Math.floor((caixa.clientHeight - ALT) / 21) - 1),
+      pagina: () => Math.max(1, Math.floor((caixa.clientHeight / k() - ALT) / 21) - 1),
     });
     confere(true);
     caixa.focus({ preventScroll: true });
+    caixa.addEventListener(
+      'wheel',
+      (e) => {
+        if (!e.ctrlKey) return;
+        e.preventDefault();
+        giro = { x: e.clientX, y: e.clientY, d: giro.d + e.deltaY };
+        quadro ||= requestAnimationFrame(aproxima);
+      },
+      { passive: false },
+    );
+    onCleanup(() => cancelAnimationFrame(quadro));
   });
-  // Uma mudanca pede de novo o mesmo pedaco; a janela em si so muda quando a pessoa rola.
+  // A celula debaixo do ponteiro fica onde esta. Pelo rodape ou pelo teclado, quem fica e a primeira da tela.
+  let velho = k();
   createEffect(
     on(
-      () => p.nome,
-      () => ((caixa.scrollLeft = 0), (caixa.scrollTop = 0), confere(true)),
+      k,
+      (novo) => {
+        const { x, y } = rolado;
+        caixa.scrollLeft = (x + ancora.x / velho) * novo - ancora.x;
+        caixa.scrollTop = (y + ancora.y / velho) * novo - ancora.y;
+        velho = novo;
+        confere(true);
+      },
       { defer: true },
     ),
   );
+  // Uma mudanca pede de novo o mesmo pedaco; a janela em si so muda quando a pessoa rola.
+  // O nome vem do estado, que chega novo a cada mudanca: so outra folha volta ao comeco, e nao cada celula escrita.
+  const folha = createMemo(() => p.nome);
+  createEffect(on(folha, () => ((caixa.scrollLeft = 0), (caixa.scrollTop = 0), confere(true)), { defer: true }));
 
   const Cel = (q: { x: Pronta }) => (
     <span
@@ -586,8 +627,11 @@ export function Grade(p: P) {
       onCut={(e) => p.copia(e, true)}
       onPaste={(e) => p.cola(e)}
     >
-      <div class="grade-dentro" style={{ width: `${(v()?.largo ?? 0) + CAB}px`, height: `${(v()?.alto ?? 0) + ALT}px` }}>
-        <div class="gruda canto">
+      <div
+        class="grade-dentro"
+        style={{ zoom: k(), '--zoom': k(), width: `${(v()?.largo ?? 0) + CAB}px`, height: `${(v()?.alto ?? 0) + ALT}px` }}
+      >
+        <div class="gruda canto-pl">
           <span class="cab-canto" />
           <div class="cab-presa" style={{ left: `${CAB}px`, width: `${presoC()}px`, height: `${ALT}px` }}>
             <For each={cols(true)}>{(x) => <CabC x={x} />}</For>

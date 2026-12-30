@@ -91,13 +91,21 @@ export function Acha(p: {
   );
 }
 /** O tamanho em que a folha aparece: discreto no canto, e tudo num menu. */
-export function Zoom(p: { escala: number; fixo: number | null; poe: (z: number | null) => void; cheio: number; caber: string }) {
+export function Zoom(p: {
+  escala: number;
+  fixo: number | null;
+  poe: (z: number | null) => void;
+  cheio: number;
+  /** Quem nao tem folha para caber na tela, como a planilha, fica so com os tamanhos. */
+  caber?: string;
+  classe?: string;
+}) {
   return (
     <Menu
       nome="Zoom"
-      classe="canto fim num"
+      classe={p.classe ?? 'canto fim num'}
       itens={[
-        { nome: p.caber, certo: p.fixo === null, faz: () => p.poe(null) },
+        p.caber && { nome: p.caber, certo: p.fixo === null, faz: () => p.poe(null) },
         ...[50, 75, 100, 150, 200, 400].map((n) => ({
           nome: `${n}%`,
           certo: p.fixo !== null && Math.round((p.fixo * 100) / p.cheio) === n,

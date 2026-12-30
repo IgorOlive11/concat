@@ -5291,7 +5291,8 @@ form.vps-campo,
   display: grid;
 }
 .fila-m {
-  margin: 0 0 6px;
+  max-width: 760px;
+  margin: 0 auto 6px;
   padding: 4px;
   list-style: none;
   border: 1px solid transparent;

@@ -1,6 +1,7 @@
 //! As ferramentas que o Concat da aos agentes (MCP). O agente abre este mesmo programa com `--ferramentas`,
 //! que so liga a entrada dele a uma porta local protegida por senha. Quem atende e o app aberto.
-use crate::{App, R, conta, dizer_a, navegador, nova_conversa};
+use crate::estado::Thread;
+use crate::{App, R, conta, dizer_a, encaminhar, navegador, nova_conversa};
 use concat_motor::{Agente, Ferramentas};
 use serde_json::{Value, json};
 use std::{
@@ -156,15 +157,22 @@ fn lista() -> Value {
         f(
             "ver_projeto",
             "Lista os agentes do projeto, as conversas de cada um e o que disseram por ultimo.",
-            json!({}),
+            json!({ "projeto": t("Nome de outro projeto. So o agente geral usa") }),
             &[],
             true
         ),
         f(
             "propor_agentes",
-            "Propoe agentes novos ou conversas novas. A pessoa ve cada proposta e aceita ou recusa; nada comeca antes disso. Um agente com o mesmo nome de um que existe ganha uma conversa nova.",
+            "Propoe agentes novos ou conversas novas. A pessoa ve cada proposta e aceita ou recusa; nada comeca antes disso. Um agente com o mesmo nome de um que existe ganha uma conversa nova. Para passar trabalho a quem ja existe, use encaminhar.",
             json!({ "agentes": { "type": "array", "minItems": 1, "maxItems": 8, "items": { "type": "object", "required": ["nome", "papel", "titulo", "pedido"], "properties": { "nome": t("O oficio. Ex.: Back-end, Testes, Documentacao"), "papel": t("O que ele faz, em uma frase"), "titulo": t("Nome curto da conversa. Ex.: Frete gratis nao aplica"), "pedido": t("A primeira mensagem para ele, completa e sem depender desta conversa"), "programa": { "type": "string", "enum": Agente::TODOS.map(|a| a.chave()) }, "projeto": t("Nome do projeto onde ele trabalha. So o agente geral usa") } } } }),
             &["agentes"],
+            false
+        ),
+        f(
+            "encaminhar",
+            "Passa um pedido, com ou sem tarefas do quadro, a um agente que ja existe. A pessoa ve o destino, pode trocar e decide; nada sai antes disso. Nunca cria agente. Veja quem existe em ver_projeto.",
+            json!({ "agente": t("Nome do agente que recebe. Ex.: Orquestrador"), "projeto": t("Nome do projeto dele. Vazio: este"), "conversa": t("id de uma conversa dele, para seguir nela. Vazio: conversa nova"), "titulo": t("Nome curto da conversa"), "pedido": t("O pedido, completo e sem depender desta conversa"), "tarefas": textos("ids das tarefas do quadro, de ver_tarefas") }),
+            &["agente", "titulo", "pedido"],
             false
         ),
         f(
@@ -344,7 +352,7 @@ fn lista() -> Value {
         ),
         f(
             "ver_projetos",
-            "Lista todos os projetos do Concat, com a pasta, a branch, quantas mudancas ainda nao foram salvas e as ultimas conversas.",
+            "Lista todos os projetos do Concat, com os agentes, a pasta, a branch, quantas mudancas ainda nao foram salvas e as ultimas conversas.",
             json!({}),
             &[],
             true
@@ -475,8 +483,20 @@ fn projeto_de(s: &App, n: &str) -> R<String> {
         .ok_or_else(|| format!("Nao achei o projeto {n}"))
 }
 
+/// O projeto que o agente pediu; vazio e o dele. So o agente geral enxerga os outros.
+pub fn projeto_pedido(s: &App, t: &Thread, nome: &str) -> R<String> {
+    if nome.is_empty() {
+        return Ok(t.projeto.clone());
+    }
+    let onde = projeto_de(s, nome)?;
+    let geral = s.estado.lock().unwrap().projetos.iter().any(|p| p.id == t.projeto && p.geral);
+    if onde != t.projeto && !geral {
+        return Err("So o agente geral ve e passa trabalho para outro projeto".into());
+    }
+    Ok(onde)
+}
 /// Uma lista de textos que pode faltar. Outra coisa no lugar dela e erro, para o agente nao achar que valeu.
-fn textos_de(p: &Value, k: &str) -> R<Vec<String>> {
+pub fn textos_de(p: &Value, k: &str) -> R<Vec<String>> {
     let erro = || format!("{k} precisa ser uma lista de textos");
     match &p[k] {
         Value::Null => Ok(vec![]),
@@ -609,9 +629,10 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
         }
         "formatos" => Ok(json!(include_str!("formatos.md"))),
         "ver_projeto" => {
+            let onde = projeto_pedido(&s, &t, &txt("projeto"))?;
             let e = s.estado.lock().unwrap();
             let abertas = s.abertas.lock().unwrap();
-            Ok(json!(e.oficios.iter().filter(|o| o.projeto == t.projeto).map(|o| json!({ "agente": o.nome, "papel": o.papel, "programa": o.agente, "conversas": e.threads.iter().filter(|x| x.oficio == o.id).map(|x| json!({ "id": x.id, "titulo": x.nome, "aberta": abertas.contains_key(&x.id), "disse": crate::conversa(&s.raiz, &x.id).iter().rev().find(|l| l["de"] == "agente").and_then(|l| l["texto"].as_str()).map(|x| x.chars().take(600).collect::<String>()) })).collect::<Vec<_>>() })).collect::<Vec<_>>()))
+            Ok(json!(e.oficios.iter().filter(|o| o.projeto == onde).map(|o| json!({ "agente": o.nome, "papel": o.papel, "programa": o.agente, "conversas": e.threads.iter().filter(|x| x.oficio == o.id).map(|x| json!({ "id": x.id, "titulo": x.nome, "aberta": abertas.contains_key(&x.id), "disse": crate::conversa(&s.raiz, &x.id).iter().rev().find(|l| l["de"] == "agente").and_then(|l| l["texto"].as_str()).map(|x| x.chars().take(600).collect::<String>()) })).collect::<Vec<_>>() })).collect::<Vec<_>>()))
         }
         "propor_agentes" => {
             let v = p["agentes"]
@@ -624,17 +645,19 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
                         return Err(format!("Falta {k} numa proposta"));
                     }
                 }
-                if let Some(p) = a["projeto"].as_str().filter(|p| !p.trim().is_empty()) {
-                    if projeto_de(&s, p)? != t.projeto && !geral {
-                        return Err("So o agente geral propoe trabalho em outro projeto".into());
-                    }
+                let onde = projeto_pedido(&s, &t, a["projeto"].as_str().unwrap_or("").trim())?;
+                if encaminhar::e_o_orquestrador(&s.estado.lock().unwrap().oficios, &onde, a["nome"].as_str().unwrap_or("")) {
+                    return Err("O orquestrador desse projeto ja existe. Passe o trabalho a ele com encaminhar".into());
                 }
+            }
+            for a in v {
                 conta(app, thread, json!({ "de": "proposta", "id": crate::id(), "proposta": a }));
             }
             Ok(json!(
                 "Proposto. A pessoa decide cada um; quem ela aceitar comeca sozinho. Nao espere por isso."
             ))
         }
+        "encaminhar" => encaminhar::propor(app, &s, &t, p),
         "falar_com_agente" => {
             let c = txt("conversa");
             let alvo = s.thread(&c)?;
@@ -728,7 +751,7 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
                 let g = concat_projeto::git::situacao(&x.lugar()).unwrap_or_default();
                 let mut c: Vec<_> = v.threads.iter().filter(|y| y.projeto == x.id && !y.arquivada).collect();
                 c.sort_by_key(|y| -y.mexida);
-                r.push(json!({ "nome": x.nome, "pasta": x.pasta, "maquina": x.maquina, "branch": g.branch, "sem_salvar": g.mudancas.len(), "para_enviar": g.na_frente, "conversas": c.iter().take(5).map(|y| json!({ "id": y.id, "titulo": y.nome, "mexida": y.mexida })).collect::<Vec<_>>() }));
+                r.push(json!({ "nome": x.nome, "pasta": x.pasta, "maquina": x.maquina, "branch": g.branch, "sem_salvar": g.mudancas.len(), "para_enviar": g.na_frente, "agentes": v.oficios.iter().filter(|o| o.projeto == x.id).map(|o| json!({ "nome": o.nome, "papel": o.papel })).collect::<Vec<_>>(), "conversas": c.iter().take(5).map(|y| json!({ "id": y.id, "titulo": y.nome, "mexida": y.mexida })).collect::<Vec<_>>() }));
             }
             Ok(json!(r))
         }
@@ -776,8 +799,17 @@ fn usa(app: &AppHandle, thread: &str, nome: &str, p: &Value) -> R<Value> {
 }
 
 /// A pessoa decidiu uma proposta. Aceita: nasce o agente, se faltar, e a conversa comeca.
+/// `oficio`: ela preferiu um que ja existe.
 #[tauri::command(async)]
-pub fn decidir_proposta(app: AppHandle, s: State<App>, thread: String, id: String, sim: bool, gato: usize) -> R<Option<String>> {
+pub fn decidir_proposta(
+    app: AppHandle,
+    s: State<App>,
+    thread: String,
+    id: String,
+    sim: bool,
+    gato: usize,
+    oficio: Option<String>,
+) -> R<Option<String>> {
     let t = s.thread(&thread)?;
     let linhas = crate::conversa(&s.raiz, &thread);
     if linhas.iter().any(|l| l["de"] == "propostaFim" && l["id"] == id.as_str()) {
@@ -794,18 +826,22 @@ pub fn decidir_proposta(app: AppHandle, s: State<App>, thread: String, id: Strin
             .ok()
             .filter(|a| concat_motor::achar(*a).is_some())
             .unwrap_or(t.agente);
-        let onde = match x("projeto") {
-            n if n.trim().is_empty() => t.projeto.clone(),
-            n => projeto_de(&s, &n)?,
+        let usa = match &oficio {
+            Some(o) => {
+                let e = s.estado.lock().unwrap();
+                let achou = e.oficios.iter().find(|x| x.id == *o).map(|x| x.projeto.clone());
+                Some(achou.ok_or("Esse agente nao existe mais")?)
+            }
+            None => None,
         };
-        let n = nova_conversa(
-            &s,
-            &onde,
-            None,
-            Some((&x("nome"), &x("papel"), gato, programa)),
-            Some(&x("titulo")),
-            Some(thread.clone()),
-        )?;
+        let onde = match (usa, x("projeto")) {
+            (Some(p), _) => p,
+            (None, n) if n.trim().is_empty() => t.projeto.clone(),
+            (None, n) => projeto_de(&s, &n)?,
+        };
+        let (nome, papel) = (x("nome"), x("papel"));
+        let novo = oficio.is_none().then_some((nome.as_str(), papel.as_str(), gato, programa));
+        let n = nova_conversa(&s, &onde, oficio.as_deref(), novo, Some(&x("titulo")), Some(thread.clone()))?;
         Some(n.id)
     } else {
         None

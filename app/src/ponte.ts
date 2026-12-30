@@ -126,6 +126,14 @@ export type Estado = {
 };
 
 export type Proposta = { nome: string; papel: string; titulo: string; pedido: string; programa?: Agente; projeto?: string };
+/** Trabalho para um agente que ja existe. A pessoa pode trocar o destino antes do sim. */
+export type Encaminha = {
+  oficio: string;
+  conversa: string | null;
+  titulo: string;
+  pedido: string;
+  tarefas: { id: string; titulo: string }[];
+};
 export type Linha = {
   de:
     | 'voce'
@@ -138,6 +146,8 @@ export type Linha = {
     | 'escolha'
     | 'proposta'
     | 'propostaFim'
+    | 'encaminha'
+    | 'encaminhaFim'
     | 'mandou'
     | 'lugar'
     | 'arquivo';
@@ -147,6 +157,7 @@ export type Linha = {
   sim?: boolean;
   volta?: number | null;
   proposta?: Proposta;
+  encaminha?: Encaminha;
   conversa?: string | null;
   quando?: number | null;
   anexos?: Anexo[];
@@ -511,8 +522,11 @@ export const nucleo = {
   trazer: (pastas: string[], quantas: number) => pede<number>('trazer', { pastas, quantas }),
   trazerDoClaude: (projeto: string) => pede<number>('trazer_do_claude', { projeto }),
   responderPergunta: (id: string, texto: string, pergunta: string) => pede<void>('responder_pergunta', { id, texto, pergunta }),
-  decidirProposta: (thread: string, id: string, sim: boolean, gato: number) =>
-    pede<string | null>('decidir_proposta', { thread, id, sim, gato }),
+  /** `oficio`: usar este, que ja existe, em vez de criar o proposto. */
+  decidirProposta: (thread: string, id: string, sim: boolean, gato: number, oficio: string | null = null) =>
+    pede<string | null>('decidir_proposta', { thread, id, sim, gato, oficio }),
+  decidirEncaminhamento: (thread: string, id: string, sim: boolean, oficio: string, conversa: string | null) =>
+    pede<string | null>('decidir_encaminhamento', { thread, id, sim, oficio, conversa }),
   parar: (thread: string) => pede<void>('parar', { thread }),
   mudarTema: (tema: Tema) => pede<void>('mudar_tema', { tema }),
   mudarTroca: (trocar: boolean) => pede<void>('mudar_troca', { trocar }),

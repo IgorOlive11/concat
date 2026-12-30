@@ -1639,6 +1639,24 @@ input[type='checkbox'] {
 .proposta > :nth-child(n + 3) {
   grid-column: 1 / -1;
 }
+.encaminha-tarefas {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}
+.encaminha-pedido p {
+  margin-top: 8px;
+  white-space: pre-wrap;
+}
+.encaminha-para {
+  display: grid;
+  gap: 6px;
+}
+.encaminha-para .cheio {
+  flex: 1;
+  text-align: left;
+}
 .pe .uso-pop {
   flex-direction: row;
   align-items: flex-end;

@@ -172,6 +172,13 @@ impl Quadro {
             .filter_map(|id| self.cartoes.iter().find(|c| c.id == *id).cloned())
             .collect()
     }
+    /// As tarefas ficam com a conversa que cuida delas. Quem ja tem projeto continua nele.
+    pub fn ligar(&mut self, cartoes: &[String], thread: &str, projeto: &str) {
+        for c in self.cartoes.iter_mut().filter(|c| cartoes.contains(&c.id)) {
+            c.thread = Some(thread.into());
+            c.projeto.get_or_insert_with(|| projeto.into());
+        }
+    }
     pub fn mover(&mut self, cartao: &str, coluna: &str, antes_de: Option<&str>) -> R<()> {
         if !self.colunas.iter().any(|c| c.id == coluna) {
             return Err("Essa coluna nao existe mais".into());
@@ -366,6 +373,17 @@ mod testes {
         q.mover(&a, "f", None).unwrap();
         assert!(q.cartoes[0].feito.is_none(), "voltou a ser feita");
         assert!(q.mover(&a, "x", None).is_err());
+    }
+    #[test]
+    fn liga_so_as_tarefas_pedidas_e_mantem_o_projeto() {
+        let mut q = Quadro::default();
+        q.anotar("pagar boleto\nligar para a loja\nlavar o carro", None, None);
+        assert_eq!(q.cartoes.len(), 3);
+        q.cartoes[1].projeto = Some("blog".into());
+        let ids = [q.cartoes[0].id.clone(), q.cartoes[1].id.clone(), "apagada".into()];
+        q.ligar(&ids, "conversa", "loja");
+        let v: Vec<_> = q.cartoes.iter().map(|c| (c.thread.as_deref(), c.projeto.as_deref())).collect();
+        assert_eq!(v, [(Some("conversa"), Some("loja")), (Some("conversa"), Some("blog")), (None, None)]);
     }
     #[test]
     fn etiqueta_soma_e_sai_sem_mexer_nas_outras() {

@@ -182,6 +182,20 @@ const linhas: Record<string, Linha[]> = {
       texto:
         'O que vence primeiro ficou em cima:\n\n1. **Cupom maior que o pedido**, hoje\n2. **Renovar o certificado**, amanhã\n\nPassei a tarefa do frete para *Fazendo*, porque o Back-end já está nela.',
     },
+    {
+      de: 'encaminha',
+      id: 'e1',
+      encaminha: {
+        oficio: 'orq',
+        conversa: null,
+        titulo: 'Fechar a semana',
+        pedido: 'Feche o relatório da semana e responda o fornecedor do frete.\n\nO modelo é o da semana passada.',
+        tarefas: [
+          { id: '3', titulo: 'Fechar o relatório da semana' },
+          { id: '2', titulo: 'Responder o fornecedor do frete' },
+        ],
+      },
+    },
   ],
   torq: [
     { de: 'voce', texto: 'Corrige o frete grátis e prepara a versão.' },
@@ -191,6 +205,11 @@ const linhas: Record<string, Linha[]> = {
       de: 'proposta',
       id: 'x1',
       proposta: { nome: 'Infra', papel: 'Cuida de publicar e dos servidores', titulo: 'Publicar a 2.4.1', pedido: 'Publique' },
+    },
+    {
+      de: 'proposta',
+      id: 'x2',
+      proposta: { nome: 'Testes de tela', papel: 'Confere as telas', titulo: 'Conferir a compra', pedido: 'Confira a compra' },
     },
   ],
   t1: [
@@ -1168,6 +1187,25 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
     case 'decidir_proposta': {
       linha(t, { de: 'propostaFim', id: a.id as string, sim: a.sim as boolean, conversa: null });
       return null;
+    }
+    case 'decidir_encaminhamento': {
+      const o = estado.oficios.find((x) => x.id === a.oficio),
+        e = linhas[t].find((l) => l.de === 'encaminha' && l.id === a.id)!.encaminha!;
+      if (!a.sim) return void linha(t, { de: 'encaminhaFim', id: a.id as string, sim: false });
+      if (!o) throw 'Esse agente nao existe mais. Escolha outro';
+      let para = a.conversa as string | null;
+      if (!para) {
+        para = `n${Date.now()}`;
+        estado.threads.push({ ...th(para, o.id, e.titulo, null, o.agente), projeto: o.projeto });
+      }
+      for (const c of quadro.cartoes.filter((c) => e.tarefas.some((x) => x.id === c.id))) {
+        c.thread = para;
+        c.projeto ??= o.projeto;
+      }
+      linha(t, { de: 'encaminhaFim', id: a.id as string, sim: true, conversa: para, nome: o.nome });
+      emite('quadro');
+      emite('estado');
+      return para;
     }
     case 'usar_conta': {
       const c = estado.contas.find((x) => x.id === a.contaId),

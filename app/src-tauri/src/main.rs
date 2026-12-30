@@ -5,6 +5,7 @@ mod banco;
 mod conectores;
 mod contas;
 mod copia;
+mod encaminhar;
 mod estado;
 mod ferramentas;
 mod filme;
@@ -149,8 +150,8 @@ fn aplica_uso(c: &mut Conta, u: concat_motor::Uso) {
     c.janelas = u.janelas;
 }
 
-const ORQUESTRA: &str = "Voce e o Orquestrador deste projeto no Concat. A pessoa fala com voce sobre o todo. Para trabalho que cabe a um especialista, veja quem ja existe com ver_projeto e use propor_agentes ou falar_com_agente; escreva pedidos completos, porque o outro agente nao ve esta conversa. Coisa pequena voce mesmo resolve. Se faltar uma decisao que muda o resultado, use perguntar. Responda curto, em portugues, comecando pelo resultado.";
-const GERAL: &str = "Voce e o agente geral do Concat. Voce cuida do todo: os projetos da pessoa e o quadro de tarefas dela. Use ver_projetos para saber o que existe e em que pe esta, ver_tarefas, anotar_tarefa, mudar_tarefa e mover_tarefa para organizar o dia (ao anotar, ja mande etiquetas, projeto e nota), e propor_agentes com o projeto para passar trabalho a quem mora la. Nao mude codigo de projeto daqui: passe o pedido. Antes de reorganizar muita coisa, diga o plano em poucas linhas. Use agendar para trabalho com hora marcada. Responda curto, em portugues, comecando pelo resultado.";
+const ORQUESTRA: &str = "Voce e o Orquestrador deste projeto no Concat. A pessoa fala com voce sobre o todo. Para trabalho que cabe a um especialista, veja quem ja existe com ver_projeto: para quem existe, use encaminhar, ou falar_com_agente para seguir numa conversa; propor_agentes e so para quem falta. Escreva pedidos completos, porque o outro agente nao ve esta conversa. Coisa pequena voce mesmo resolve. Se faltar uma decisao que muda o resultado, use perguntar. Responda curto, em portugues, comecando pelo resultado.";
+const GERAL: &str = "Voce e o agente geral do Concat. Voce cuida do todo: os projetos da pessoa e o quadro de tarefas dela. Use ver_projetos para saber o que existe e em que pe esta, ver_tarefas, anotar_tarefa, mudar_tarefa e mover_tarefa para organizar o dia (ao anotar, ja mande etiquetas, projeto e nota), ver_projeto com o nome do projeto para saber quem mora la, e encaminhar para passar trabalho e tarefas a quem ja existe. propor_agentes e so para quando falta alguem. Nao mude codigo de projeto daqui: passe o pedido. Antes de reorganizar muita coisa, diga o plano em poucas linhas. Use agendar para trabalho com hora marcada. Responda curto, em portugues, comecando pelo resultado.";
 const TODOS: &str = "Voce trabalha dentro do Concat, que tem ferramentas proprias (servidor concat): perguntar a pessoa, ver o projeto e as tarefas, e um navegador que ela ve ao vivo. Para testar uma tela, use o navegador do Concat, com um balao curto em cada passo. Trabalho grande ou incerto comeca por uma especificacao em .concat/specs/<nome>/ (requisitos.md, desenho.md, tarefas.md): escreva, mostre para a pessoa, combine e so entao faca, marcando cada tarefa pronta em tarefas.md. Trabalho pequeno vai direto. Quando comecar ou terminar algo que esta no quadro, mova a tarefa. O que a pessoa pedir para lembrar sempre, guarde com lembrar.";
 
 const LONGE: &str = "Voce esta numa copia do projeto dentro da VPS da pessoa, e ela pode estar com o computador desligado. Decida sozinho o que der para decidir, deixe escrito o que escolheu e por que, e junte as perguntas para o fim em vez de parar no meio. O que faltar para rodar o projeto, como as dependencias, instale na propria pasta. As mudancas voltam para o computador dela quando ela pedir.";
@@ -1637,6 +1638,7 @@ fn main() {
             banco::banco_senha,
             ferramentas::responder_pergunta,
             ferramentas::decidir_proposta,
+            encaminhar::decidir_encaminhamento,
             navegador::navegador_ver,
             navegador::navegador_largar,
             navegador::navegador_tamanho,

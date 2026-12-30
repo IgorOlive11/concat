@@ -18,8 +18,10 @@ import {
   juntaNaMensagem,
   muda,
 } from './loja';
+import { Encaminha } from './Encaminha';
 import { MudouDeLugar } from './Levar';
 import { Marcado } from './Marcado';
+import { mesmoNome, parecido } from './parecido';
 import { nucleo, type Evento, type Linha, type Thread, pede } from './ponte';
 import { Botao, BotaoIcone, Gato, horaCurta, Icone, type NomeIcone } from './partes';
 
@@ -98,13 +100,22 @@ function Proposta(p: { l: Linha; thread: string }) {
   const x = () => p.l.proposta!,
     fim = createMemo(() => (loja.linhas[p.thread] ?? []).find((l) => l.de === 'propostaFim' && l.id === p.l.id));
   const id = p.l.id!,
-    gato = () => loja.propostos[id] ?? 0,
+    // O projeto vem pelo nome; sem ele, e o desta conversa.
+    onde = () => {
+      const n = x().projeto?.trim().toLowerCase(),
+        daqui = loja.estado.threads.find((t) => t.id === p.thread)?.projeto;
+      return loja.estado.projetos.find((k) => (n ? k.nome.toLowerCase() === n || k.id === x().projeto?.trim() : k.id === daqui));
+    },
+    gente = () => loja.estado.oficios.filter((o) => o.projeto === onde()?.id),
+    igual = () => gente().find((o) => !o.orquestra && mesmoNome(o.nome, x().nome)),
+    perto = () => (igual() ? undefined : parecido(x().nome, gente())),
+    gato = () => igual()?.gato ?? loja.propostos[id] ?? 0,
     [indo, vai] = createSignal(false);
   // Escolhe uma vez so: trocar de aba monta o cartao de novo, e a escolha depende de quem ja esta em uso.
   if (loja.propostos[id] === undefined) mudaProposto(id, escolheGato(`${x().nome} ${x().papel}`));
-  const decide = async (sim: boolean) => {
+  const decide = async (sim: boolean, usa: string | null = null) => {
     vai(true);
-    const n = await tenta(nucleo.decidirProposta(p.thread, id, sim, gato()));
+    const n = await tenta(nucleo.decidirProposta(p.thread, id, sim, gato(), usa));
     vai(false);
     await recarrega();
     if (n) await abreThread(n);
@@ -116,7 +127,7 @@ function Proposta(p: { l: Linha; thread: string }) {
         class="proposta-gato"
         aria-label="Trocar gato"
         title="Trocar gato"
-        disabled={!!fim()}
+        disabled={!!fim() || !!igual()}
         onClick={() => mudaProposto(id, (gato() + 1) % GATOS.length)}
       >
         <Gato gato={gato()} lado={44} />
@@ -136,9 +147,24 @@ function Proposta(p: { l: Linha; thread: string }) {
           </Show>
         }
       >
+        <p class="sub">
+          <Show
+            when={perto()}
+            fallback={igual() ? `Abre uma conversa nova com ${igual()!.nome}` : `Vai criar um agente em ${onde()?.nome ?? x().projeto}`}
+          >
+            {(o) => (
+              <>
+                Vai criar um agente em {onde()!.nome}. Já existe {o().nome}.{' '}
+                <button type="button" class="elo" disabled={indo()} onClick={() => void decide(true, o().id)}>
+                  Usar {o().nome}
+                </button>
+              </>
+            )}
+          </Show>
+        </p>
         <div class="acoes">
           <Botao principal compacto disabled={indo()} onClick={() => void decide(true)}>
-            Criar agente
+            {igual() ? 'Abrir conversa' : 'Criar agente'}
           </Botao>
           <Botao compacto disabled={indo()} onClick={() => void decide(false)}>
             Agora não
@@ -326,6 +352,9 @@ export function Fala(p: { l: Linha; thread: string; deNovo?: () => void }) {
       </Match>
       <Match when={p.l.de === 'proposta'}>
         <Proposta l={p.l} thread={p.thread} />
+      </Match>
+      <Match when={p.l.de === 'encaminha'}>
+        <Encaminha l={p.l} thread={p.thread} />
       </Match>
       <Match when={p.l.de === 'mandou'}>
         <div class="nota">

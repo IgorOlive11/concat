@@ -17,6 +17,7 @@ import {
   para,
   loja,
   lugar,
+  mandaAgora,
   mudaModoNovo,
   mudaRascunho,
   nasceConversa,
@@ -108,13 +109,17 @@ export default function Compositor() {
     await abreThread(n);
     return n;
   };
-  const manda = async () => {
+  /** Com o agente ocupado, a mensagem espera na fila; `agora` passa na frente dela. */
+  const manda = async (agora = false) => {
     const m = { texto: r().texto.trim(), anexos: [...r().anexos] };
     if ((!m.texto && !m.anexos.length) || subindo()) return;
     const alvo = await garante();
     if (!alvo) return;
     mudaRascunho({ texto: '', anexos: [] }, alvo);
-    if (ocupado()) return mudaFila(alvo, (v) => [...v, m]);
+    if (ocupado()) {
+      mudaFila(alvo, (v) => (agora ? [m, ...v] : [...v, m]));
+      return agora ? mandaAgora(alvo, 0) : undefined;
+    }
     // Nao saiu: tudo volta para a caixa.
     if (!(await diz(alvo, m.texto, m.anexos)) && !loja.rascunhos[alvo]) mudaRascunho(m, alvo);
   };
@@ -208,7 +213,8 @@ export default function Compositor() {
             if (sugere.tecla(e)) return;
             if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
               e.preventDefault();
-              void manda();
+              sugere.fecha();
+              void manda(e.ctrlKey || e.metaKey);
             }
           }}
           aria-label={`Mensagem para ${oficioDe(t())?.nome ?? orquestrador()?.nome ?? 'o agente'}`}
@@ -285,7 +291,7 @@ export default function Compositor() {
             type="submit"
             class="enviar-btn"
             aria-label={ocupado() ? 'Pôr na fila' : 'Enviar'}
-            title={ocupado() ? 'Pôr na fila' : 'Enviar'}
+            title={ocupado() ? 'Pôr na fila (Ctrl+Enter envia agora)' : 'Enviar'}
             disabled={!podeMandar()}
           >
             <Icone n="envia" t={18} />

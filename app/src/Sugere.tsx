@@ -73,7 +73,7 @@ export function usaSugere(campo: () => HTMLTextAreaElement, agente: () => Agente
     if (!v.length) return false;
     const d = { ArrowDown: 1, ArrowUp: -1 }[e.key];
     if (d) poeQual((q) => (q + d + v.length) % v.length);
-    else if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') escolhe(v[qual()]);
+    else if ((e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) || e.key === 'Tab') escolhe(v[qual()]);
     else if (e.key === 'Escape') fecha();
     else return false;
     e.preventDefault();

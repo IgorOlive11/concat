@@ -157,6 +157,24 @@ export default function Quadro() {
       }).length,
   );
 
+  // Um aviso pediu esta tarefa: ela aparece mesmo com filtro ligado ou no fim da coluna.
+  createEffect(
+    on(
+      () => loja.tarefa,
+      (id) => {
+        if (!id) return;
+        muda('tarefa', '');
+        const c = loja.quadro.cartoes.find((x) => x.id === id);
+        if (!c) return;
+        poeBusca('');
+        poeProjeto('');
+        poePrazo('');
+        mostraInteira((v) => (v.includes(c.coluna) ? v : [...v, c.coluna]));
+        abreEdita(c);
+      },
+    ),
+  );
+
   // ---- mover
   const move = (id: string, coluna: string, antesDe: string | null) => {
     if (id === antesDe) return;

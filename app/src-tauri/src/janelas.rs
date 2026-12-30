@@ -123,12 +123,12 @@ pub fn soltou(app: &AppHandle) {
 }
 /// Traz o Concat para a frente e, se pediram, abre a conversa ou a tarefa.
 #[tauri::command]
-pub fn mostrar(app: AppHandle, thread: Option<String>, tela: Option<String>) {
+pub fn mostrar(app: AppHandle, thread: Option<String>, tela: Option<String>, tarefa: Option<String>) {
     if let Some(j) = app.get_webview_window("main") {
         let _ = j.show();
         let _ = j.unminimize();
         let _ = j.set_focus();
-        let _ = app.emit_to("main", "ir", json!({ "thread": thread, "tela": tela }));
+        let _ = app.emit_to("main", "ir", json!({ "thread": thread, "tela": tela, "tarefa": tarefa }));
     }
 }
 /// Fechar a principal esconde ou sai? Com o widget a vista, com o ajuste ligado ou com agente trabalhando, fica.
@@ -162,7 +162,7 @@ fn bandeja(app: &AppHandle) -> tauri::Result<()> {
         t = t.icon(x.clone());
     }
     t.on_menu_event(|app, e| match e.id().as_ref() {
-        "abrir" => mostrar(app.clone(), None, None),
+        "abrir" => mostrar(app.clone(), None, None, None),
         "anotar" => {
             let _ = crate::captura(app);
         }
@@ -182,7 +182,7 @@ fn bandeja(app: &AppHandle) -> tauri::Result<()> {
             ..
         } = e
         {
-            mostrar(t.app_handle().clone(), None, None);
+            mostrar(t.app_handle().clone(), None, None, None);
         }
     })
     .build(app)?;

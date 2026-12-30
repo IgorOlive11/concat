@@ -1,6 +1,6 @@
 // O que esta aberto no meio da tela, por projeto. Fechar o Concat e voltar encontra tudo no lugar.
 import { createStore, produce } from 'solid-js/store';
-import { aqui, muda } from './loja';
+import { abreProjeto, aqui, geral, muda } from './loja';
 
 export type TipoAba = 'arquivo' | 'mudanca' | 'versoes' | 'pedidos' | 'provas' | 'navegador' | 'banco' | 'publicar' | 'busca' | 'comparar';
 export type Aba = {
@@ -126,6 +126,13 @@ export const inicio = () => {
   if (mesas[aqui()]) mudaMesas(aqui(), 'atual', '');
   muda('tela', 'projeto');
   guarda();
+};
+/** Abre a tarefa no quadro. Uma aba aberta no Geral cobriria o quadro: ela fica guardada. */
+export const abreTarefa = (id: string) => {
+  abreProjeto(geral()!.id);
+  inicio();
+  muda('avisos', (a) => a.filter((c) => c.id !== id));
+  muda('tarefa', id);
 };
 export const fechaAba = (id: string) => {
   mudaMesas(

@@ -1,5 +1,5 @@
 //! O quadro de tarefas e os lembretes. A frase escrita como se fala vira titulo, prazo e hora no nucleo.
-use crate::{App, R, id};
+use crate::{App, R, avisos, id};
 use chrono::{Local, NaiveDate, NaiveTime, TimeZone};
 use concat_tarefas::{Hora, TipoColuna, frase, ordem};
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,6 @@ use std::{
     time::Duration,
 };
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_notification::NotificationExt;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Coluna {
@@ -218,12 +217,8 @@ pub fn vigiar(app: AppHandle) {
                 q.cartoes.iter().filter_map(|c| c.avisar).min()
             };
             for c in venceu {
-                let _ = app
-                    .notification()
-                    .builder()
-                    .title(&c.titulo)
-                    .body(c.hora.map_or("Para hoje".into(), |h| format!("Agora, {h}")))
-                    .show();
+                let texto = c.hora.map_or("Para hoje".into(), |h| format!("Agora, {h}"));
+                avisos::mostra(&app, &c.titulo, &texto, &avisos::Destino::Tarefa(c.id.clone()));
                 let _ = app.emit("lembrete", &c);
                 let _ = app.emit("quadro", ());
             }

@@ -1091,6 +1091,8 @@ export const atende = async (comando: string, a: Record<string, unknown>): Promi
     case 'trabalhando':
       return [];
     case 'mostrar':
+      emite('ir', a);
+      return null;
     case 'widget':
       return null;
     case 'versao_do_app':

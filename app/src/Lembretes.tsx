@@ -1,5 +1,6 @@
 import { For } from 'solid-js';
-import { abreProjeto, geral, loja, muda, tenta } from './loja';
+import { abreTarefa } from './abas';
+import { loja, muda, tenta } from './loja';
 import { pede, type Cartao } from './ponte';
 import { Botao, Gato } from './partes';
 export default function Lembretes() {
@@ -16,14 +17,7 @@ export default function Lembretes() {
           <div class="lembrete" role="alert">
             <Gato gato={0} vida="espera" lado={44} />
             <div class="lado-info">
-              <button
-                type="button"
-                class="elo cheio"
-                onClick={() => {
-                  some(c);
-                  abreProjeto(geral()!.id);
-                }}
-              >
+              <button type="button" class="elo cheio" onClick={() => abreTarefa(c.id)}>
                 {c.titulo}
               </button>
               <span class="fraco sub">{c.hora ? `Agora, ${c.hora.slice(0, 5)}` : 'Para hoje'}</span>

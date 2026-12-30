@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod atualiza;
+mod avisos;
 mod banco;
 mod conectores;
 mod contas;
@@ -587,7 +588,6 @@ pub fn nova_conversa(
 
 /// Aviso do sistema, so quando a pessoa esta olhando para outro programa.
 pub fn avisa(app: &AppHandle, thread: &str, texto: &str) {
-    use tauri_plugin_notification::NotificationExt;
     let olhando = app
         .get_webview_window("main")
         .is_some_and(|j| j.is_focused().unwrap_or(false) && !j.is_minimized().unwrap_or(false));
@@ -600,7 +600,7 @@ pub fn avisa(app: &AppHandle, thread: &str, texto: &str) {
         return;
     };
     let nome = e.oficios.iter().find(|o| o.id == t.oficio).map_or("Concat", |o| o.nome.as_str());
-    let _ = app.notification().builder().title(format!("{nome}: {}", t.nome)).body(texto).show();
+    avisos::mostra(app, &format!("{nome}: {}", t.nome), texto, &avisos::Destino::Conversa(t.id.clone()));
 }
 
 fn chegou(app: &AppHandle, thread: &str, vez: u64, e: Evento) {
@@ -1522,6 +1522,7 @@ fn main() {
             app.manage(ferramentas::Perguntas::default());
             let h = app.handle();
             ferramentas::atender(h)?;
+            avisos::ouvir(h);
             quadro::vigiar(h.clone());
             rotinas::vigiar(h.clone());
             if let Err(m) = atalhos(h) {

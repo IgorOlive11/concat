@@ -15,6 +15,7 @@ import {
   abas,
   abreArquivo,
   abreFerramenta,
+  abreTarefa,
   fechaAba,
   giraAba,
   lembra,
@@ -295,9 +296,14 @@ function App() {
     });
     onCleanup(() => void f.then((x) => x()));
     onCleanup(vigiaVersao());
-    // O widget e a bandeja pedem uma conversa ou uma tela.
-    const ir = ouve<{ thread: string | null; tela: string | null }>('ir', (a) => {
-      if (a.thread) void abreThread(a.thread);
+    // O widget, a bandeja e o clique num aviso pedem uma conversa, uma tarefa ou uma tela.
+    const ir = ouve<{ thread: string | null; tela: string | null; tarefa?: string | null }>('ir', (a) => {
+      if (a.thread) {
+        // A conversa pode ter sido apagada depois do aviso.
+        if (!loja.estado.threads.some((t) => t.id === a.thread)) return;
+        tiraConversa(false);
+        void abreThread(a.thread);
+      } else if (a.tarefa) abreTarefa(a.tarefa);
       else if (a.tela === 'quadro') abreProjeto(geral()!.id);
     });
     onCleanup(() => void ir.then((x) => x()));
@@ -363,8 +369,8 @@ function App() {
     }),
     noProjeto = () => loja.tela === 'projeto' && !!projeto() && (noGeral() || !!projetos().length),
     /** Sem nada aberto no meio, arquivos e conversa dividem a tela. */
-    semMeio = () => noProjeto() && !abas().length && !terminal(),
-    temLado = () => noProjeto() && (noGeral() ? !abas().length : apertada() ? gaveta() : !semArvore()),
+    semMeio = () => noProjeto() && !(noGeral() ? abaAtual() : abas().length) && !terminal(),
+    temLado = () => noProjeto() && (noGeral() ? !abaAtual() : apertada() ? gaveta() : !semArvore()),
     esperando = (id: string) =>
       loja.estado.threads.some((t) => t.projeto === id && (vivo(t.id).vida === 'espera' || loja.novas.includes(t.id)));
   /** O projeto aberto: no menu do topo e no botao direito da aba dele. */

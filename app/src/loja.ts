@@ -75,6 +75,8 @@ export const [loja, muda] = createStore({
   quadro: { colunas: [] as Coluna[], cartoes: [] as Cartao[] },
   git: {} as Record<string, Situacao>,
   avisos: [] as Cartao[],
+  /** A tarefa que o quadro deve abrir assim que aparecer. */
+  tarefa: '',
   rotinas: [] as Rotina[],
   rascunhos: le<Record<string, Rascunho>>('concat.rascunhos', {}),
   /** O que a pessoa mandou enquanto o agente trabalhava, na ordem. Vai sozinho quando ele termina. */
